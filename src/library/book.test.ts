@@ -171,3 +171,11 @@ describe('reading dates', () => {
     assert.equal(formatReadingDate(Date.UTC(2026, 11, 4, 12)), '4 dic 2026')
   })
 })
+
+describe('homeSummary local year', () => {
+  it('counts a book finished just after local midnight on January 1 in the new year', () => {
+    const newYear = new Date(2026, 0, 1, 0, 30).getTime()
+    const summary = homeSummary([book('ny', 'read', { finishedAt: newYear })], new Date(2026, 5, 1).getTime())
+    assert.equal(summary.readThisYear, 1)
+  })
+})
