@@ -7,6 +7,7 @@ import { authorsLine, largeCoverUrl, NOTES_MAX_LENGTH, plainDescription, SHELF_L
 import { useBook, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { searchClient } from '@/search/useBookSearch'
+import { needsDetails, useFillMissingDetails } from '@/transfer/fill-details'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { Cover } from '@/ui/Cover'
 import { EmptyState } from '@/ui/EmptyState'
@@ -29,6 +30,7 @@ export default function BookScreen() {
   const saved = useBook(id)
   const showSnackbar = useSnackbar()
   const info: BookInfo | undefined = saved ?? (id ? searchClient.remembered(id) : undefined)
+  useFillMissingDetails(saved?.id, saved ? needsDetails(saved) : false)
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'))
 

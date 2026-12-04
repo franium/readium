@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLibrary } from '@/library/LibraryProvider'
 import { BackupError, backupFileName, parseBackup, serializeBackup } from '@/transfer/backup'
+import { fillDetailsInBackground } from '@/transfer/fill-details'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
 import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
 import { Button } from '@/ui/Button'
@@ -66,10 +67,20 @@ export default function TransferScreen() {
       const fresh = withoutKnownBooks(parsed.books, library.getSnapshot())
       const { added, updated } = library.merge(fresh)
       const already = parsed.books.length - added - updated
+      if (added + updated > 0) {
+        // Goodreads exports have no synopsis and often no cover; look them up without blocking.
+        void fillDetailsInBackground(
+          library,
+          fresh.map((book) => book.id),
+        ).then((filled) => {
+          if (filled > 0) showSnackbar(`Portadas y sinopsis completadas en ${books(filled)}.`)
+        })
+      }
       return [
         `Importados ${books(added)}${updated > 0 ? `, ${books(updated, 'actualizado')}` : ''}.`,
         already > 0 ? `${books(already)} ya estaban en tu biblioteca.` : null,
         parsed.skipped > 0 ? `${books(parsed.skipped, 'omitido')} (estantes personalizados, filas incompletas o repetidas).` : null,
+        added + updated > 0 ? 'Buscando portadas y sinopsis en segundo plano.' : null,
       ]
         .filter(Boolean)
         .join(' ')
