@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { booksOnShelf, homeSummary, moveToShelf, newBook, rateBook, type Book, type BookInfo } from './book.ts'
+
+const info: BookInfo = { id: 'v1', title: 'Dune', authors: ['Frank Herbert'], coverUrl: null, publishedYear: 1965, pageCount: 600, description: null }
+const T0 = Date.UTC(2026, 0, 10)
+const T1 = Date.UTC(2026, 1, 1)
+
+describe('newBook', () => {
+  it('adds a book to the chosen shelf without rating', () => {
+    const book = newBook(info, 'want', T0)
+    assert.equal(book.shelf, 'want')
+    assert.equal(book.rating, null)
+    assert.equal(book.addedAt, T0)
+    assert.equal(book.updatedAt, T0)
+    assert.equal(book.startedAt, null)
+    assert.equal(book.finishedAt, null)
+  })
+
+  it('stamps startedAt when added as reading and finishedAt when added as read', () => {
+    assert.equal(newBook(info, 'reading', T0).startedAt, T0)
+    assert.equal(newBook(info, 'read', T0).finishedAt, T0)
+  })
+})
+
+describe('moveToShelf', () => {
+  it('moving to reading stamps startedAt and clears finishedAt', () => {
+    const read = newBook(info, 'read', T0)
+    const moved = moveToShelf(read, 'reading', T1)
+    assert.equal(moved.shelf, 'reading')
+    assert.equal(moved.startedAt, T1)
+    assert.equal(moved.finishedAt, null)
+    assert.equal(moved.updatedAt, T1)
+  })
+
+  it('moving to read stamps finishedAt and keeps startedAt', () => {
+    const reading = newBook(info, 'reading', T0)
+    const moved = moveToShelf(reading, 'read', T1)
+    assert.equal(moved.finishedAt, T1)
+    assert.equal(moved.startedAt, T0)
+  })
+
+  it('moving to the same shelf returns the same book', () => {
+    const book = newBook(info, 'want', T0)
+    assert.equal(moveToShelf(book, 'want', T1), book)
+  })
+})
+
+describe('rateBook', () => {
+  it('stores an integer rating from 1 to 5', () => {
+    const rated = rateBook(newBook(info, 'read', T0), 4, T1)
+    assert.equal(rated.rating, 4)
+    assert.equal(rated.updatedAt, T1)
+  })
+
+  it('clears the rating with null', () => {
+    const rated = rateBook(newBook(info, 'read', T0), 4, T1)
+    assert.equal(rateBook(rated, null, T1).rating, null)
+  })
+
+  it('rejects ratings outside 1..5 or not integers', () => {
+    const book = newBook(info, 'read', T0)
+    for (const bad of [0, 6, 2.5, Number.NaN]) {
+      assert.throws(() => rateBook(book, bad, T1), /rating/i)
+    }
+  })
+})
+
+function book(id: string, shelf: Book['shelf'], patch: Partial<Book> = {}): Book {
+  return { ...newBook({ ...info, id, title: id }, shelf, T0), ...patch }
+}
+
+describe('booksOnShelf', () => {
+  it('lists only the shelf, most recently updated first', () => {
+    const books = [book('a', 'want', { updatedAt: 1 }), book('b', 'read'), book('c', 'want', { updatedAt: 3 })]
+    assert.deepEqual(booksOnShelf(books, 'want').map((b) => b.id), ['c', 'a'])
+  })
+})
+
+describe('homeSummary', () => {
+  const now = Date.UTC(2026, 11, 4)
+
+  it('picks the most recent reading book as current and the oldest want-to-read as next', () => {
+    const books = [
+      book('r1', 'reading', { startedAt: 1 }),
+      book('r2', 'reading', { startedAt: 5 }),
+      book('w1', 'want', { addedAt: 9 }),
+      book('w2', 'want', { addedAt: 2 }),
+    ]
+    const summary = homeSummary(books, now)
+    assert.deepEqual(summary.reading.map((b) => b.id), ['r2', 'r1'])
+    assert.equal(summary.next?.id, 'w2')
+  })
+
+  it('counts books read this year, their average rating and the want-to-read backlog', () => {
+    const books = [
+      book('a', 'read', { finishedAt: Date.UTC(2026, 3, 1), rating: 5 }),
+      book('b', 'read', { finishedAt: Date.UTC(2026, 5, 1), rating: 2 }),
+      book('c', 'read', { finishedAt: Date.UTC(2026, 6, 1), rating: null }),
+      book('d', 'read', { finishedAt: Date.UTC(2025, 6, 1), rating: 1 }),
+      book('e', 'want'),
+    ]
+    const summary = homeSummary(books, now)
+    assert.equal(summary.readThisYear, 3)
+    assert.equal(summary.averageRating, 3.5)
+    assert.equal(summary.wantCount, 1)
+  })
+
+  it('lists the last read books, newest first, at most 10', () => {
+    const books = Array.from({ length: 12 }, (_, i) => book(`b${i}`, 'read', { finishedAt: i }))
+    const summary = homeSummary(books, now)
+    assert.equal(summary.lastRead.length, 10)
+    assert.equal(summary.lastRead[0]?.id, 'b11')
+  })
+
+  it('is empty for an empty library', () => {
+    const summary = homeSummary([], now)
+    assert.equal(summary.isEmpty, true)
+    assert.equal(summary.next, null)
+    assert.equal(summary.averageRating, null)
+  })
+})

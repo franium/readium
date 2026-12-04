@@ -1,0 +1,87 @@
+import { moveToShelf, newBook, rateBook, type Book, type BookInfo, type Shelf } from './book.ts'
+
+/** Persistence port: the store never waits on it to update the UI. */
+export type LibraryPort = {
+  loadAll: () => Promise<Book[]>
+  save: (book: Book) => Promise<void>
+  remove: (id: string) => Promise<void>
+}
+
+export type LibraryStore = ReturnType<typeof createLibraryStore>
+
+/**
+ * Local-first library: every action updates memory and notifies subscribers synchronously,
+ * then persists in the background through a serialized write queue.
+ */
+export function createLibraryStore(port: LibraryPort, clock: () => number = Date.now) {
+  let books = new Map<string, Book>()
+  let snapshot: Book[] = []
+  const listeners = new Set<() => void>()
+  let writes: Promise<void> = Promise.resolve()
+
+  function commit(next: Map<string, Book>) {
+    books = next
+    snapshot = [...books.values()]
+    for (const listener of listeners) listener()
+  }
+
+  function persist(task: () => Promise<void>) {
+    writes = writes.then(task).catch((error: unknown) => {
+      console.warn('[library] persist failed', error)
+    })
+  }
+
+  function put(book: Book) {
+    const next = new Map(books)
+    next.set(book.id, book)
+    commit(next)
+    persist(() => port.save(book))
+  }
+
+  function update(id: string, change: (book: Book) => Book) {
+    const current = books.get(id)
+    if (!current) return
+    const changed = change(current)
+    if (changed !== current) put(changed)
+  }
+
+  return {
+    async load() {
+      const loaded = await port.loadAll()
+      commit(new Map(loaded.map((b) => [b.id, b])))
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    getSnapshot: () => snapshot,
+    get: (id: string) => books.get(id),
+    add(info: BookInfo, shelf: Shelf) {
+      if (books.has(info.id)) return
+      put(newBook(info, shelf, clock()))
+    },
+    move(id: string, shelf: Shelf) {
+      update(id, (book) => moveToShelf(book, shelf, clock()))
+    },
+    rate(id: string, rating: number | null) {
+      update(id, (book) => (book.rating === rating ? book : rateBook(book, rating, clock())))
+    },
+    remove(id: string): Book | undefined {
+      const current = books.get(id)
+      if (!current) return undefined
+      const next = new Map(books)
+      next.delete(id)
+      commit(next)
+      persist(() => port.remove(id))
+      return current
+    },
+    /** Puts a removed book back exactly as it was (undo). */
+    restore(book: Book) {
+      put(book)
+    },
+    /** Resolves once every queued write has been persisted. */
+    flush: () => writes,
+  }
+}

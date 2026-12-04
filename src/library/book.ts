@@ -1,0 +1,115 @@
+/** Reading shelves: "Leyendo", "Por leer", "Leídos". */
+export type Shelf = 'reading' | 'want' | 'read'
+
+export const SHELVES: readonly Shelf[] = ['reading', 'want', 'read']
+
+export const SHELF_LABEL: Record<Shelf, string> = {
+  reading: 'Leyendo',
+  want: 'Por leer',
+  read: 'Leídos',
+}
+
+/** Catalog data for a book, as search returns it. */
+export type BookInfo = {
+  id: string
+  title: string
+  authors: string[]
+  coverUrl: string | null
+  publishedYear: number | null
+  pageCount: number | null
+  description: string | null
+}
+
+/** A book saved in the user's library. Timestamps are epoch milliseconds. */
+export type Book = BookInfo & {
+  shelf: Shelf
+  rating: number | null
+  addedAt: number
+  updatedAt: number
+  startedAt: number | null
+  finishedAt: number | null
+}
+
+export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
+  return {
+    ...info,
+    shelf,
+    rating: null,
+    addedAt: now,
+    updatedAt: now,
+    startedAt: shelf === 'reading' ? now : null,
+    finishedAt: shelf === 'read' ? now : null,
+  }
+}
+
+export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
+  if (book.shelf === shelf) return book
+  return {
+    ...book,
+    shelf,
+    updatedAt: now,
+    startedAt: shelf === 'reading' ? now : book.startedAt,
+    finishedAt: shelf === 'read' ? now : null,
+  }
+}
+
+export function isValidRating(rating: number): boolean {
+  return Number.isInteger(rating) && rating >= 1 && rating <= 5
+}
+
+export function rateBook(book: Book, rating: number | null, now: number): Book {
+  if (rating !== null && !isValidRating(rating)) {
+    throw new RangeError(`Invalid rating ${rating}: expected an integer from 1 to 5`)
+  }
+  return { ...book, rating, updatedAt: now }
+}
+
+export function booksOnShelf(books: readonly Book[], shelf: Shelf): Book[] {
+  return books.filter((b) => b.shelf === shelf).sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export function shelfCounts(books: readonly Book[]): Record<Shelf, number> {
+  const counts: Record<Shelf, number> = { reading: 0, want: 0, read: 0 }
+  for (const book of books) counts[book.shelf] += 1
+  return counts
+}
+
+export type HomeSummary = {
+  isEmpty: boolean
+  /** Books being read, most recently started first. */
+  reading: Book[]
+  /** The oldest book waiting on "Por leer". */
+  next: Book | null
+  readThisYear: number
+  /** Average rating of the rated books read this year, one decimal. */
+  averageRating: number | null
+  wantCount: number
+  lastRead: Book[]
+}
+
+const LAST_READ_LIMIT = 10
+
+export function homeSummary(books: readonly Book[], now: number): HomeSummary {
+  const year = new Date(now).getUTCFullYear()
+  const reading = books.filter((b) => b.shelf === 'reading').sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
+  const want = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
+  const read = books.filter((b) => b.shelf === 'read').sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
+  const thisYear = read.filter((b) => b.finishedAt !== null && new Date(b.finishedAt).getUTCFullYear() === year)
+  const ratings = thisYear.map((b) => b.rating).filter((r): r is number => r !== null)
+  const averageRating =
+    ratings.length === 0 ? null : Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
+
+  return {
+    isEmpty: books.length === 0,
+    reading,
+    next: want[0] ?? null,
+    readThisYear: thisYear.length,
+    averageRating,
+    wantCount: want.length,
+    lastRead: read.slice(0, LAST_READ_LIMIT),
+  }
+}
+
+export function authorsLine(authors: readonly string[]): string {
+  return authors.length === 0 ? 'Autor desconocido' : authors.join(', ')
+}
