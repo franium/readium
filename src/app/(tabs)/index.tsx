@@ -2,14 +2,13 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { authorsLine, GOAL_MAX, goalStatus, homeSummary, isValidGoal, readingProgress, type Book } from '@/library/book'
+import { authorsLine, GOAL_MAX, goalStatus, homeSummary, isValidGoal, type Book } from '@/library/book'
 import { useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
-import { PageDialog, pageLabel } from '@/library/ReadingSection'
+import { PageProgress } from '@/library/PageProgress'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { EmptyState } from '@/ui/EmptyState'
 import { haptic } from '@/ui/haptics'
-import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { NumberDialog } from '@/ui/NumberDialog'
 import { enterUp } from '@/ui/motion'
@@ -157,7 +156,7 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
           </Text>
         </View>
       </PressableScale>
-      {mode === 'reading' ? <HomeProgress book={book} /> : null}
+      {mode === 'reading' ? <PageProgress book={book} tone="card" /> : null}
       {mode === 'reading' ? (
         <Button
           label="Lo terminé"
@@ -179,39 +178,6 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
         />
       )}
     </Animated.View>
-  )
-}
-
-function HomeProgress({ book }: { book: Book }) {
-  const theme = useTheme()
-  const [editing, setEditing] = useState(false)
-  const progress = readingProgress(book)
-  const text = pageLabel(book)
-  return (
-    <>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={progress === null ? text : `${text}, ${Math.round(progress * 100)} %`}
-        accessibilityHint="Cambia la página por la que vas"
-        onPress={() => setEditing(true)}
-        pressedScale={0.98}
-        style={styles.progress}
-      >
-        <View style={styles.progressLine}>
-          {progress === null ? <Icon name="menu_book" size={20} color={theme.onPrimaryContainer} /> : null}
-          <Text variant="labelLarge" color={theme.onPrimaryContainer} style={styles.flex}>
-            {text}
-          </Text>
-          {progress !== null ? (
-            <Text variant="labelLarge" emphasized color={theme.onPrimaryContainer}>
-              {Math.round(progress * 100)} %
-            </Text>
-          ) : null}
-        </View>
-        {progress !== null ? <ProgressBar value={progress} label={text} trackColor={theme.surface} /> : null}
-      </PressableScale>
-      {editing ? <PageDialog book={book} onClose={() => setEditing(false)} /> : null}
-    </>
   )
 }
 
@@ -318,8 +284,6 @@ function YearCard({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  progress: { gap: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
-  progressLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   emptyActions: { alignItems: 'center', gap: spacing.sm },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   alignStart: { alignSelf: 'flex-start' },
