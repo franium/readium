@@ -14,7 +14,7 @@ import {
   type Shelf,
 } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
-import { pageLabel } from '@/library/ReadingSection'
+import { pageLabel } from '@/library/PageProgress'
 import { useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
