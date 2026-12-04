@@ -1,0 +1,147 @@
+# Builds a signed Android App Bundle and publishes it to GitHub Releases.
+#
+# One-time setup:
+#   1. Create the upload keystore (keep it and its passwords outside the repo):
+#        keytool -genkeypair -v -storetype PKCS12 -keystore readium-upload.jks \
+#          -alias readium-upload -keyalg RSA -keysize 2048 -validity 10000
+#   2. Add repository secrets (Settings -> Secrets and variables -> Actions):
+#        ANDROID_KEYSTORE_BASE64   output of `base64 -i readium-upload.jks`
+#        ANDROID_KEYSTORE_PASSWORD keystore password
+#        ANDROID_KEY_ALIAS         readium-upload
+#        ANDROID_KEY_PASSWORD      key password (same as the keystore password for PKCS12)
+#      Optional:
+#        EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY  same value as in .env.local
+#
+# Release signing is injected by plugins/with-release-signing.js from those
+# environment variables; nothing secret is committed.
+name: Android release bundle
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  # Needed to publish the bundle to GitHub Releases instead of storing an artifact.
+  contents: write
+
+concurrency:
+  group: android-aab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-aab:
+    name: Build signed .aab
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Google Play requires a higher versionCode on every upload.
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+
+    steps:
+      - name: Check signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret $name"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Generate native Android project
+        run: pnpm exec expo prebuild --platform android --no-install --clean
+
+      - name: Decode upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+
+      - name: Build release bundle
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # Inlined by Metro when Gradle bundles the JS. Optional: without it,
+          # Google Books search falls back to the anonymous quota.
+          EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Ensure the bundle is not debug-signed
+        run: |
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          if keytool -printcert -jarfile "$bundle" | grep -q "CN=Android Debug"; then
+            echo "::error::The bundle was signed with the debug key"
+            exit 1
+          fi
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Publish bundle to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/readium-${ANDROID_VERSION_CODE}.aab"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$bundle"
+
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            # Version tag (v1.0.0): a regular release named after the tag.
+            release_url="$(gh release create "$GITHUB_REF_NAME" "$bundle" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "Readium $GITHUB_REF_NAME" \
+              --notes "Android App Bundle (versionCode $ANDROID_VERSION_CODE) from commit $GITHUB_SHA.")"
+          else
+            # Manual run: a pre-release that never becomes "latest".
+            release_tag="android-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+            release_url="$(gh release create "$release_tag" "$bundle" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Readium Android build #${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+              --notes "Android App Bundle (versionCode $ANDROID_VERSION_CODE) from commit $GITHUB_SHA. Workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID." \
+              --prerelease \
+              --latest=false)"
+          fi
+
+          printf '### Android App Bundle\n\n[Download .aab](%s)\n' "$release_url" >> "$GITHUB_STEP_SUMMARY"
