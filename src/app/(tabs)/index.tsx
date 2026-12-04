@@ -2,13 +2,15 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { authorsLine, homeSummary, readingProgress, type Book } from '@/library/book'
-import { useBooks, useLibrary } from '@/library/LibraryProvider'
+import { authorsLine, GOAL_MAX, goalStatus, homeSummary, isValidGoal, readingProgress, type Book } from '@/library/book'
+import { useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
 import { PageDialog, pageLabel } from '@/library/ReadingSection'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { EmptyState } from '@/ui/EmptyState'
 import { haptic } from '@/ui/haptics'
+import { IconButton } from '@/ui/IconButton'
+import { NumberDialog } from '@/ui/NumberDialog'
 import { enterUp } from '@/ui/motion'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
@@ -72,7 +74,7 @@ export default function HomeScreen() {
         ) : null}
 
         <Animated.View entering={enterUp(80)}>
-          <YearCard year={year} read={summary.readThisYear} average={summary.averageRating} want={summary.wantCount} />
+          <YearCard now={now} year={year} read={summary.readThisYear} average={summary.averageRating} want={summary.wantCount} />
         </Animated.View>
 
         {summary.lastRead.length > 0 ? (
@@ -211,8 +213,30 @@ function HomeProgress({ book }: { book: Book }) {
   )
 }
 
-function YearCard({ year, read, average, want }: { year: number; read: number; average: number | null; want: number }) {
+const PACE_TEXT: Record<'done' | 'ahead' | 'on-track' | 'behind', (by: number) => string> = {
+  done: () => '¡Meta cumplida!',
+  ahead: (by) => `Vas ${plural(by, 'libro', 'libros')} por delante del ritmo`,
+  'on-track': () => 'Vas al ritmo justo',
+  behind: (by) => `Te ${by === 1 ? 'falta' : 'faltan'} ${plural(by, 'libro', 'libros')} para ir al ritmo`,
+}
+
+function YearCard({
+  now,
+  year,
+  read,
+  average,
+  want,
+}: {
+  now: number
+  year: number
+  read: number
+  average: number | null
+  want: number
+}) {
   const theme = useTheme()
+  const [goal, setGoal] = useGoal(year)
+  const [editing, setEditing] = useState(false)
+  const status = goal === null ? null : goalStatus(goal, read, now)
   const strong = (text: string) => (
     <Text variant="bodyLarge" emphasized color={theme.onSurface}>
       {text}
@@ -220,9 +244,31 @@ function YearCard({ year, read, average, want }: { year: number; read: number; a
   )
   return (
     <View style={[styles.year, { backgroundColor: theme.surfaceContainerLow }]}>
-      <Text variant="titleMedium">Tu {year}</Text>
+      <View style={styles.yearHeader}>
+        <Text variant="titleMedium" style={styles.flex}>
+          Tu {year}
+        </Text>
+        {goal !== null ? (
+          <IconButton icon="flag" accessibilityLabel={`Cambiar la meta de ${year}`} onPress={() => setEditing(true)} />
+        ) : null}
+      </View>
+      {goal !== null && status ? (
+        <View style={styles.goal}>
+          <Text variant="headlineSmall" emphasized>
+            {read} de {plural(goal, 'libro', 'libros')}
+          </Text>
+          <ProgressBar value={status.ratio} label={`Meta de ${year}: ${read} de ${goal}`} />
+          <Text variant="labelLarge" color={theme.primary}>
+            {PACE_TEXT[status.pace](status.by)}
+          </Text>
+        </View>
+      ) : null}
       <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
-        {read === 0 ? (
+        {goal !== null ? (
+          average !== null ? (
+            <>Tu media es de {strong(`${String(average).replace('.', ',')} sobre 5`)}. </>
+          ) : null
+        ) : read === 0 ? (
           <>Aún no has terminado ningún libro este año. </>
         ) : (
           <>
@@ -236,6 +282,34 @@ function YearCard({ year, read, average, want }: { year: number; read: number; a
           <>Tu lista Por leer está vacía.</>
         )}
       </Text>
+      {goal === null ? (
+        <Button label="Ponerme una meta" variant="tonal" icon="flag" onPress={() => setEditing(true)} style={styles.alignStart} />
+      ) : null}
+      {editing ? (
+        <NumberDialog
+          title={`Tu meta para ${year}`}
+          supporting="¿Cuántos libros quieres leer este año?"
+          initial={goal}
+          validate={(value) => (isValidGoal(value) ? null : `Elige entre 1 y ${GOAL_MAX} libros.`)}
+          onSubmit={(value) => {
+            setGoal(value)
+            haptic.confirm()
+            setEditing(false)
+          }}
+          onDismiss={() => setEditing(false)}
+          secondary={
+            goal !== null
+              ? {
+                  label: 'Quitar meta',
+                  onPress: () => {
+                    setGoal(null)
+                    setEditing(false)
+                  },
+                }
+              : undefined
+          }
+        />
+      ) : null}
     </View>
   )
 }
@@ -255,6 +329,8 @@ const styles = StyleSheet.create({
   featureText: { flex: 1, gap: spacing.xs },
   muted: { opacity: 0.8 },
   year: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
+  goal: { gap: spacing.sm, paddingBottom: spacing.xs },
   bleed: { marginHorizontal: -spacing.lg },
   carousel: { paddingHorizontal: spacing.lg, gap: spacing.md },
   carouselItem: { width: 104, gap: spacing.sm },

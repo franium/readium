@@ -5,6 +5,8 @@ import {
   filterBooks,
   sortBooks,
   formatReadingDate,
+  goalStatus,
+  isValidGoal,
   homeSummary,
   largeCoverUrl,
   moveToShelf,
@@ -311,3 +313,38 @@ describe('filterBooks and sortBooks', () => {
     assert.deepEqual(sortBooks(books, 'rating', 'read').map((b) => b.id), ['b', 'a', 'c'])
   })
 })
+
+describe('yearly goal', () => {
+  // 1 July 2026 at noon: just under half of the year (181.5 of 365 days) has gone by.
+  const JULY = new Date(2026, 6, 1, 12).getTime()
+
+  it('accepts whole goals from 1 to 999 books', () => {
+    assert.equal(isValidGoal(24), true)
+    assert.equal(isValidGoal(0), false)
+    assert.equal(isValidGoal(1000), false)
+    assert.equal(isValidGoal(2.5), false)
+  })
+
+  it('reports progress and books left', () => {
+    const status = goalStatus(24, 6, JULY)
+    assert.equal(status.ratio, 0.25)
+    assert.equal(status.remaining, 18)
+  })
+
+  it('compares with the pace the year asks for', () => {
+    assert.deepEqual(pick(goalStatus(24, 11, JULY)), { pace: 'on-track', by: 0 })
+    assert.deepEqual(pick(goalStatus(24, 14, JULY)), { pace: 'ahead', by: 3 })
+    assert.deepEqual(pick(goalStatus(24, 9, JULY)), { pace: 'behind', by: 2 })
+  })
+
+  it('is done once the goal is reached, and never goes past 100 %', () => {
+    const status = goalStatus(24, 30, JULY)
+    assert.equal(status.pace, 'done')
+    assert.equal(status.ratio, 1)
+    assert.equal(status.remaining, 0)
+  })
+})
+
+function pick(status: { pace: string; by: number }) {
+  return { pace: status.pace, by: status.by }
+}

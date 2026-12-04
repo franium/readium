@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { createSettingsStore, goalKey, type SettingsPort } from './settings-store.ts'
+
+function fakePort(initial: Record<string, string> = {}): SettingsPort & { rows: Map<string, string> } {
+  const rows = new Map(Object.entries(initial))
+  return {
+    rows,
+    loadAll: async () => Object.fromEntries(rows),
+    set: async (key, value) => {
+      rows.set(key, value)
+    },
+    remove: async (key) => {
+      rows.delete(key)
+    },
+  }
+}
+
+describe('createSettingsStore', () => {
+  it('loads saved settings and keeps one goal per year', async () => {
+    const store = createSettingsStore(fakePort({ [goalKey(2025)]: '12' }))
+    await store.load()
+    assert.equal(store.goal(2025), 12)
+    assert.equal(store.goal(2026), null)
+  })
+
+  it('saves a goal, notifies listeners and persists it', async () => {
+    const port = fakePort()
+    const store = createSettingsStore(port)
+    let calls = 0
+    store.subscribe(() => {
+      calls += 1
+    })
+    store.setGoal(2026, 24)
+    await store.flush()
+    assert.equal(store.goal(2026), 24)
+    assert.equal(calls, 1)
+    assert.equal(port.rows.get(goalKey(2026)), '24')
+  })
+
+  it('clears a goal', async () => {
+    const port = fakePort({ [goalKey(2026)]: '24' })
+    const store = createSettingsStore(port)
+    await store.load()
+    store.setGoal(2026, null)
+    await store.flush()
+    assert.equal(store.goal(2026), null)
+    assert.equal(port.rows.has(goalKey(2026)), false)
+  })
+
+  it('rejects invalid goals without saving them', () => {
+    const port = fakePort()
+    const store = createSettingsStore(port)
+    assert.throws(() => store.setGoal(2026, 0), RangeError)
+    assert.equal(store.goal(2026), null)
+  })
+
+  it('ignores corrupt stored goals', async () => {
+    const store = createSettingsStore(fakePort({ [goalKey(2026)]: 'abc' }))
+    await store.load()
+    assert.equal(store.goal(2026), null)
+  })
+})

@@ -14,10 +14,12 @@ type Props = {
   validate: (value: number) => string | null
   onSubmit: (value: number) => void
   onDismiss: () => void
+  /** Optional action on the left, such as clearing the value. */
+  secondary?: { label: string; onPress: () => void }
 }
 
 /** M3 basic dialog with one numeric field. Mount it only while it is open. */
-export function NumberDialog({ title, supporting, initial, validate, onSubmit, onDismiss }: Props) {
+export function NumberDialog({ title, supporting, initial, validate, onSubmit, onDismiss, secondary }: Props) {
   const theme = useTheme()
   const [text, setText] = useState(initial === null ? '' : String(initial))
   const [error, setError] = useState<string | null>(null)
@@ -74,6 +76,9 @@ export function NumberDialog({ title, supporting, initial, validate, onSubmit, o
             </Text>
           ) : null}
           <View style={styles.actions}>
+            {secondary ? (
+              <Button label={secondary.label} variant="text" onPress={secondary.onPress} style={styles.secondary} />
+            ) : null}
             <Button label="Cancelar" variant="text" onPress={onDismiss} />
             <Button label="Guardar" variant="text" onPress={submit} />
           </View>
@@ -94,4 +99,5 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
+  secondary: { marginRight: 'auto' },
 })

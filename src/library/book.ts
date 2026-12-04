@@ -236,3 +236,33 @@ export function sortBooks(books: readonly Book[], sort: BookSort, shelf: Shelf):
   }
   return [...books].sort(compare[sort])
 }
+
+export const GOAL_MAX = 999
+
+export function isValidGoal(goal: number): boolean {
+  return Number.isInteger(goal) && goal >= 1 && goal <= GOAL_MAX
+}
+
+export type GoalStatus = {
+  /** Share of the goal reached, from 0 to 1. */
+  ratio: number
+  remaining: number
+  pace: 'done' | 'ahead' | 'on-track' | 'behind'
+  /** Books ahead of or behind the pace. */
+  by: number
+}
+
+/** Progress towards a yearly goal, compared with the books the elapsed part of the year asks for. */
+export function goalStatus(goal: number, read: number, now: number): GoalStatus {
+  const year = new Date(now).getFullYear()
+  const start = new Date(year, 0, 1).getTime()
+  const end = new Date(year + 1, 0, 1).getTime()
+  const expected = Math.floor((goal * (now - start)) / (end - start))
+  const diff = read - expected
+  return {
+    ratio: Math.min(1, read / goal),
+    remaining: Math.max(0, goal - read),
+    pace: read >= goal ? 'done' : diff > 0 ? 'ahead' : diff < 0 ? 'behind' : 'on-track',
+    by: read >= goal ? 0 : Math.abs(diff),
+  }
+}
