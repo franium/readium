@@ -37,8 +37,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160
         }
-      ],
-      "react-native-edge-to-edge"
+      ]
     ],
     "scheme": "readium",
     "experiments": {
