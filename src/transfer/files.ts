@@ -1,10 +1,15 @@
 import * as DocumentPicker from 'expo-document-picker'
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
+import { Platform } from 'react-native'
 
-/** Opens the system file picker and returns the file text, or null if the user cancelled. */
+/**
+ * Opens the system file picker and returns the file text, or null if the user cancelled.
+ * On Android the picker's content:// URI is read directly: a copy in the shared cache sits outside
+ * the app's sandbox in Expo Go, and expo-file-system rejects it with ERR_INVALID_PERMISSION.
+ */
 export async function pickTextFile(types: string[]): Promise<string | null> {
-  const result = await DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: false })
+  const result = await DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: Platform.OS !== 'android', multiple: false })
   const asset = result.canceled ? undefined : result.assets[0]
   if (!asset) return null
   return new File(asset.uri).text()
