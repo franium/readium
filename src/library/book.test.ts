@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { booksOnShelf, homeSummary, moveToShelf, newBook, rateBook, type Book, type BookInfo } from './book.ts'
+import {
+  booksOnShelf,
+  formatReadingDate,
+  homeSummary,
+  moveToShelf,
+  newBook,
+  rateBook,
+  setFinishedAt,
+  setStartedAt,
+  type Book,
+  type BookInfo,
+} from './book.ts'
 
 const info: BookInfo = { id: 'v1', title: 'Dune', authors: ['Frank Herbert'], coverUrl: null, publishedYear: 1965, pageCount: 600, description: null }
 const T0 = Date.UTC(2026, 0, 10)
@@ -118,5 +129,45 @@ describe('homeSummary', () => {
     assert.equal(summary.isEmpty, true)
     assert.equal(summary.next, null)
     assert.equal(summary.averageRating, null)
+  })
+})
+
+describe('reading dates', () => {
+  const now = Date.UTC(2026, 11, 4, 12)
+  const start = Date.UTC(2026, 10, 20, 12)
+  const finish = Date.UTC(2026, 11, 1, 12)
+
+  it('changes the start date and stamps updatedAt', () => {
+    const reading = newBook(info, 'reading', T0)
+    const changed = setStartedAt(reading, start, now)
+    assert.equal(changed.startedAt, start)
+    assert.equal(changed.updatedAt, now)
+    assert.equal(changed.shelf, 'reading')
+  })
+
+  it('changes the finish date of a read book', () => {
+    const read = { ...newBook(info, 'read', T0), startedAt: start }
+    assert.equal(setFinishedAt(read, finish, now).finishedAt, finish)
+  })
+
+  it('rejects dates in the future', () => {
+    const read = newBook(info, 'read', T0)
+    assert.throws(() => setStartedAt(read, now + 86_400_000, now), /future/i)
+    assert.throws(() => setFinishedAt(read, now + 86_400_000, now), /future/i)
+  })
+
+  it('rejects a finish date before the start date and a start date after the finish date', () => {
+    const read = { ...newBook(info, 'read', finish), startedAt: start }
+    assert.throws(() => setFinishedAt(read, start - 86_400_000, now), /before/i)
+    assert.throws(() => setStartedAt(read, finish + 86_400_000, now), /after/i)
+  })
+
+  it('only sets a finish date on read books', () => {
+    const reading = newBook(info, 'reading', T0)
+    assert.throws(() => setFinishedAt(reading, finish, now), /read/i)
+  })
+
+  it('formats dates in Spanish', () => {
+    assert.equal(formatReadingDate(Date.UTC(2026, 11, 4, 12)), '4 dic 2026')
   })
 })

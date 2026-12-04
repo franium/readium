@@ -1,4 +1,13 @@
-import { moveToShelf, newBook, rateBook, type Book, type BookInfo, type Shelf } from './book.ts'
+import {
+  moveToShelf,
+  newBook,
+  rateBook,
+  setFinishedAt,
+  setStartedAt,
+  type Book,
+  type BookInfo,
+  type Shelf,
+} from './book.ts'
 
 /** Persistence port: the store never waits on it to update the UI. */
 export type LibraryPort = {
@@ -67,6 +76,12 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
     },
     rate(id: string, rating: number | null) {
       update(id, (book) => (book.rating === rating ? book : rateBook(book, rating, clock())))
+    },
+    setStartedAt(id: string, date: number) {
+      update(id, (book) => setStartedAt(book, date, clock()))
+    },
+    setFinishedAt(id: string, date: number) {
+      update(id, (book) => setFinishedAt(book, date, clock()))
     },
     remove(id: string): Book | undefined {
       const current = books.get(id)

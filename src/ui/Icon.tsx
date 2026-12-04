@@ -27,6 +27,8 @@ export type IconName =
   | 'menu_book'
   | 'add'
   | 'chevron_right'
+  | 'edit_calendar'
+  | 'event_available'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {

@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { authorsLine, SHELF_LABEL, SHELVES, type BookInfo, type Shelf } from '@/library/book'
 import { useBook, useLibrary } from '@/library/LibraryProvider'
+import { ReadingSection } from '@/library/ReadingSection'
 import { searchClient } from '@/search/useBookSearch'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { Cover } from '@/ui/Cover'
@@ -93,6 +94,10 @@ export default function BookScreen() {
         </Animated.View>
 
         <Animated.View entering={enterUp(60)} style={styles.sections}>
+          <Section title="Lectura">
+            <ReadingSection info={info} saved={saved} />
+          </Section>
+
           <Section title={saved ? 'Estante' : 'Guardar en'}>
             <ButtonGroup
               accessibilityLabel="Estante"
