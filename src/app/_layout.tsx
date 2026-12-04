@@ -1,0 +1,74 @@
+import {
+  GoogleSansFlex_400Regular,
+  GoogleSansFlex_500Medium,
+  GoogleSansFlex_600SemiBold,
+  GoogleSansFlex_700Bold,
+} from '@expo-google-fonts/google-sans-flex'
+import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular'
+import { useFonts } from 'expo-font'
+import { Stack } from 'expo-router/stack'
+import * as SplashScreen from 'expo-splash-screen'
+import { StatusBar } from 'expo-status-bar'
+import * as SystemUI from 'expo-system-ui'
+import { useEffect } from 'react'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
+import { SnackbarProvider } from '@/ui/Snackbar'
+import { useTheme } from '@/ui/theme'
+
+SplashScreen.preventAutoHideAsync().catch(() => {})
+
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    GoogleSansFlex_400Regular,
+    GoogleSansFlex_500Medium,
+    GoogleSansFlex_600SemiBold,
+    GoogleSansFlex_700Bold,
+    MaterialSymbols_400Regular,
+  })
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <LibraryProvider>
+          <SnackbarProvider>
+            <AppStack fontsLoaded={fontsLoaded} />
+          </SnackbarProvider>
+        </LibraryProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  )
+}
+
+function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
+  const theme = useTheme()
+  const libraryReady = useLibraryReady()
+  const ready = fontsLoaded && libraryReady
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(theme.surface).catch(() => {})
+  }, [theme.surface])
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {})
+  }, [ready])
+
+  if (!ready) return null
+
+  return (
+    <>
+      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.surface },
+          animation: 'fade_from_bottom',
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="book/[id]" />
+      </Stack>
+    </>
+  )
+}
