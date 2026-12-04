@@ -4,7 +4,9 @@ import {
   booksOnShelf,
   formatReadingDate,
   homeSummary,
+  largeCoverUrl,
   moveToShelf,
+  plainDescription,
   newBook,
   rateBook,
   setFinishedAt,
@@ -177,5 +179,31 @@ describe('homeSummary local year', () => {
     const newYear = new Date(2026, 0, 1, 0, 30).getTime()
     const summary = homeSummary([book('ny', 'read', { finishedAt: newYear })], new Date(2026, 5, 1).getTime())
     assert.equal(summary.readThisYear, 1)
+  })
+})
+
+describe('largeCoverUrl', () => {
+  it('asks Google Books for a 600px wide cover', () => {
+    const url = 'https://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&source=gbs_api'
+    assert.equal(largeCoverUrl(url), `${url}&fife=w600`)
+  })
+
+  it('asks Open Library for the large cover size', () => {
+    assert.equal(largeCoverUrl('https://covers.openlibrary.org/b/id/42-M.jpg'), 'https://covers.openlibrary.org/b/id/42-L.jpg')
+    assert.equal(
+      largeCoverUrl('https://covers.openlibrary.org/b/isbn/9780441013593-M.jpg?default=false'),
+      'https://covers.openlibrary.org/b/isbn/9780441013593-L.jpg?default=false',
+    )
+  })
+
+  it('leaves other and missing urls unchanged', () => {
+    assert.equal(largeCoverUrl('https://example.com/a.jpg'), 'https://example.com/a.jpg')
+    assert.equal(largeCoverUrl(null), null)
+  })
+})
+
+describe('plainDescription', () => {
+  it('strips html tags, turns <br> into new lines and drops leading punctuation', () => {
+    assert.equal(plainDescription('. La carretera <b>es</b> la historia<br/>de un viaje. '), 'La carretera es la historia\nde un viaje.')
   })
 })

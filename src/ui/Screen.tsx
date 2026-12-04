@@ -31,7 +31,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
-    minHeight: 64,
+    // Room for a trailing icon button, so titles sit at the same height on every tab.
+    minHeight: 48 + spacing.lg + spacing.md,
   },
   title: { flex: 1 },
 })

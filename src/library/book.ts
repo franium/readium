@@ -142,3 +142,19 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
 export function authorsLine(authors: readonly string[]): string {
   return authors.length === 0 ? 'Autor desconocido' : authors.join(', ')
 }
+
+/** A sharper cover for large displays: Google Books thumbnails are 128px wide, Open Library -M is 180px. */
+export function largeCoverUrl(url: string | null): string | null {
+  if (!url) return null
+  if (url.startsWith('https://books.google.com/books/content')) return `${url}&fife=w600`
+  return url.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/.+)-M\.jpg/, '$1-L.jpg')
+}
+
+/** Book descriptions arrive as light HTML and sometimes start with stray punctuation. */
+export function plainDescription(text: string): string {
+  return text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .trim()
+    .replace(/^[.,;:·\-–—\s]+/, '')
+}

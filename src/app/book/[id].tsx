@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { authorsLine, SHELF_LABEL, SHELVES, type BookInfo, type Shelf } from '@/library/book'
+import { authorsLine, largeCoverUrl, plainDescription, SHELF_LABEL, SHELVES, type BookInfo, type Shelf } from '@/library/book'
 import { useBook, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { searchClient } from '@/search/useBookSearch'
@@ -79,7 +79,7 @@ export default function BookScreen() {
       )}
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
         <Animated.View entering={enterUp()} style={styles.hero}>
-          <Cover uri={info.coverUrl} title={info.title} width={168} style={styles.cover} />
+          <Cover uri={largeCoverUrl(info.coverUrl)} title={info.title} width={168} style={styles.cover} />
           <Text variant="headlineSmall" emphasized accessibilityRole="header" style={styles.centerText}>
             {info.title}
           </Text>
@@ -144,7 +144,7 @@ const COLLAPSED_LINES = 6
 function Description({ text }: { text: string }) {
   const theme = useTheme()
   const [expanded, setExpanded] = useState(false)
-  const plain = text.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim()
+  const plain = plainDescription(text)
   const long = plain.length > 320
 
   return (
