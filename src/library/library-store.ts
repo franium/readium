@@ -13,6 +13,8 @@ import {
 export type LibraryPort = {
   loadAll: () => Promise<Book[]>
   save: (book: Book) => Promise<void>
+  /** Saves many books in one transaction. */
+  saveMany: (books: Book[]) => Promise<void>
   remove: (id: string) => Promise<void>
 }
 
@@ -91,6 +93,29 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
       commit(next)
       persist(() => port.remove(id))
       return current
+    },
+    /**
+     * Merges books from an import or a backup: adds new ones, replaces a book only when the
+     * incoming copy was updated more recently, and never removes anything.
+     */
+    merge(incoming: readonly Book[]): { added: number; updated: number; unchanged: number } {
+      const next = new Map(books)
+      const changed: Book[] = []
+      let added = 0
+      let updated = 0
+      for (const book of incoming) {
+        const current = next.get(book.id)
+        if (!current) added += 1
+        else if (book.updatedAt > current.updatedAt) updated += 1
+        else continue
+        next.set(book.id, book)
+        changed.push(book)
+      }
+      if (changed.length > 0) {
+        commit(next)
+        persist(() => port.saveMany(changed))
+      }
+      return { added, updated, unchanged: incoming.length - added - updated }
     },
     /** Puts a removed book back exactly as it was (undo). */
     restore(book: Book) {

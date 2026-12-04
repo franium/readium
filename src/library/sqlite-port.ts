@@ -26,6 +26,19 @@ export async function openSqliteLibrary(): Promise<LibraryPort> {
         JSON.stringify(book),
       )
     },
+    async saveMany(books) {
+      await db.withTransactionAsync(async () => {
+        for (const book of books) {
+          await db.runAsync(
+            'INSERT OR REPLACE INTO books (id, shelf, updated_at, data) VALUES (?, ?, ?, ?)',
+            book.id,
+            book.shelf,
+            book.updatedAt,
+            JSON.stringify(book),
+          )
+        }
+      })
+    },
     async remove(id) {
       await db.runAsync('DELETE FROM books WHERE id = ?', id)
     },

@@ -22,7 +22,12 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         console.warn('[library] failed to open database', error)
         // Keep the app usable in memory if storage is unavailable.
         if (!cancelled) {
-          const store = createLibraryStore({ loadAll: async () => [], save: async () => {}, remove: async () => {} })
+          const store = createLibraryStore({
+            loadAll: async () => [],
+            save: async () => {},
+            saveMany: async () => {},
+            remove: async () => {},
+          })
           setState({ store, ready: true })
         }
       })
