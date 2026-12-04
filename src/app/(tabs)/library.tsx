@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import type { IconName } from '@/ui/Icon'
+import { IconButton } from '@/ui/IconButton'
 import { enterFromSide } from '@/ui/motion'
 import { RatingStars } from '@/ui/RatingStars'
 import { Screen } from '@/ui/Screen'
@@ -55,7 +56,12 @@ export default function LibraryScreen() {
   const empty = EMPTY[shelf]
 
   return (
-    <Screen title="Mis libros">
+    <Screen
+      title="Mis libros"
+      trailing={
+        <IconButton icon="import_export" accessibilityLabel="Importar y exportar" onPress={() => router.push('/transfer')} />
+      }
+    >
       <View style={styles.group}>
         <ButtonGroup
           accessibilityLabel="Estante"
