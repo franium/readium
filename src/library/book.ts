@@ -64,6 +64,35 @@ export function rateBook(book: Book, rating: number | null, now: number): Book {
   return { ...book, rating, updatedAt: now }
 }
 
+function assertNotFuture(date: number, now: number) {
+  if (date > now) throw new RangeError('Reading dates cannot be in the future')
+}
+
+/** Changes when the reading started; it cannot be after the finish date. */
+export function setStartedAt(book: Book, startedAt: number, now: number): Book {
+  assertNotFuture(startedAt, now)
+  if (book.finishedAt !== null && startedAt > book.finishedAt) {
+    throw new RangeError('Start date cannot be after the finish date')
+  }
+  return { ...book, startedAt, updatedAt: now }
+}
+
+/** Changes when a read book was finished; it cannot be before the start date. */
+export function setFinishedAt(book: Book, finishedAt: number, now: number): Book {
+  if (book.shelf !== 'read') throw new RangeError('Only read books have a finish date')
+  assertNotFuture(finishedAt, now)
+  if (book.startedAt !== null && finishedAt < book.startedAt) {
+    throw new RangeError('Finish date cannot be before the start date')
+  }
+  return { ...book, finishedAt, updatedAt: now }
+}
+
+const DATE_FORMAT = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+
+export function formatReadingDate(date: number): string {
+  return DATE_FORMAT.format(date).replace('.', '')
+}
+
 export function booksOnShelf(books: readonly Book[], shelf: Shelf): Book[] {
   return books.filter((b) => b.shelf === shelf).sort((a, b) => b.updatedAt - a.updatedAt)
 }

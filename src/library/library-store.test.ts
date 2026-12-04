@@ -96,3 +96,24 @@ describe('createLibraryStore', () => {
     assert.equal(store.getSnapshot(), before)
   })
 })
+
+describe('reading dates in the store', () => {
+  it('persists edited start and finish dates', async () => {
+    const port = fakePort()
+    const store = createLibraryStore(port, () => Date.UTC(2026, 11, 4, 12))
+    store.add(info, 'reading')
+    store.setStartedAt('v1', Date.UTC(2026, 10, 20, 12))
+    store.move('v1', 'read')
+    store.setFinishedAt('v1', Date.UTC(2026, 11, 1, 12))
+    await store.flush()
+    assert.equal(port.rows.get('v1')?.startedAt, Date.UTC(2026, 10, 20, 12))
+    assert.equal(port.rows.get('v1')?.finishedAt, Date.UTC(2026, 11, 1, 12))
+  })
+
+  it('ignores date changes on unknown books', () => {
+    const store = createLibraryStore(fakePort(), () => 1)
+    store.setStartedAt('nope', 0)
+    store.setFinishedAt('nope', 0)
+    assert.equal(store.getSnapshot().length, 0)
+  })
+})
