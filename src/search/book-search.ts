@@ -35,10 +35,7 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
   async function fetchBooks(query: string, signal?: AbortSignal): Promise<BookInfo[]> {
     const googleUrl = buildSearchUrl(query, options.googleApiKey)
     if (!googleUrl) return []
-    try {
-      return parseSearchResponse((await fetchJson(googleUrl, signal)) as { items?: Volume[] })
-    } catch (error) {
-      if (isAbort(error)) throw error
+    const openLibrary = async () => {
       try {
         const body = await fetchJson(buildOpenLibraryUrl(query, MAX_RESULTS), signal)
         return parseOpenLibraryResponse(body as Parameters<typeof parseOpenLibraryResponse>[0])
@@ -47,6 +44,15 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
         throw new SearchError('No search provider answered', { cause: fallbackError })
       }
     }
+    let books: BookInfo[]
+    try {
+      books = parseSearchResponse((await fetchJson(googleUrl, signal)) as { items?: Volume[] })
+    } catch (error) {
+      if (isAbort(error)) throw error
+      return openLibrary()
+    }
+    // Google misses many editions (scanned barcodes especially); Open Library often has them.
+    return books.length === 0 && /^isbn:/i.test(query.trim()) ? openLibrary() : books
   }
 
   return {

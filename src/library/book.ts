@@ -175,7 +175,8 @@ export function plainDescription(text: string): string {
 export function setCurrentPage(book: Book, page: number, now: number): Book {
   if (book.shelf !== 'reading') throw new RangeError('Only books being read have a current page')
   if (!Number.isInteger(page) || page < 0) throw new RangeError(`Invalid page ${page}`)
-  if (book.pageCount !== null && page > book.pageCount) {
+  // Google Books sends 0 for some volumes: treat it as unknown, like null.
+  if (book.pageCount && page > book.pageCount) {
     throw new RangeError(`Page ${page} is beyond the last page (${book.pageCount})`)
   }
   return { ...book, currentPage: page, updatedAt: now }
