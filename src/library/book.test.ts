@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   booksOnShelf,
+  filterBooks,
+  sortBooks,
   formatReadingDate,
   homeSummary,
   largeCoverUrl,
@@ -269,5 +271,43 @@ describe('withBookDefaults', () => {
   it('fills fields that books saved before progress and notes do not have', () => {
     const { currentPage: _page, notes: _notes, ...old } = newBook(info, 'want', T0)
     assert.deepEqual(withBookDefaults(old), newBook(info, 'want', T0))
+  })
+})
+
+describe('filterBooks and sortBooks', () => {
+  const make = (id: string, title: string, author: string, extra: Partial<Book>): Book => ({
+    ...newBook({ ...info, id, title, authors: [author] }, 'read', T0),
+    ...extra,
+  })
+  const books = [
+    make('a', 'Él', 'Ursula K. Le Guin', { rating: 3, finishedAt: 3, updatedAt: 9 }),
+    make('b', 'Dune', 'Frank Herbert', { rating: 5, finishedAt: 1, updatedAt: 8 }),
+    make('c', 'carretera, La', 'Cormac McCarthy', { rating: null, finishedAt: 2, updatedAt: 7 }),
+  ]
+
+  it('finds books by title or author ignoring case and accents', () => {
+    assert.deepEqual(filterBooks(books, 'el').map((b) => b.id), ['a'])
+    assert.deepEqual(filterBooks(books, 'HERBERT').map((b) => b.id), ['b'])
+    assert.deepEqual(filterBooks(books, '  ').map((b) => b.id), ['a', 'b', 'c'])
+  })
+
+  it('sorts by date: finish date on Leídos, newest first', () => {
+    assert.deepEqual(sortBooks(books, 'date', 'read').map((b) => b.id), ['a', 'c', 'b'])
+  })
+
+  it('sorts by date: start date on Leyendo, added date on Por leer', () => {
+    const reading = books.map((b, i) => ({ ...b, shelf: 'reading' as const, startedAt: i }))
+    assert.deepEqual(sortBooks(reading, 'date', 'reading').map((b) => b.id), ['c', 'b', 'a'])
+    const want = books.map((b, i) => ({ ...b, shelf: 'want' as const, addedAt: 10 - i }))
+    assert.deepEqual(sortBooks(want, 'date', 'want').map((b) => b.id), ['a', 'b', 'c'])
+  })
+
+  it('sorts by title and by author alphabetically, ignoring case and accents', () => {
+    assert.deepEqual(sortBooks(books, 'title', 'read').map((b) => b.id), ['c', 'b', 'a'])
+    assert.deepEqual(sortBooks(books, 'author', 'read').map((b) => b.id), ['c', 'b', 'a'])
+  })
+
+  it('sorts by rating, best first and unrated last', () => {
+    assert.deepEqual(sortBooks(books, 'rating', 'read').map((b) => b.id), ['b', 'a', 'c'])
   })
 })

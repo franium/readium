@@ -1,18 +1,29 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { booksOnShelf, SHELF_LABEL, SHELVES, shelfCounts, type Shelf } from '@/library/book'
+import {
+  BOOK_SORT_LABEL,
+  filterBooks,
+  SHELF_LABEL,
+  SHELVES,
+  shelfCounts,
+  sortBooks,
+  type BookSort,
+  type Shelf,
+} from '@/library/book'
 import { BookRow } from '@/library/BookRow'
 import { useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
+import { FilterChip } from '@/ui/FilterChip'
 import type { IconName } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { enterFromSide } from '@/ui/motion'
 import { RatingStars } from '@/ui/RatingStars'
 import { Screen } from '@/ui/Screen'
+import { SearchBar } from '@/ui/SearchBar'
 import { spacing } from '@/ui/theme'
 
 const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
@@ -41,7 +52,12 @@ export default function LibraryScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ shelf?: string }>()
   const books = useBooks()
-  const counts = shelfCounts(books)
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<BookSort>('date')
+  const matching = filterBooks(books, query)
+  const searching = query.trim() !== ''
+  // While searching, counts show where the matches are.
+  const counts = shelfCounts(searching ? matching : books)
   const [selected, setSelected] = useState<{ shelf: Shelf; direction: 'forward' | 'back' } | null>(null)
   // A new shelf link (from Inicio) wins over the last manual choice.
   const [linkedShelf, setLinkedShelf] = useState(params.shelf)
@@ -52,7 +68,11 @@ export default function LibraryScreen() {
   const shelf: Shelf =
     selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : counts.reading > 0 ? 'reading' : 'want')
   const direction = selected?.direction ?? 'forward'
-  const visible = booksOnShelf(books, shelf)
+  const visible = sortBooks(
+    matching.filter((b) => b.shelf === shelf),
+    sort,
+    shelf,
+  )
   const empty = EMPTY[shelf]
 
   return (
@@ -72,8 +92,32 @@ export default function LibraryScreen() {
           options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], count: counts[value] }))}
         />
       </View>
+      {books.length > 0 ? (
+        <View style={styles.tools}>
+          <View style={styles.search}>
+            <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Ordenar por"
+            contentContainerStyle={styles.chips}
+          >
+            {(Object.keys(BOOK_SORT_LABEL) as BookSort[]).map((value) => (
+              <FilterChip key={value} label={BOOK_SORT_LABEL[value]} selected={sort === value} onPress={() => setSort(value)} />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       <Animated.View key={shelf} entering={enterFromSide(direction)} style={styles.flex}>
-        {visible.length === 0 ? (
+        {visible.length === 0 && searching ? (
+          <EmptyState
+            icon="search"
+            title="Nada coincide"
+            body={`No hay libros en ${SHELF_LABEL[shelf]} con “${query.trim()}”. Mira los otros estantes o prueba con otro nombre.`}
+          />
+        ) : visible.length === 0 ? (
           <EmptyState
             icon={empty.icon}
             title={empty.title}
@@ -84,6 +128,8 @@ export default function LibraryScreen() {
           <FlatList
             data={visible}
             keyExtractor={(item) => item.id}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={styles.list}
             renderItem={({ item }) => (
               <BookRow
@@ -102,5 +148,8 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   group: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  tools: { gap: spacing.sm, paddingBottom: spacing.xs },
+  search: { paddingHorizontal: spacing.lg },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   list: { paddingTop: spacing.sm, paddingBottom: spacing.xxl },
 })
