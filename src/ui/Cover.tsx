@@ -1,4 +1,5 @@
 import { Image } from 'expo-image'
+import { useState } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Text } from './Text'
 import { radius, useTheme } from './theme'
@@ -15,6 +16,9 @@ export function Cover({ uri, title, width, style }: Props) {
   const theme = useTheme()
   const height = Math.round(width * 1.5)
   const corner = width >= 120 ? radius.lg : radius.sm
+  // Covers that fail to load (e.g. ISBN covers that do not exist) fall back to the title card.
+  const [failedUri, setFailedUri] = useState<string | null>(null)
+  const showImage = Boolean(uri) && uri !== failedUri
 
   return (
     <View
@@ -27,9 +31,10 @@ export function Cover({ uri, title, width, style }: Props) {
         style,
       ]}
     >
-      {uri ? (
+      {showImage ? (
         <Image
-          source={{ uri }}
+          source={{ uri: uri ?? undefined }}
+          onError={() => setFailedUri(uri ?? null)}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={160}

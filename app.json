@@ -38,7 +38,8 @@
           "imageWidth": 160
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-sharing"
     ],
     "scheme": "readium",
     "experiments": {

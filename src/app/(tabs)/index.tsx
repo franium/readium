@@ -34,7 +34,12 @@ export default function HomeScreen() {
           icon="auto_stories"
           title="Tu biblioteca empieza aquí"
           body="Busca un libro y guárdalo en Leyendo, Por leer o Leídos. Todo se queda en tu teléfono, sin esperas."
-          action={<Button label="Buscar libros" icon="search" size="large" onPress={() => router.navigate('/search')} />}
+          action={
+            <View style={styles.emptyActions}>
+              <Button label="Buscar libros" icon="search" size="large" onPress={() => router.navigate('/search')} />
+              <Button label="Importar de Goodreads" variant="text" onPress={() => router.push('/transfer')} />
+            </View>
+          }
         />
       </Screen>
     )
@@ -202,6 +207,7 @@ function YearCard({ year, read, average, want }: { year: number; read: number; a
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  emptyActions: { alignItems: 'center', gap: spacing.sm },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   alignStart: { alignSelf: 'flex-start' },
   section: { gap: spacing.md },
