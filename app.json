@@ -1,25 +1,48 @@
 {
   "expo": {
-    "name": "readium",
+    "name": "Readium",
     "slug": "readium",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#D8E2FF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": true,
+      "package": "dev.readium.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-image",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F9F9FF",
+          "dark": {
+            "backgroundColor": "#111318"
+          },
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ],
+      "react-native-edge-to-edge"
+    ],
+    "scheme": "readium",
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

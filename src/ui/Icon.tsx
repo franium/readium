@@ -1,0 +1,78 @@
+import { Text, type StyleProp, type TextStyle } from 'react-native'
+import Svg, { Path } from 'react-native-svg'
+import { useTheme } from './theme'
+
+/**
+ * Material Symbols (outlined) rendered through the variable font's ligatures.
+ * The static font only ships outlines, so filled variants use the official fill1 SVG paths.
+ */
+export type IconName =
+  | 'home'
+  | 'search'
+  | 'book_2'
+  | 'star'
+  | 'bookmark'
+  | 'bookmark_add'
+  | 'bookmark_added'
+  | 'arrow_back'
+  | 'close'
+  | 'delete'
+  | 'check'
+  | 'check_circle'
+  | 'auto_stories'
+  | 'schedule'
+  | 'done_all'
+  | 'cloud_off'
+  | 'error'
+  | 'menu_book'
+  | 'add'
+  | 'chevron_right'
+
+/** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
+const FILLED_PATHS: Partial<Record<IconName, string>> = {
+  star: 'm233-120 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Z',
+  home: 'M160-120v-480l320-240 320 240v480H560v-280H400v280H160Z',
+  book_2:
+    'M300-80q-58 0-99-41t-41-99v-520q0-58 41-99t99-41h500v600q-25 0-42.5 17.5T740-220q0 25 17.5 42.5T800-160v80H300Zm20-280h80v-440h-80v440Zm-20 200h373q-6-14-9.5-28.5T660-220q0-16 3-31t10-29H300q-26 0-43 17.5T240-220q0 26 17 43t43 17Z',
+  bookmark: 'M200-120v-640q0-33 23.5-56.5T280-840h400q33 0 56.5 23.5T760-760v640L480-240 200-120Z',
+}
+
+type Props = {
+  name: IconName
+  size?: number
+  color?: string
+  filled?: boolean
+  style?: StyleProp<TextStyle>
+  accessibilityLabel?: string
+}
+
+export function Icon({ name, size = 24, color, filled = false, style, accessibilityLabel }: Props) {
+  const theme = useTheme()
+  const iconColor = color ?? theme.onSurfaceVariant
+  const filledPath = filled ? FILLED_PATHS[name] : undefined
+
+  if (filledPath) {
+    return (
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 -960 960 960"
+        accessible={Boolean(accessibilityLabel)}
+        accessibilityLabel={accessibilityLabel}
+      >
+        <Path d={filledPath} fill={iconColor} />
+      </Svg>
+    )
+  }
+
+  return (
+    <Text
+      accessible={Boolean(accessibilityLabel)}
+      accessibilityLabel={accessibilityLabel}
+      allowFontScaling={false}
+      style={[{ color: iconColor, fontFamily: 'MaterialSymbols_400Regular', fontSize: size, lineHeight: size }, style]}
+    >
+      {name}
+    </Text>
+  )
+}
