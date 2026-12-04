@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated'
 import {
   BOOK_SORT_LABEL,
   filterBooks,
+  readingProgress,
   SHELF_LABEL,
   SHELVES,
   shelfCounts,
@@ -13,6 +14,7 @@ import {
   type Shelf,
 } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
+import { pageLabel } from '@/library/ReadingSection'
 import { useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
@@ -21,6 +23,7 @@ import { FilterChip } from '@/ui/FilterChip'
 import type { IconName } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { enterFromSide } from '@/ui/motion'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
 import { Screen } from '@/ui/Screen'
 import { SearchBar } from '@/ui/SearchBar'
@@ -135,7 +138,13 @@ export default function LibraryScreen() {
               <BookRow
                 book={item}
                 onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
-                meta={item.rating !== null ? <RatingStars value={item.rating} size={16} /> : null}
+                meta={
+                  item.shelf === 'reading' && readingProgress(item) !== null ? (
+                    <ProgressBar value={readingProgress(item) ?? 0} label={pageLabel(item)} style={styles.rowProgress} />
+                  ) : item.rating !== null ? (
+                    <RatingStars value={item.rating} size={16} />
+                  ) : null
+                }
               />
             )}
           />
@@ -152,4 +161,5 @@ const styles = StyleSheet.create({
   search: { paddingHorizontal: spacing.lg },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   list: { paddingTop: spacing.sm, paddingBottom: spacing.xxl },
+  rowProgress: { marginTop: spacing.sm, maxWidth: 160 },
 })

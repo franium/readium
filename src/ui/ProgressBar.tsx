@@ -43,7 +43,7 @@ export function ProgressBar({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
       style={[styles.row, style]}
     >
-      <Animated.View style={[styles.segment, activeStyle, { backgroundColor: active }]} />
+      {value > 0 ? <Animated.View style={[styles.segment, activeStyle, { backgroundColor: active }]} /> : null}
       {value < 1 ? (
         <Animated.View style={[styles.segment, styles.track, trackStyle, { backgroundColor: trackColor ?? theme.secondaryContainer }]}>
           <View style={[styles.stop, { backgroundColor: active }]} />

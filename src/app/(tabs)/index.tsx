@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { EmptyState } from '@/ui/EmptyState'
 import { haptic } from '@/ui/haptics'
+import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { NumberDialog } from '@/ui/NumberDialog'
 import { enterUp } from '@/ui/motion'
@@ -197,7 +198,8 @@ function HomeProgress({ book }: { book: Book }) {
         style={styles.progress}
       >
         <View style={styles.progressLine}>
-          <Text variant="labelLarge" color={theme.onPrimaryContainer}>
+          {progress === null ? <Icon name="menu_book" size={20} color={theme.onPrimaryContainer} /> : null}
+          <Text variant="labelLarge" color={theme.onPrimaryContainer} style={styles.flex}>
             {text}
           </Text>
           {progress !== null ? (
@@ -317,7 +319,7 @@ function YearCard({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   progress: { gap: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
-  progressLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  progressLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   emptyActions: { alignItems: 'center', gap: spacing.sm },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   alignStart: { alignSelf: 'flex-start' },
