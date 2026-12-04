@@ -1,13 +1,16 @@
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from '@/ui/Button'
 import { haptic } from '@/ui/haptics'
 import { Icon, type IconName } from '@/ui/Icon'
+import { NumberDialog } from '@/ui/NumberDialog'
 import { pickDate } from '@/ui/pickDate'
 import { PressableScale } from '@/ui/PressableScale'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
-import { formatReadingDate, type Book, type BookInfo } from './book'
+import { formatReadingDate, readingProgress, type Book, type BookInfo } from './book'
 import { useLibrary } from './LibraryProvider'
 
 /**
@@ -17,6 +20,7 @@ import { useLibrary } from './LibraryProvider'
 export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | undefined }) {
   const library = useLibrary()
   const showSnackbar = useSnackbar()
+  const [editingPage, setEditingPage] = useState(false)
 
   const startReading = () => {
     haptic.confirm()
@@ -84,8 +88,14 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
           onPress={() => edit('finish')}
         />
       ) : (
-        <Button label="Lo terminé" icon="check" size="large" onPress={finishReading} style={styles.finish} />
+        <>
+          <PageRow book={saved} onPress={() => setEditingPage(true)} />
+          <Button label="Lo terminé" icon="check" size="large" onPress={finishReading} style={styles.finish} />
+        </>
       )}
+      {editingPage ? (
+        <PageDialog book={saved} onClose={() => setEditingPage(false)} />
+      ) : null}
     </View>
   )
 }
@@ -138,5 +148,68 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   label: { flex: 1 },
+  pageRow: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', paddingVertical: spacing.md, gap: spacing.md },
+  pageLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  pageDetail: { gap: spacing.sm, paddingLeft: 24 + spacing.lg },
   finish: { marginTop: spacing.md },
 })
+
+export function pageLabel(book: Pick<Book, 'currentPage' | 'pageCount'>): string {
+  if (book.currentPage === null) return 'Anotar página'
+  return book.pageCount ? `Página ${book.currentPage} de ${book.pageCount}` : `Página ${book.currentPage}`
+}
+
+function PageRow({ book, onPress }: { book: Book; onPress: () => void }) {
+  const theme = useTheme()
+  const progress = readingProgress(book)
+  const text = pageLabel(book)
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={progress === null ? text : `${text}, ${Math.round(progress * 100)} %`}
+      accessibilityHint="Cambia la página por la que vas"
+      onPress={onPress}
+      pressedScale={0.98}
+      rippleColor={theme.ripple}
+      style={[styles.row, styles.pageRow, { backgroundColor: theme.surfaceContainer }]}
+    >
+      <View style={styles.pageLine}>
+        <Icon name="menu_book" color={theme.primary} />
+        <Text variant="bodyLarge" style={styles.label}>
+          Progreso
+        </Text>
+        <Text variant="labelLarge" color={book.currentPage === null ? theme.onSurfaceVariant : theme.primary}>
+          {progress === null ? text : `${Math.round(progress * 100)} %`}
+        </Text>
+      </View>
+      {progress !== null ? (
+        <View style={styles.pageDetail}>
+          <ProgressBar value={progress} label={text} />
+          <Text variant="bodySmall" color={theme.onSurfaceVariant}>
+            {text}
+          </Text>
+        </View>
+      ) : null}
+    </PressableScale>
+  )
+}
+
+/** Asks for the page reached in a book being read. */
+export function PageDialog({ book, onClose }: { book: Book; onClose: () => void }) {
+  const library = useLibrary()
+  const pages = book.pageCount ? `El libro tiene ${book.pageCount} páginas.` : undefined
+  return (
+    <NumberDialog
+      title="¿Por qué página vas?"
+      supporting={pages}
+      initial={book.currentPage}
+      validate={(page) => (book.pageCount !== null && page > book.pageCount ? pages ?? null : null)}
+      onSubmit={(page) => {
+        library.setCurrentPage(book.id, page)
+        haptic.tick()
+        onClose()
+      }}
+      onDismiss={onClose}
+    />
+  )
+}

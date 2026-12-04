@@ -28,6 +28,10 @@ export type Book = BookInfo & {
   updatedAt: number
   startedAt: number | null
   finishedAt: number | null
+  /** Page reached in the current reading (Leyendo). */
+  currentPage: number | null
+  /** Private notes or review. */
+  notes: string | null
 }
 
 export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
@@ -39,7 +43,14 @@ export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
     updatedAt: now,
     startedAt: shelf === 'reading' ? now : null,
     finishedAt: shelf === 'read' ? now : null,
+    currentPage: null,
+    notes: null,
   }
+}
+
+/** Books saved before progress and notes existed lack those fields. */
+export function withBookDefaults(book: Omit<Book, 'currentPage' | 'notes'> & Partial<Pick<Book, 'currentPage' | 'notes'>>): Book {
+  return { ...book, currentPage: book.currentPage ?? null, notes: book.notes ?? null }
 }
 
 export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
@@ -50,6 +61,7 @@ export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
     updatedAt: now,
     startedAt: shelf === 'reading' ? now : book.startedAt,
     finishedAt: shelf === 'read' ? now : null,
+    currentPage: shelf === 'reading' ? null : book.currentPage,
   }
 }
 
@@ -157,4 +169,28 @@ export function plainDescription(text: string): string {
     .replace(/<[^>]+>/g, '')
     .trim()
     .replace(/^[.,;:·\-–—\s]+/, '')
+}
+
+/** Records the page reached in a book being read. */
+export function setCurrentPage(book: Book, page: number, now: number): Book {
+  if (book.shelf !== 'reading') throw new RangeError('Only books being read have a current page')
+  if (!Number.isInteger(page) || page < 0) throw new RangeError(`Invalid page ${page}`)
+  if (book.pageCount !== null && page > book.pageCount) {
+    throw new RangeError(`Page ${page} is beyond the last page (${book.pageCount})`)
+  }
+  return { ...book, currentPage: page, updatedAt: now }
+}
+
+/** Share of the book read, from 0 to 1, or null without a page or page count. */
+export function readingProgress(book: Pick<Book, 'currentPage' | 'pageCount'>): number | null {
+  if (book.currentPage === null || !book.pageCount) return null
+  return Math.min(1, book.currentPage / book.pageCount)
+}
+
+export const NOTES_MAX_LENGTH = 5000
+
+export function setNotes(book: Book, notes: string, now: number): Book {
+  const trimmed = notes.trim()
+  if (trimmed.length > NOTES_MAX_LENGTH) throw new RangeError(`Notes cannot exceed ${NOTES_MAX_LENGTH} characters`)
+  return { ...book, notes: trimmed === '' ? null : trimmed, updatedAt: now }
 }

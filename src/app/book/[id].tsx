@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { authorsLine, largeCoverUrl, plainDescription, SHELF_LABEL, SHELVES, type BookInfo, type Shelf } from '@/library/book'
+import { authorsLine, largeCoverUrl, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
 import { useBook, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { searchClient } from '@/search/useBookSearch'
@@ -16,7 +16,7 @@ import { PressableScale } from '@/ui/PressableScale'
 import { RatingStars } from '@/ui/RatingStars'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
-import { radius, spacing, useTheme } from '@/ui/theme'
+import { radius, spacing, typescale, useTheme } from '@/ui/theme'
 
 const RATING_LABEL = ['', 'No me gustó', 'Estuvo bien', 'Me gustó', 'Me encantó', 'Imprescindible'] as const
 
@@ -116,6 +116,12 @@ export default function BookScreen() {
             </View>
           </Section>
 
+          {saved ? (
+            <Section title="Notas privadas">
+              <Notes book={saved} />
+            </Section>
+          ) : null}
+
           {info.description ? (
             <Section title="Sinopsis">
               <Description text={info.description} />
@@ -136,6 +142,35 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       </Text>
       {children}
     </View>
+  )
+}
+
+function Notes({ book }: { book: Book }) {
+  const theme = useTheme()
+  const library = useLibrary()
+  const [text, setText] = useState(book.notes ?? '')
+  const latest = useRef(text)
+  const save = () => library.setNotes(book.id, latest.current)
+  // Leaving the screen with the keyboard open does not always blur the field.
+  useEffect(() => () => library.setNotes(book.id, latest.current), [library, book.id])
+  return (
+    <TextInput
+      value={text}
+      onChangeText={(next) => {
+        latest.current = next
+        setText(next)
+      }}
+      onBlur={save}
+      multiline
+      maxLength={NOTES_MAX_LENGTH}
+      placeholder="Lo que quieras recordar: citas, ideas, tu reseña. Solo las ves tú."
+      placeholderTextColor={theme.onSurfaceVariant}
+      accessibilityLabel="Notas privadas"
+      selectionColor={theme.primary}
+      cursorColor={theme.primary}
+      textAlignVertical="top"
+      style={[styles.notes, typescale.bodyLarge, { color: theme.onSurface, backgroundColor: theme.surfaceContainer }]}
+    />
   )
 }
 
@@ -170,6 +205,7 @@ function Description({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  notes: { minHeight: 112, borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xs, paddingBottom: spacing.xs },
   content: { paddingHorizontal: spacing.lg, gap: spacing.xl },
   hero: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },

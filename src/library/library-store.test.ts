@@ -128,6 +128,8 @@ describe('merge', () => {
   const base: Book = {
     ...info,
     shelf: 'read',
+    currentPage: null,
+    notes: null,
     rating: 3,
     addedAt: 1,
     updatedAt: 10,
@@ -160,5 +162,26 @@ describe('merge', () => {
     await store.flush()
     assert.ok(store.get('v1'))
     assert.equal(port.batches, 0)
+  })
+})
+
+describe('progress and notes in the store', () => {
+  it('saves the current page and notes, and persists them', async () => {
+    const port = fakePort()
+    const store = createLibraryStore(port, () => 5)
+    store.add(info, 'reading')
+    store.setCurrentPage('v1', 42)
+    store.setNotes('v1', 'Muy bueno')
+    await store.flush()
+    assert.equal(store.get('v1')?.currentPage, 42)
+    assert.equal(port.rows.get('v1')?.notes, 'Muy bueno')
+  })
+
+  it('loads books saved before progress and notes existed with empty values', async () => {
+    const { currentPage: _p, notes: _n, ...old } = { ...info, shelf: 'want', rating: null, addedAt: 1, updatedAt: 1, startedAt: null, finishedAt: null, currentPage: null, notes: null } as Book
+    const store = createLibraryStore(fakePort([old as Book]), () => 2)
+    await store.load()
+    assert.equal(store.get('v1')?.currentPage, null)
+    assert.equal(store.get('v1')?.notes, null)
   })
 })
