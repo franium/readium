@@ -39,7 +39,14 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Readium usa la cámara para leer el código de barras de tus libros.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "scheme": "readium",
     "experiments": {

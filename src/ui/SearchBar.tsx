@@ -8,10 +8,12 @@ type Props = {
   onChangeText: (value: string) => void
   placeholder: string
   autoFocus?: boolean
+  /** Shows a barcode button while the field is empty. */
+  onScan?: () => void
 }
 
 /** M3 search bar: full-pill container on surfaceContainerHigh, leading search icon, trailing clear. */
-export function SearchBar({ value, onChangeText, placeholder, autoFocus }: Props) {
+export function SearchBar({ value, onChangeText, placeholder, autoFocus, onScan }: Props) {
   const theme = useTheme()
   return (
     <View style={[styles.bar, { backgroundColor: theme.surfaceContainerHigh }]}>
@@ -32,6 +34,8 @@ export function SearchBar({ value, onChangeText, placeholder, autoFocus }: Props
       />
       {value.length > 0 ? (
         <IconButton icon="close" accessibilityLabel="Borrar búsqueda" onPress={() => onChangeText('')} />
+      ) : onScan ? (
+        <IconButton icon="barcode_scanner" accessibilityLabel="Escanear código de barras" onPress={onScan} />
       ) : null}
     </View>
   )
