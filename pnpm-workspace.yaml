@@ -1,0 +1,3 @@
+minimumReleaseAgeExclude:
+  - '@expo-google-fonts/google-sans-flex@0.4.9'
+  - '@expo-google-fonts/material-symbols@0.4.56'
