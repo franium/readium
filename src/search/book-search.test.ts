@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { createSearchClient } from './book-search.ts'
+import { buildSearchUrl, mapVolume, normalizeQuery, parseSearchResponse } from './google-books.ts'
+import { parseOpenLibraryResponse } from './open-library.ts'
+
+const volume = {
+  id: 'abc',
+  volumeInfo: {
+    title: 'Dune',
+    subtitle: 'Edición aniversario',
+    authors: ['Frank Herbert'],
+    publishedDate: '1965-08-01',
+    pageCount: 612,
+    description: 'Arrakis.',
+    imageLinks: { thumbnail: 'http://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api' },
+  },
+}
+
+describe('normalizeQuery', () => {
+  it('trims, lowercases and collapses whitespace', () => {
+    assert.equal(normalizeQuery('  El   Señor de los ANILLOS '), 'el señor de los anillos')
+  })
+})
+
+describe('buildSearchUrl', () => {
+  it('returns null for queries shorter than 2 characters', () => {
+    assert.equal(buildSearchUrl(' a '), null)
+  })
+
+  it('requests only the fields the app uses, 20 books at most', () => {
+    const url = new URL(buildSearchUrl('dune herbert') ?? '')
+    assert.equal(url.origin + url.pathname, 'https://www.googleapis.com/books/v1/volumes')
+    assert.equal(url.searchParams.get('q'), 'dune herbert')
+    assert.equal(url.searchParams.get('maxResults'), '20')
+    assert.equal(url.searchParams.get('printType'), 'books')
+    assert.match(url.searchParams.get('fields') ?? '', /^items\(id,volumeInfo\(/)
+  })
+})
+
+describe('mapVolume', () => {
+  it('maps a Google Books volume to BookInfo with an https cover without the page curl', () => {
+    assert.deepEqual(mapVolume(volume), {
+      id: 'abc',
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      publishedYear: 1965,
+      pageCount: 612,
+      description: 'Arrakis.',
+      coverUrl: 'https://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&source=gbs_api',
+    })
+  })
+
+  it('fills missing optional data with nulls and empty authors', () => {
+    assert.deepEqual(mapVolume({ id: 'x', volumeInfo: { title: 'Solo título' } }), {
+      id: 'x',
+      title: 'Solo título',
+      authors: [],
+      publishedYear: null,
+      pageCount: null,
+      description: null,
+      coverUrl: null,
+    })
+  })
+
+  it('drops volumes without id or title', () => {
+    assert.equal(mapVolume({ id: 'x', volumeInfo: {} }), null)
+    assert.equal(mapVolume({ volumeInfo: { title: 'No id' } }), null)
+  })
+})
+
+describe('parseSearchResponse', () => {
+  it('returns an empty list when there are no items', () => {
+    assert.deepEqual(parseSearchResponse({ totalItems: 0 }), [])
+  })
+
+  it('removes duplicated ids', () => {
+    assert.equal(parseSearchResponse({ items: [volume, volume] }).length, 1)
+  })
+})
+
+describe('createSearchClient', () => {
+  function fakeFetch(body: unknown, ok = true) {
+    const calls: string[] = []
+    const fetchFn = async (url: string) => {
+      calls.push(url)
+      return { ok, status: ok ? 200 : 503, json: async () => body }
+    }
+    return { calls, fetchFn }
+  }
+
+  it('fetches once per normalized query and serves repeats from cache', async () => {
+    const { calls, fetchFn } = fakeFetch({ items: [volume] })
+    const client = createSearchClient(fetchFn)
+    const first = await client.search('Dune')
+    const second = await client.search('  dune ')
+    assert.equal(calls.length, 1)
+    assert.equal(second, first)
+    assert.equal(first[0]?.title, 'Dune')
+  })
+
+  it('remembers result books by id for the detail screen', async () => {
+    const { fetchFn } = fakeFetch({ items: [volume] })
+    const client = createSearchClient(fetchFn)
+    await client.search('dune')
+    assert.equal(client.remembered('abc')?.title, 'Dune')
+  })
+
+  it('throws a SearchError when every provider fails and does not cache it', async () => {
+    const { calls, fetchFn } = fakeFetch({}, false)
+    const client = createSearchClient(fetchFn)
+    await assert.rejects(client.search('dune'), { name: 'SearchError' })
+    await assert.rejects(client.search('dune'), { name: 'SearchError' })
+    assert.equal(calls.length, 4)
+  })
+
+  it('returns an empty list without fetching for too-short queries', async () => {
+    const { calls, fetchFn } = fakeFetch({ items: [volume] })
+    const client = createSearchClient(fetchFn)
+    assert.deepEqual(await client.search('d'), [])
+    assert.equal(calls.length, 0)
+  })
+})
+
+describe('API key', () => {
+  it('adds the optional Google Books API key to the request', () => {
+    const url = new URL(buildSearchUrl('dune', 'KEY123') ?? '')
+    assert.equal(url.searchParams.get('key'), 'KEY123')
+  })
+})
+
+describe('Open Library fallback', () => {
+  const openLibraryBody = {
+    docs: [
+      { key: '/works/OL893414W', title: 'Dune', author_name: ['Frank Herbert'], first_publish_year: 1965, number_of_pages_median: 605, cover_i: 11481354 },
+      { key: '/works/OL1W', title: 'Sin portada' },
+    ],
+  }
+
+  function routedFetch(googleStatus: number) {
+    const calls: string[] = []
+    const fetchFn = async (url: string) => {
+      calls.push(url)
+      if (url.startsWith('https://www.googleapis.com')) {
+        return { ok: googleStatus === 200, status: googleStatus, json: async () => ({ items: [volume] }) }
+      }
+      return { ok: true, status: 200, json: async () => openLibraryBody }
+    }
+    return { calls, fetchFn }
+  }
+
+  it('maps Open Library docs to BookInfo with medium covers', () => {
+    assert.deepEqual(parseOpenLibraryResponse(openLibraryBody), [
+      {
+        id: 'ol:OL893414W',
+        title: 'Dune',
+        authors: ['Frank Herbert'],
+        publishedYear: 1965,
+        pageCount: 605,
+        description: null,
+        coverUrl: 'https://covers.openlibrary.org/b/id/11481354-M.jpg',
+      },
+      { id: 'ol:OL1W', title: 'Sin portada', authors: [], publishedYear: null, pageCount: null, description: null, coverUrl: null },
+    ])
+  })
+
+  it('falls back to Open Library when Google Books is rate limited', async () => {
+    const { calls, fetchFn } = routedFetch(429)
+    const client = createSearchClient(fetchFn)
+    const books = await client.search('dune')
+    assert.equal(calls.length, 2)
+    assert.match(calls[1] ?? '', /^https:\/\/openlibrary\.org\/search\.json\?/)
+    assert.equal(books[0]?.id, 'ol:OL893414W')
+    assert.equal(client.remembered('ol:OL893414W')?.title, 'Dune')
+  })
+
+  it('uses only Google Books when it answers', async () => {
+    const { calls, fetchFn } = routedFetch(200)
+    const client = createSearchClient(fetchFn)
+    await client.search('dune')
+    assert.equal(calls.length, 1)
+  })
+
+  it('does not fall back when the request was aborted', async () => {
+    const fetchFn = async () => {
+      throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+    }
+    const client = createSearchClient(fetchFn)
+    await assert.rejects(client.search('dune'), { name: 'AbortError' })
+  })
+})

@@ -1,5 +1,122 @@
+import { useRouter } from 'expo-router'
+import { useState } from 'react'
+import { FlatList, StyleSheet, View } from 'react-native'
+import Animated from 'react-native-reanimated'
+import { SHELF_LABEL, type BookInfo } from '@/library/book'
+import { BookRow } from '@/library/BookRow'
+import { useBooks, useLibrary } from '@/library/LibraryProvider'
+import { useBookSearch } from '@/search/useBookSearch'
+import { Button } from '@/ui/Button'
+import { EmptyState } from '@/ui/EmptyState'
+import { Icon } from '@/ui/Icon'
+import { IconButton } from '@/ui/IconButton'
+import { LoadingIndicator } from '@/ui/LoadingIndicator'
+import { fadeIn } from '@/ui/motion'
 import { Screen } from '@/ui/Screen'
+import { SearchBar } from '@/ui/SearchBar'
+import { useSnackbar } from '@/ui/Snackbar'
+import { Text } from '@/ui/Text'
+import { spacing, useTheme } from '@/ui/theme'
 
-export default function Placeholder() {
-  return <Screen title="Buscar">{null}</Screen>
+export default function SearchScreen() {
+  const [query, setQuery] = useState('')
+  const { state, retry } = useBookSearch(query)
+
+  return (
+    <Screen title="Buscar">
+      <View style={styles.searchBar}>
+        <SearchBar value={query} onChangeText={setQuery} placeholder="Título, autor o ISBN" />
+      </View>
+      {state.status === 'idle' ? (
+        <EmptyState
+          icon="search"
+          title="Encuentra tu próximo libro"
+          body="Escribe un título, un autor o un ISBN. Lo que guardes queda en tu teléfono."
+        />
+      ) : state.status === 'loading' ? (
+        <View style={styles.center}>
+          <LoadingIndicator label="Buscando libros" />
+        </View>
+      ) : state.status === 'error' ? (
+        <EmptyState
+          icon="cloud_off"
+          title="No se pudo buscar"
+          body="Revisa tu conexión e inténtalo de nuevo. Tu biblioteca sigue disponible sin conexión."
+          action={<Button label="Reintentar" variant="tonal" icon="search" onPress={retry} />}
+        />
+      ) : state.results.length === 0 ? (
+        <EmptyState
+          icon="menu_book"
+          title="Sin resultados"
+          body={`No encontramos libros para “${state.query}”. Prueba con otro título o solo el apellido del autor.`}
+        />
+      ) : (
+        <Results results={state.results} />
+      )}
+    </Screen>
+  )
 }
+
+function Results({ results }: { results: BookInfo[] }) {
+  const router = useRouter()
+  const theme = useTheme()
+  const library = useLibrary()
+  const books = useBooks()
+  const showSnackbar = useSnackbar()
+  const savedShelf = new Map(books.map((b) => [b.id, b.shelf]))
+
+  return (
+    <Animated.View entering={fadeIn()} style={styles.flex}>
+      <FlatList
+        data={results}
+        keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => {
+          const shelf = savedShelf.get(item.id)
+          return (
+            <BookRow
+              book={item}
+              onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
+              meta={
+                shelf ? (
+                  <View style={styles.saved}>
+                    <Icon name="bookmark_added" size={16} color={theme.primary} />
+                    <Text variant="labelMedium" color={theme.primary}>
+                      {SHELF_LABEL[shelf]}
+                    </Text>
+                  </View>
+                ) : null
+              }
+              trailing={
+                shelf ? null : (
+                  <IconButton
+                    icon="bookmark_add"
+                    variant="tonal"
+                    accessibilityLabel={`Añadir ${item.title} a Por leer`}
+                    onPress={() => {
+                      library.add(item, 'want')
+                      showSnackbar('Añadido a Por leer', {
+                        label: 'Deshacer',
+                        onPress: () => library.remove(item.id),
+                      })
+                    }}
+                  />
+                )
+              }
+            />
+          )
+        }}
+      />
+    </Animated.View>
+  )
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  searchBar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  center: { alignItems: 'center', paddingTop: spacing.xxl * 2 },
+  list: { paddingTop: spacing.sm, paddingBottom: 120 },
+  saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
+})
