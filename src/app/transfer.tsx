@@ -45,6 +45,7 @@ export default function TransferScreen() {
         setReport(message)
       }
     } catch (error) {
+      if (__DEV__) console.warn(`Transfer (${kind}) failed:`, error)
       showSnackbar(
         error instanceof GoodreadsImportError
           ? 'Ese archivo no es una exportación de Goodreads.'
