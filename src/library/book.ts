@@ -119,11 +119,11 @@ export type HomeSummary = {
 const LAST_READ_LIMIT = 10
 
 export function homeSummary(books: readonly Book[], now: number): HomeSummary {
-  const year = new Date(now).getUTCFullYear()
+  const year = new Date(now).getFullYear()
   const reading = books.filter((b) => b.shelf === 'reading').sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
   const want = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
   const read = books.filter((b) => b.shelf === 'read').sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
-  const thisYear = read.filter((b) => b.finishedAt !== null && new Date(b.finishedAt).getUTCFullYear() === year)
+  const thisYear = read.filter((b) => b.finishedAt !== null && new Date(b.finishedAt).getFullYear() === year)
   const ratings = thisYear.map((b) => b.rating).filter((r): r is number => r !== null)
   const averageRating =
     ratings.length === 0 ? null : Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
