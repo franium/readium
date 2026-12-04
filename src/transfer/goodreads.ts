@@ -37,7 +37,8 @@ function splitAuthors(main: string | undefined, additional: string | undefined):
 
 export type GoodreadsImport = { books: Book[]; skipped: number }
 
-/** Maps a Goodreads "Export Library" CSV to books. Rows on custom exclusive shelves are skipped. */
+/** Maps a Goodreads "Export Library" CSV to books. Rows on custom exclusive shelves, incomplete rows
+ * and repeated ids are skipped and counted. */
 export function parseGoodreadsExport(text: string): GoodreadsImport {
   const [header, ...rows] = parseCsv(text)
   if (!header || REQUIRED.some((column) => !header.includes(column))) {
@@ -45,6 +46,7 @@ export function parseGoodreadsExport(text: string): GoodreadsImport {
   }
   const index = new Map(header.map((column, i) => [column, i]))
   const books: Book[] = []
+  const seen = new Set<string>()
   let skipped = 0
 
   for (const cells of rows) {
@@ -55,10 +57,11 @@ export function parseGoodreadsExport(text: string): GoodreadsImport {
     const id = get('Book Id')
     const title = get('Title')
     const shelf = SHELF_MAP[get('Exclusive Shelf') ?? '']
-    if (!id || !title || !shelf) {
+    if (!id || !title || !shelf || seen.has(id)) {
       skipped += 1
       continue
     }
+    seen.add(id)
     const rating = parseInteger(get('My Rating'))
     const addedAt = parseDate(get('Date Added')) ?? 0
     const finishedAt = shelf === 'read' ? parseDate(get('Date Read')) : null

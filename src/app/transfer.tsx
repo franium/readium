@@ -21,8 +21,10 @@ const JSON_TYPES = ['application/json', 'text/plain', 'application/octet-stream'
 
 type Busy = 'goodreads' | 'export' | 'restore' | null
 
-function books(count: number): string {
-  return `${count} ${count === 1 ? 'libro' : 'libros'}`
+function books(count: number, adjective = ''): string {
+  const one = count === 1
+  const noun = one ? 'libro' : 'libros'
+  return adjective ? `${count} ${noun} ${one ? adjective : `${adjective}s`}` : `${count} ${noun}`
 }
 
 export default function TransferScreen() {
@@ -64,9 +66,9 @@ export default function TransferScreen() {
       const { added, updated } = library.merge(fresh)
       const already = parsed.books.length - added - updated
       return [
-        `Importados ${books(added)}${updated > 0 ? `, ${books(updated)} actualizados` : ''}.`,
+        `Importados ${books(added)}${updated > 0 ? `, ${books(updated, 'actualizado')}` : ''}.`,
         already > 0 ? `${books(already)} ya estaban en tu biblioteca.` : null,
-        parsed.skipped > 0 ? `${books(parsed.skipped)} en estantes personalizados no se importaron.` : null,
+        parsed.skipped > 0 ? `${books(parsed.skipped, 'omitido')} (estantes personalizados, filas incompletas o repetidas).` : null,
       ]
         .filter(Boolean)
         .join(' ')
@@ -85,7 +87,7 @@ export default function TransferScreen() {
       const text = await pickTextFile(JSON_TYPES)
       if (text === null) return null
       const { added, updated } = library.merge(parseBackup(text))
-      return `Copia restaurada: ${books(added)} nuevos y ${books(updated)} actualizados. No se borró ningún libro.`
+      return `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}. No se borró ningún libro.`
     })
 
   return (
