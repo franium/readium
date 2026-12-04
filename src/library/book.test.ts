@@ -7,6 +7,10 @@ import {
   largeCoverUrl,
   moveToShelf,
   plainDescription,
+  readingProgress,
+  setCurrentPage,
+  setNotes,
+  withBookDefaults,
   newBook,
   rateBook,
   setFinishedAt,
@@ -205,5 +209,65 @@ describe('largeCoverUrl', () => {
 describe('plainDescription', () => {
   it('strips html tags, turns <br> into new lines and drops leading punctuation', () => {
     assert.equal(plainDescription('. La carretera <b>es</b> la historia<br/>de un viaje. '), 'La carretera es la historia\nde un viaje.')
+  })
+})
+
+describe('reading progress', () => {
+  const reading = newBook(info, 'reading', T0)
+
+  it('new books start without page or notes', () => {
+    assert.equal(reading.currentPage, null)
+    assert.equal(reading.notes, null)
+  })
+
+  it('stores the current page of a book being read and reports progress', () => {
+    const book = setCurrentPage(reading, 150, T1)
+    assert.equal(book.currentPage, 150)
+    assert.equal(book.updatedAt, T1)
+    assert.equal(readingProgress(book), 0.25)
+  })
+
+  it('rejects negative, fractional or beyond-the-end pages', () => {
+    assert.throws(() => setCurrentPage(reading, -1, T1), RangeError)
+    assert.throws(() => setCurrentPage(reading, 2.5, T1), RangeError)
+    assert.throws(() => setCurrentPage(reading, 601, T1), RangeError)
+  })
+
+  it('accepts any page when the page count is unknown, without a progress ratio', () => {
+    const book = setCurrentPage({ ...reading, pageCount: null }, 900, T1)
+    assert.equal(book.currentPage, 900)
+    assert.equal(readingProgress(book), null)
+  })
+
+  it('only books on Leyendo have a current page', () => {
+    assert.throws(() => setCurrentPage(newBook(info, 'want', T0), 10, T1), RangeError)
+  })
+
+  it('starting a new reading clears the old page', () => {
+    const finished = moveToShelf(setCurrentPage(reading, 600, T1), 'read', T1)
+    assert.equal(finished.currentPage, 600)
+    assert.equal(moveToShelf(finished, 'reading', T1).currentPage, null)
+  })
+})
+
+describe('notes', () => {
+  const book = newBook(info, 'want', T0)
+
+  it('stores trimmed notes and clears empty ones', () => {
+    const noted = setNotes(book, '  Releer el capítulo 3  ', T1)
+    assert.equal(noted.notes, 'Releer el capítulo 3')
+    assert.equal(noted.updatedAt, T1)
+    assert.equal(setNotes(noted, '   ', T1).notes, null)
+  })
+
+  it('rejects notes longer than 5000 characters', () => {
+    assert.throws(() => setNotes(book, 'a'.repeat(5001), T1), RangeError)
+  })
+})
+
+describe('withBookDefaults', () => {
+  it('fills fields that books saved before progress and notes do not have', () => {
+    const { currentPage: _page, notes: _notes, ...old } = newBook(info, 'want', T0)
+    assert.deepEqual(withBookDefaults(old), newBook(info, 'want', T0))
   })
 })

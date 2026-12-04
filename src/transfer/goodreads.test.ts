@@ -75,6 +75,8 @@ describe('parseGoodreadsExport', () => {
       addedAt: NOON(2024, 1, 2),
       startedAt: null,
       finishedAt: NOON(2024, 3, 10),
+      currentPage: null,
+      notes: null,
       updatedAt: NOON(2024, 3, 10),
     })
   })

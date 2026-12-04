@@ -42,6 +42,11 @@ function toBook(raw: unknown, index: number): Book {
   if (!isNumber(b.updatedAt)) fail('updatedAt')
   if (!orNull(isNumber)(b.startedAt)) fail('startedAt')
   if (!orNull(isNumber)(b.finishedAt)) fail('finishedAt')
+  // Added after version 1 shipped: older backups do not have them.
+  const currentPage = b.currentPage ?? null
+  const notes = b.notes ?? null
+  if (!(currentPage === null || (Number.isInteger(currentPage) && (currentPage as number) >= 0))) fail('currentPage')
+  if (!orNull(isString)(notes)) fail('notes')
 
   // Rebuild the record so unknown fields never reach storage.
   return {
@@ -58,6 +63,8 @@ function toBook(raw: unknown, index: number): Book {
     updatedAt: b.updatedAt as number,
     startedAt: b.startedAt as number | null,
     finishedAt: b.finishedAt as number | null,
+    currentPage: currentPage as number | null,
+    notes: notes as string | null,
   }
 }
 

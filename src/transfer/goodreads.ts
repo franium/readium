@@ -80,6 +80,8 @@ export function parseGoodreadsExport(text: string): GoodreadsImport {
       addedAt,
       startedAt: null,
       finishedAt,
+      currentPage: null,
+      notes: null,
       // Goodreads' own dates, so edits made later in Readium win on a re-import.
       updatedAt: Math.max(addedAt, finishedAt ?? 0),
     })

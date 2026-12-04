@@ -17,6 +17,8 @@ const book: Book = {
   updatedAt: 3,
   startedAt: 2,
   finishedAt: 3,
+  currentPage: null,
+  notes: 'Gran final',
 }
 
 const NOW = new Date(2026, 11, 4, 12).getTime()
@@ -61,6 +63,26 @@ describe('backup', () => {
     ]) {
       const text = JSON.stringify({ format: 'readium-backup', version: 1, exportedAt: NOW, books: [book, bad] })
       assert.throws(() => parseBackup(text), BackupError, JSON.stringify(bad))
+    }
+  })
+})
+
+describe('backup compatibility', () => {
+  it('restores backups exported before progress and notes existed', () => {
+    const { currentPage: _page, notes: _notes, ...old } = book
+    const text = JSON.stringify({ format: 'readium-backup', version: 1, exportedAt: NOW, books: [old] })
+    assert.deepEqual(parseBackup(text), [{ ...book, currentPage: null, notes: null }])
+  })
+
+  it('round-trips the current page of a book being read', () => {
+    const reading: Book = { ...book, shelf: 'reading', finishedAt: null, currentPage: 120 }
+    assert.deepEqual(parseBackup(serializeBackup([reading], NOW)), [reading])
+  })
+
+  it('rejects an invalid current page or notes', () => {
+    for (const bad of [{ currentPage: -1 }, { currentPage: 1.5 }, { currentPage: '3' }, { notes: 42 }]) {
+      const text = JSON.stringify({ format: 'readium-backup', version: 1, exportedAt: NOW, books: [{ ...book, ...bad }] })
+      assert.throws(() => parseBackup(text), BackupError)
     }
   })
 })

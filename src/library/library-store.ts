@@ -2,8 +2,11 @@ import {
   moveToShelf,
   newBook,
   rateBook,
+  setCurrentPage,
   setFinishedAt,
+  setNotes,
   setStartedAt,
+  withBookDefaults,
   type Book,
   type BookInfo,
   type Shelf,
@@ -59,7 +62,7 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
   return {
     async load() {
       const loaded = await port.loadAll()
-      commit(new Map(loaded.map((b) => [b.id, b])))
+      commit(new Map(loaded.map((b) => [b.id, withBookDefaults(b)])))
     },
     subscribe(listener: () => void) {
       listeners.add(listener)
@@ -84,6 +87,12 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
     },
     setFinishedAt(id: string, date: number) {
       update(id, (book) => setFinishedAt(book, date, clock()))
+    },
+    setCurrentPage(id: string, page: number) {
+      update(id, (book) => (book.currentPage === page ? book : setCurrentPage(book, page, clock())))
+    },
+    setNotes(id: string, notes: string) {
+      update(id, (book) => ((book.notes ?? '') === notes.trim() ? book : setNotes(book, notes, clock())))
     },
     remove(id: string): Book | undefined {
       const current = books.get(id)
