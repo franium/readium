@@ -69,6 +69,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="book/[id]" />
         <Stack.Screen name="transfer" />
+        <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
     </>
   )

@@ -19,19 +19,26 @@ import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 
 export default function SearchScreen() {
+  const router = useRouter()
   const [query, setQuery] = useState('')
   const { state, retry } = useBookSearch(query)
 
   return (
     <Screen title="Buscar">
       <View style={styles.searchBar}>
-        <SearchBar value={query} onChangeText={setQuery} placeholder="Título, autor o ISBN" />
+        <SearchBar
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Título, autor o ISBN"
+          onScan={() => router.push('/scan')}
+        />
       </View>
       {state.status === 'idle' ? (
         <EmptyState
           icon="search"
           title="Encuentra tu próximo libro"
-          body="Escribe un título, un autor o un ISBN. Lo que guardes queda en tu teléfono."
+          body="Escribe un título, un autor o un ISBN, o escanea el código de barras. Lo que guardes queda en tu teléfono."
+          action={<Button label="Escanear código" variant="tonal" icon="barcode_scanner" onPress={() => router.push('/scan')} />}
         />
       ) : state.status === 'loading' ? (
         <View style={styles.center}>
