@@ -348,3 +348,11 @@ describe('yearly goal', () => {
 function pick(status: { pace: string; by: number }) {
   return { pace: status.pace, by: status.by }
 }
+
+describe('page count 0 (Google Books sometimes sends it)', () => {
+  it('is treated as unknown: any page is accepted and there is no ratio', () => {
+    const book = setCurrentPage({ ...newBook(info, 'reading', T0), pageCount: 0 }, 120, T1)
+    assert.equal(book.currentPage, 120)
+    assert.equal(readingProgress(book), null)
+  })
+})

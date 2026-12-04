@@ -189,3 +189,29 @@ describe('Open Library fallback', () => {
     await assert.rejects(client.search('dune'), { name: 'AbortError' })
   })
 })
+
+describe('ISBN lookups', () => {
+  it('asks Open Library when Google Books has no result for an ISBN', async () => {
+    const calls: string[] = []
+    const fetchFn = async (url: string) => {
+      calls.push(url)
+      const body = url.startsWith('https://www.googleapis.com')
+        ? { totalItems: 0 }
+        : { docs: [{ key: '/works/OL893414W', title: 'Dune' }] }
+      return { ok: true, status: 200, json: async () => body }
+    }
+    const books = await createSearchClient(fetchFn).search('isbn:9780441013593')
+    assert.equal(calls.length, 2)
+    assert.equal(books[0]?.id, 'ol:OL893414W')
+  })
+
+  it('keeps an empty Google answer for ordinary text queries', async () => {
+    const calls: string[] = []
+    const fetchFn = async (url: string) => {
+      calls.push(url)
+      return { ok: true, status: 200, json: async () => ({ totalItems: 0 }) }
+    }
+    assert.deepEqual(await createSearchClient(fetchFn).search('zzzz'), [])
+    assert.equal(calls.length, 1)
+  })
+})

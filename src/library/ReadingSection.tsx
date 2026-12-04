@@ -203,7 +203,7 @@ export function PageDialog({ book, onClose }: { book: Book; onClose: () => void 
       title="¿Por qué página vas?"
       supporting={pages}
       initial={book.currentPage}
-      validate={(page) => (book.pageCount !== null && page > book.pageCount ? pages ?? null : null)}
+      validate={(page) => (book.pageCount && page > book.pageCount ? (pages ?? null) : null)}
       onSubmit={(page) => {
         library.setCurrentPage(book.id, page)
         haptic.tick()
