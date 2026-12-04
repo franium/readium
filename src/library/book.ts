@@ -194,3 +194,45 @@ export function setNotes(book: Book, notes: string, now: number): Book {
   if (trimmed.length > NOTES_MAX_LENGTH) throw new RangeError(`Notes cannot exceed ${NOTES_MAX_LENGTH} characters`)
   return { ...book, notes: trimmed === '' ? null : trimmed, updatedAt: now }
 }
+
+export type BookSort = 'date' | 'title' | 'author' | 'rating'
+
+export const BOOK_SORT_LABEL: Record<BookSort, string> = {
+  date: 'Fecha',
+  title: 'Título',
+  author: 'Autor',
+  rating: 'Puntuación',
+}
+
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+
+/** Books whose title or an author contains the query, ignoring case and accents. */
+export function filterBooks(books: readonly Book[], query: string): Book[] {
+  const needle = fold(query.trim())
+  if (needle === '') return [...books]
+  return books.filter((b) => fold(b.title).includes(needle) || b.authors.some((a) => fold(a).includes(needle)))
+}
+
+const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
+
+/** The date that matters on each shelf: when it was finished, started or saved. */
+function shelfDate(book: Book, shelf: Shelf): number {
+  if (shelf === 'read') return book.finishedAt ?? 0
+  if (shelf === 'reading') return book.startedAt ?? 0
+  return book.addedAt
+}
+
+export function sortBooks(books: readonly Book[], sort: BookSort, shelf: Shelf): Book[] {
+  const byDate = (a: Book, b: Book) => shelfDate(b, shelf) - shelfDate(a, shelf) || b.updatedAt - a.updatedAt
+  const compare: Record<BookSort, (a: Book, b: Book) => number> = {
+    date: byDate,
+    title: (a, b) => collator.compare(a.title, b.title),
+    author: (a, b) => collator.compare(a.authors[0] ?? '', b.authors[0] ?? '') || collator.compare(a.title, b.title),
+    rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || byDate(a, b),
+  }
+  return [...books].sort(compare[sort])
+}
