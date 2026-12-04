@@ -10,7 +10,7 @@ export type ButtonGroupOption<T extends string> = { value: T; label: string; ico
 
 type Props<T extends string> = {
   options: readonly ButtonGroupOption<T>[]
-  value: T
+  value: T | null
   onChange: (value: T) => void
   accessibilityLabel: string
 }
