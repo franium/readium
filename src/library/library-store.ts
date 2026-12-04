@@ -7,6 +7,7 @@ import {
   setNotes,
   setStartedAt,
   withBookDefaults,
+  withMissingDetails,
   type Book,
   type BookInfo,
   type Shelf,
@@ -93,6 +94,15 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
     },
     setNotes(id: string, notes: string) {
       update(id, (book) => ((book.notes ?? '') === notes.trim() ? book : setNotes(book, notes, clock())))
+    },
+    /** Fills empty catalogue fields (cover, synopsis...) from a search result; not a user edit. */
+    fillDetails(id: string, info: BookInfo): boolean {
+      const current = books.get(id)
+      if (!current) return false
+      const next = withMissingDetails(current, info)
+      if (next === current) return false
+      put(next)
+      return true
     },
     remove(id: string): Book | undefined {
       const current = books.get(id)

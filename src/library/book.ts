@@ -267,3 +267,29 @@ export function goalStatus(goal: number, read: number, now: number): GoalStatus 
     by: read >= goal ? 0 : Math.abs(diff),
   }
 }
+
+/** Catalogue fields an import leaves empty that a search result can fill. */
+export function needsDetails(book: Pick<Book, 'description' | 'coverUrl'>): boolean {
+  return book.description === null || book.coverUrl === null
+}
+
+/**
+ * Fills the empty catalogue fields (cover, synopsis, pages, year) from a search result. Never
+ * touches the reader's data or `updatedAt`: this is not an edit, so restores and re-imports
+ * keep their usual "newest wins" behaviour.
+ */
+export function withMissingDetails(book: Book, info: BookInfo): Book {
+  const next: Book = {
+    ...book,
+    coverUrl: book.coverUrl ?? info.coverUrl,
+    description: book.description ?? info.description,
+    pageCount: book.pageCount ?? info.pageCount,
+    publishedYear: book.publishedYear ?? info.publishedYear,
+  }
+  const changed =
+    next.coverUrl !== book.coverUrl ||
+    next.description !== book.description ||
+    next.pageCount !== book.pageCount ||
+    next.publishedYear !== book.publishedYear
+  return changed ? next : book
+}
