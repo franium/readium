@@ -5,18 +5,24 @@ import { createLibraryStore, type LibraryPort } from './library-store.ts'
 
 const info: BookInfo = { id: 'v1', title: 'Dune', authors: ['Frank Herbert'], coverUrl: null, publishedYear: 1965, pageCount: 600, description: null }
 
-function fakePort(initial: Book[] = []): LibraryPort & { rows: Map<string, Book> } {
+function fakePort(initial: Book[] = []): LibraryPort & { rows: Map<string, Book>; batches: number } {
   const rows = new Map(initial.map((b) => [b.id, b]))
-  return {
+  const port = {
     rows,
+    batches: 0,
+    saveMany: async (books: Book[]) => {
+      port.batches += 1
+      for (const book of books) rows.set(book.id, book)
+    },
     loadAll: async () => [...rows.values()],
-    save: async (book) => {
+    save: async (book: Book) => {
       rows.set(book.id, book)
     },
-    remove: async (id) => {
+    remove: async (id: string) => {
       rows.delete(id)
     },
   }
+  return port
 }
 
 describe('createLibraryStore', () => {
@@ -115,5 +121,44 @@ describe('reading dates in the store', () => {
     store.setStartedAt('nope', 0)
     store.setFinishedAt('nope', 0)
     assert.equal(store.getSnapshot().length, 0)
+  })
+})
+
+describe('merge', () => {
+  const base: Book = {
+    ...info,
+    shelf: 'read',
+    rating: 3,
+    addedAt: 1,
+    updatedAt: 10,
+    startedAt: null,
+    finishedAt: 5,
+  }
+
+  it('adds new books, replaces older ones, keeps newer local ones and persists in one batch', async () => {
+    const port = fakePort([base, { ...base, id: 'keep', updatedAt: 50 }])
+    const store = createLibraryStore(port, () => 100)
+    await store.load()
+    const result = store.merge([
+      { ...base, id: 'new' },
+      { ...base, rating: 5, updatedAt: 20 },
+      { ...base, id: 'keep', rating: 1, updatedAt: 40 },
+    ])
+    await store.flush()
+    assert.deepEqual(result, { added: 1, updated: 1, unchanged: 1 })
+    assert.equal(port.rows.get('v1')?.rating, 5)
+    assert.equal(port.rows.get('keep')?.rating, 3)
+    assert.ok(port.rows.has('new'))
+    assert.equal(port.batches, 1)
+  })
+
+  it('never removes books missing from the incoming list', async () => {
+    const port = fakePort([base])
+    const store = createLibraryStore(port, () => 100)
+    await store.load()
+    store.merge([])
+    await store.flush()
+    assert.ok(store.get('v1'))
+    assert.equal(port.batches, 0)
   })
 })
