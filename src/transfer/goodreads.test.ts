@@ -119,6 +119,12 @@ describe('parseGoodreadsExport', () => {
     assert.equal(skipped, 2)
   })
 
+  it('skips repeated Book Id rows', () => {
+    const { books, skipped } = parseGoodreadsExport([HEADER, row({}), row({})].join('\n'))
+    assert.equal(books.length, 1)
+    assert.equal(skipped, 1)
+  })
+
   it('rejects files that are not a Goodreads export', () => {
     assert.throws(() => parseGoodreadsExport('name,age\nAna,3'), GoodreadsImportError)
     assert.throws(() => parseGoodreadsExport(''), GoodreadsImportError)
