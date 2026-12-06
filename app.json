@@ -17,7 +17,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "package": "dev.readium.app",
+      "package": "com.franium.readium",
       "permissions": [
         "android.permission.CAMERA"
       ]
