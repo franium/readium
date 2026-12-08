@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Book } from '../library/book.ts'
-import { BackupError, backupFileName, parseBackup, serializeBackup } from './backup.ts'
+import { BackupError, backupFileName, backupReminderDue, parseBackup, serializeBackup } from './backup.ts'
 
 const book: Book = {
   id: 'v1',
@@ -19,19 +19,21 @@ const book: Book = {
   finishedAt: 3,
   currentPage: null,
   notes: 'Gran final',
+  pastReads: [],
+  isbn: null,
 }
 
 const NOW = new Date(2026, 11, 4, 12).getTime()
 
 describe('backup', () => {
   it('round-trips every book field', () => {
-    assert.deepEqual(parseBackup(serializeBackup([book], NOW)), [book])
+    assert.deepEqual(parseBackup(serializeBackup([book], NOW)).books, [book])
   })
 
   it('writes a versioned, identifiable document', () => {
     const doc = JSON.parse(serializeBackup([book], NOW))
     assert.equal(doc.format, 'readium-backup')
-    assert.equal(doc.version, 1)
+    assert.equal(doc.version, 2)
     assert.equal(doc.exportedAt, NOW)
   })
 
@@ -42,13 +44,13 @@ describe('backup', () => {
   it('drops unknown fields from books', () => {
     const doc = JSON.parse(serializeBackup([book], NOW))
     doc.books[0].extra = 'x'
-    assert.deepEqual(parseBackup(JSON.stringify(doc)), [book])
+    assert.deepEqual(parseBackup(JSON.stringify(doc)).books, [book])
   })
 
   it('rejects invalid JSON, other formats and newer versions', () => {
     assert.throws(() => parseBackup('{oops'), BackupError)
     assert.throws(() => parseBackup(JSON.stringify({ format: 'other', version: 1, books: [] })), BackupError)
-    assert.throws(() => parseBackup(JSON.stringify({ format: 'readium-backup', version: 2, books: [] })), BackupError)
+    assert.throws(() => parseBackup(JSON.stringify({ format: 'readium-backup', version: 3, books: [] })), BackupError)
     assert.throws(() => parseBackup(JSON.stringify({ format: 'readium-backup', version: 1 })), BackupError)
   })
 
@@ -69,14 +71,14 @@ describe('backup', () => {
 
 describe('backup compatibility', () => {
   it('restores backups exported before progress and notes existed', () => {
-    const { currentPage: _page, notes: _notes, ...old } = book
+    const { currentPage: _page, notes: _notes, pastReads: _past, isbn: _isbn, ...old } = book
     const text = JSON.stringify({ format: 'readium-backup', version: 1, exportedAt: NOW, books: [old] })
-    assert.deepEqual(parseBackup(text), [{ ...book, currentPage: null, notes: null }])
+    assert.deepEqual(parseBackup(text), { books: [{ ...book, currentPage: null, notes: null }], goals: {} })
   })
 
   it('round-trips the current page of a book being read', () => {
     const reading: Book = { ...book, shelf: 'reading', finishedAt: null, currentPage: 120 }
-    assert.deepEqual(parseBackup(serializeBackup([reading], NOW)), [reading])
+    assert.deepEqual(parseBackup(serializeBackup([reading], NOW)).books, [reading])
   })
 
   it('rejects an invalid current page or notes', () => {
@@ -84,5 +86,36 @@ describe('backup compatibility', () => {
       const text = JSON.stringify({ format: 'readium-backup', version: 1, exportedAt: NOW, books: [{ ...book, ...bad }] })
       assert.throws(() => parseBackup(text), BackupError)
     }
+  })
+})
+
+describe('backup v2', () => {
+  it('round-trips yearly goals, past readings and ISBN', () => {
+    const reread: Book = { ...book, isbn: '9780441013593', pastReads: [{ startedAt: null, finishedAt: 1 }] }
+    const parsed = parseBackup(serializeBackup([reread], NOW, { '2025': 12, '2026': 24 }))
+    assert.deepEqual(parsed, { books: [reread], goals: { '2025': 12, '2026': 24 } })
+  })
+
+  it('rejects invalid goals, past readings or ISBN', () => {
+    const doc = (extra: object, bookExtra: object = {}) =>
+      JSON.stringify({ format: 'readium-backup', version: 2, exportedAt: NOW, books: [{ ...book, ...bookExtra }], ...extra })
+    assert.throws(() => parseBackup(doc({ goals: { '2026': 0 } })), BackupError)
+    assert.throws(() => parseBackup(doc({ goals: { year: 3 } })), BackupError)
+    assert.throws(() => parseBackup(doc({ goals: [] })), BackupError)
+    assert.throws(() => parseBackup(doc({}, { pastReads: [{ startedAt: null }] })), BackupError)
+    assert.throws(() => parseBackup(doc({}, { isbn: '123' })), BackupError)
+  })
+})
+
+describe('backup reminder', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  it('asks for a copy once the library has 10 books and there was none in 60 days', () => {
+    assert.equal(backupReminderDue(9, null, null, NOW), false)
+    assert.equal(backupReminderDue(10, null, null, NOW), true)
+    assert.equal(backupReminderDue(10, NOW - 30 * DAY, null, NOW), false)
+    assert.equal(backupReminderDue(10, NOW - 61 * DAY, null, NOW), true)
+  })
+  it('stays quiet for 60 days after "Ahora no"', () => {
+    assert.equal(backupReminderDue(10, null, NOW - 10 * DAY, NOW), false)
   })
 })

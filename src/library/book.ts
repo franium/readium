@@ -18,6 +18,8 @@ export type BookInfo = {
   publishedYear: number | null
   pageCount: number | null
   description: string | null
+  /** ISBN-13, when the source gives one. */
+  isbn?: string | null
 }
 
 /** A book saved in the user's library. Timestamps are epoch milliseconds. */
@@ -32,7 +34,13 @@ export type Book = BookInfo & {
   currentPage: number | null
   /** Private notes or review. */
   notes: string | null
+  /** Earlier finished readings, kept when the book leaves Leídos (re-reads), oldest first. */
+  pastReads: PastRead[]
+  /** ISBN-13 when known (barcode scan, search result or import), used to spot duplicates. */
+  isbn: string | null
 }
+
+export type PastRead = { startedAt: number | null; finishedAt: number }
 
 export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
   return {
@@ -45,18 +53,34 @@ export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
     finishedAt: shelf === 'read' ? now : null,
     currentPage: null,
     notes: null,
+    pastReads: [],
+    isbn: info.isbn ?? null,
   }
 }
 
-/** Books saved before progress and notes existed lack those fields. */
-export function withBookDefaults(book: Omit<Book, 'currentPage' | 'notes'> & Partial<Pick<Book, 'currentPage' | 'notes'>>): Book {
-  return { ...book, currentPage: book.currentPage ?? null, notes: book.notes ?? null }
+type LaterFields = 'currentPage' | 'notes' | 'pastReads' | 'isbn'
+
+/** Books saved before progress, notes, past reads and ISBN existed lack those fields. */
+export function withBookDefaults(book: Omit<Book, LaterFields> & Partial<Pick<Book, LaterFields>>): Book {
+  return {
+    ...book,
+    currentPage: book.currentPage ?? null,
+    notes: book.notes ?? null,
+    pastReads: book.pastReads ?? [],
+    isbn: book.isbn ?? null,
+  }
 }
 
 export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
   if (book.shelf === shelf) return book
+  // Leaving Leídos (a re-read, or back to Por leer) keeps the finished reading in the history.
+  const archived =
+    book.shelf === 'read' && book.finishedAt !== null
+      ? [...book.pastReads, { startedAt: book.startedAt, finishedAt: book.finishedAt }]
+      : book.pastReads
   return {
     ...book,
+    pastReads: archived,
     shelf,
     updatedAt: now,
     startedAt: shelf === 'reading' ? now : book.startedAt,
@@ -135,7 +159,11 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
   const reading = books.filter((b) => b.shelf === 'reading').sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
   const want = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
   const read = books.filter((b) => b.shelf === 'read').sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
-  const thisYear = read.filter((b) => b.finishedAt !== null && new Date(b.finishedAt).getFullYear() === year)
+  const inYear = (date: number) => new Date(date).getFullYear() === year
+  // Every reading finished this year counts, re-reads included; a book's rating counts once.
+  const finishedThisYear = books.map((b) => finishDates(b).filter(inYear).length)
+  const readThisYear = finishedThisYear.reduce((sum, n) => sum + n, 0)
+  const thisYear = books.filter((_, i) => (finishedThisYear[i] ?? 0) > 0)
   const ratings = thisYear.map((b) => b.rating).filter((r): r is number => r !== null)
   const averageRating =
     ratings.length === 0 ? null : Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
@@ -144,11 +172,44 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
     isEmpty: books.length === 0,
     reading,
     next: want[0] ?? null,
-    readThisYear: thisYear.length,
+    readThisYear,
     averageRating,
     wantCount: want.length,
     lastRead: read.slice(0, LAST_READ_LIMIT),
   }
+}
+
+const normalizeKey = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+
+/** Title + first author, ignoring case, accents and punctuation: the same work from another source. */
+export function bookKey(book: Pick<BookInfo, 'title' | 'authors'>): string {
+  return `${normalizeKey(book.title)}|${normalizeKey(book.authors[0] ?? '')}`
+}
+
+/**
+ * The saved book that is the same as `info` under another id (another provider or edition):
+ * same ISBN first, otherwise same title and first author.
+ */
+export function findDuplicate(books: readonly Book[], info: Pick<BookInfo, 'id' | 'title' | 'authors' | 'isbn'>): Book | undefined {
+  const others = books.filter((b) => b.id !== info.id)
+  if (info.isbn) {
+    const sameIsbn = others.find((b) => b.isbn === info.isbn)
+    if (sameIsbn) return sameIsbn
+  }
+  const key = bookKey(info)
+  return others.find((b) => bookKey(b) === key)
+}
+
+/** Every date the book was finished: past readings plus the current one when it is in Leídos. */
+export function finishDates(book: Pick<Book, 'shelf' | 'finishedAt' | 'pastReads'>): number[] {
+  const past = book.pastReads.map((r) => r.finishedAt)
+  return book.shelf === 'read' && book.finishedAt !== null ? [...past, book.finishedAt] : past
 }
 
 export function authorsLine(authors: readonly string[]): string {
@@ -285,8 +346,10 @@ export function withMissingDetails(book: Book, info: BookInfo): Book {
     description: book.description ?? info.description,
     pageCount: book.pageCount ?? info.pageCount,
     publishedYear: book.publishedYear ?? info.publishedYear,
+    isbn: book.isbn ?? info.isbn ?? null,
   }
   const changed =
+    next.isbn !== book.isbn ||
     next.coverUrl !== book.coverUrl ||
     next.description !== book.description ||
     next.pageCount !== book.pageCount ||

@@ -1,14 +1,16 @@
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Book } from './book'
 import { createLibraryStore, type LibraryStore } from './library-store'
-import { createSettingsStore, type SettingsStore } from './settings-store'
+import { BACKUP_SNOOZE_KEY, createSettingsStore, LAST_BACKUP_KEY, type SettingsStore } from './settings-store'
 import { openSqliteStorage } from './sqlite-port'
+import { createStorageHealth, type StorageHealth, type StorageStatus } from './storage-health'
 
-type LibraryContextValue = { store: LibraryStore; settings: SettingsStore; ready: boolean }
+type LibraryContextValue = { store: LibraryStore; settings: SettingsStore; health: StorageHealth; ready: boolean }
 
 const LibraryContext = createContext<LibraryContextValue | null>(null)
 
 function inMemoryStores(): LibraryContextValue {
+  const health = createStorageHealth('memory-only')
   const store = createLibraryStore({
     loadAll: async () => [],
     save: async () => {},
@@ -16,7 +18,7 @@ function inMemoryStores(): LibraryContextValue {
     remove: async () => {},
   })
   const settings = createSettingsStore({ loadAll: async () => ({}), set: async () => {}, remove: async () => {} })
-  return { store, settings, ready: true }
+  return { store, settings, health, ready: true }
 }
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
@@ -26,10 +28,11 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     openSqliteStorage()
       .then(async (ports) => {
-        const store = createLibraryStore(ports.library)
-        const settings = createSettingsStore(ports.settings)
+        const health = createStorageHealth()
+        const store = createLibraryStore(ports.library, Date.now, (error) => health.reportFailure('library', error))
+        const settings = createSettingsStore(ports.settings, (error) => health.reportFailure('settings', error))
         await Promise.all([store.load(), settings.load()])
-        if (!cancelled) setState({ store, settings, ready: true })
+        if (!cancelled) setState({ store, settings, health, ready: true })
       })
       .catch((error: unknown) => {
         console.warn('[library] failed to open database', error)
@@ -64,8 +67,31 @@ export function useBooks(): Book[] {
 }
 
 export function useBook(id: string | undefined): Book | undefined {
-  const books = useBooks()
-  return useMemo(() => (id ? books.find((b) => b.id === id) : undefined), [books, id])
+  const store = useLibrary()
+  // Direct map lookup; the book object only changes when that book changes.
+  return useSyncExternalStore(store.subscribe, () => (id ? store.get(id) : undefined))
+}
+
+export function useSettings(): SettingsStore {
+  return useStores().settings
+}
+
+/** Whether changes are being saved, and a retry that re-writes everything in memory. */
+export function useStorageStatus(): { status: StorageStatus; retry: () => Promise<boolean> } {
+  const { store, settings, health } = useStores()
+  const status = useSyncExternalStore(health.subscribe, health.getSnapshot)
+  const retry = useCallback(async () => {
+    try {
+      await store.resaveAll()
+      await settings.resaveAll()
+      health.reportRecovered()
+      return true
+    } catch (error) {
+      health.reportFailure('retry', error)
+      return false
+    }
+  }, [store, settings, health])
+  return { status, retry }
 }
 
 /** The reading goal for a year, and a setter (null clears it). */
@@ -73,4 +99,16 @@ export function useGoal(year: number): [number | null, (goal: number | null) => 
   const { settings } = useStores()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   return [settings.goal(year), (goal) => settings.setGoal(year, goal)]
+}
+
+/** Last backup export and reminder snooze, with setters. */
+export function useBackupTimes() {
+  const { settings } = useStores()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  return {
+    lastExportAt: settings.time(LAST_BACKUP_KEY),
+    snoozedAt: settings.time(BACKUP_SNOOZE_KEY),
+    markExported: (now: number) => settings.setTime(LAST_BACKUP_KEY, now),
+    snooze: (now: number) => settings.setTime(BACKUP_SNOOZE_KEY, now),
+  }
 }

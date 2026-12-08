@@ -1,14 +1,40 @@
-import { isValidRating, SHELVES, type Book, type Shelf } from '../library/book.ts'
+import { isValidGoal, isValidRating, SHELVES, type Book, type PastRead, type Shelf } from '../library/book.ts'
 
 const FORMAT = 'readium-backup'
-const VERSION = 1
+/** v2 adds yearly goals, past readings and ISBN; v1 files still restore. */
+const VERSION = 2
+const SUPPORTED = [1, 2]
 
 export class BackupError extends Error {
   override name = 'BackupError'
 }
 
-export function serializeBackup(books: readonly Book[], now: number): string {
-  return JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now, books })
+/** Yearly reading goals by year ("2026" -> 24). */
+export type Goals = Record<string, number>
+
+export type Backup = { books: Book[]; goals: Goals }
+
+export function serializeBackup(books: readonly Book[], now: number, goals: Goals = {}): string {
+  return JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now, books, goals })
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+export const BACKUP_REMINDER_MIN_BOOKS = 10
+export const BACKUP_REMINDER_DAYS = 60
+
+/**
+ * Whether Inicio should suggest exporting a copy: the library is worth protecting and there has
+ * been no export (or a snoozed reminder) for a while.
+ */
+export function backupReminderDue(
+  bookCount: number,
+  lastExportAt: number | null,
+  snoozedAt: number | null,
+  now: number,
+): boolean {
+  if (bookCount < BACKUP_REMINDER_MIN_BOOKS) return false
+  const last = Math.max(lastExportAt ?? 0, snoozedAt ?? 0)
+  return now - last > BACKUP_REMINDER_DAYS * DAY_MS
 }
 
 export function backupFileName(now: number): string {
@@ -47,6 +73,10 @@ function toBook(raw: unknown, index: number): Book {
   const notes = b.notes ?? null
   if (!(currentPage === null || (Number.isInteger(currentPage) && (currentPage as number) >= 0))) fail('currentPage')
   if (!orNull(isString)(notes)) fail('notes')
+  const pastReads = b.pastReads ?? []
+  const isbn = b.isbn ?? null
+  if (!Array.isArray(pastReads) || !pastReads.every(isPastRead)) fail('pastReads')
+  if (!(isbn === null || (isString(isbn) && /^\d{13}$/.test(isbn)))) fail('isbn')
 
   // Rebuild the record so unknown fields never reach storage.
   return {
@@ -65,11 +95,30 @@ function toBook(raw: unknown, index: number): Book {
     finishedAt: b.finishedAt as number | null,
     currentPage: currentPage as number | null,
     notes: notes as string | null,
+    pastReads: (pastReads as PastRead[]).map((r) => ({ startedAt: r.startedAt, finishedAt: r.finishedAt })),
+    isbn: isbn as string | null,
   }
 }
 
-/** Parses a backup file. Any invalid book rejects the whole file, so nothing partial is restored. */
-export function parseBackup(text: string): Book[] {
+function isPastRead(v: unknown): v is PastRead {
+  if (typeof v !== 'object' || v === null) return false
+  const r = v as Json
+  return isNumber(r.finishedAt) && orNull(isNumber)(r.startedAt)
+}
+
+function toGoals(raw: unknown): Goals {
+  if (raw === undefined) return {}
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new BackupError('The goals are invalid')
+  const goals: Goals = {}
+  for (const [year, goal] of Object.entries(raw)) {
+    if (!/^\d{4}$/.test(year) || !isNumber(goal) || !isValidGoal(goal)) throw new BackupError(`Invalid goal for ${year}`)
+    goals[year] = goal
+  }
+  return goals
+}
+
+/** Parses a backup file. Anything invalid rejects the whole file, so nothing partial is restored. */
+export function parseBackup(text: string): Backup {
   let doc: unknown
   try {
     doc = JSON.parse(text)
@@ -79,8 +128,8 @@ export function parseBackup(text: string): Book[] {
   if (typeof doc !== 'object' || doc === null || (doc as Json).format !== FORMAT) {
     throw new BackupError('The file is not a Readium backup')
   }
-  const { version, books } = doc as Json
-  if (version !== VERSION) throw new BackupError(`Unsupported backup version ${String(version)}`)
+  const { version, books, goals } = doc as Json
+  if (!SUPPORTED.includes(version as number)) throw new BackupError(`Unsupported backup version ${String(version)}`)
   if (!Array.isArray(books)) throw new BackupError('The backup has no book list')
-  return books.map(toBook)
+  return { books: books.map(toBook), goals: toGoals(goals) }
 }

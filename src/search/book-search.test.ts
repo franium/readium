@@ -48,6 +48,7 @@ describe('mapVolume', () => {
       pageCount: 612,
       description: 'Arrakis.',
       coverUrl: 'https://books.google.com/books/content?id=abc&printsec=frontcover&img=1&zoom=1&source=gbs_api',
+      isbn: null,
     })
   })
 
@@ -60,6 +61,7 @@ describe('mapVolume', () => {
       pageCount: null,
       description: null,
       coverUrl: null,
+      isbn: null,
     })
   })
 
@@ -159,8 +161,9 @@ describe('Open Library fallback', () => {
         pageCount: 605,
         description: null,
         coverUrl: 'https://covers.openlibrary.org/b/id/11481354-M.jpg',
+        isbn: null,
       },
-      { id: 'ol:OL1W', title: 'Sin portada', authors: [], publishedYear: null, pageCount: null, description: null, coverUrl: null },
+      { id: 'ol:OL1W', title: 'Sin portada', authors: [], publishedYear: null, pageCount: null, description: null, coverUrl: null, isbn: null },
     ])
   })
 
@@ -213,5 +216,33 @@ describe('ISBN lookups', () => {
     }
     assert.deepEqual(await createSearchClient(fetchFn).search('zzzz'), [])
     assert.equal(calls.length, 1)
+  })
+})
+
+describe('ISBN on results', () => {
+  it('reads the ISBN-13 from Google, converting an ISBN-10 when that is all there is', () => {
+    const with13 = { id: 'a', volumeInfo: { title: 'A', industryIdentifiers: [{ type: 'ISBN_10', identifier: '0441013597' }, { type: 'ISBN_13', identifier: '9780441013593' }] } }
+    const with10 = { id: 'b', volumeInfo: { title: 'B', industryIdentifiers: [{ type: 'ISBN_10', identifier: '0441013597' }] } }
+    assert.equal(mapVolume(with13)?.isbn, '9780441013593')
+    assert.equal(mapVolume(with10)?.isbn, '9780441013593')
+  })
+
+  it('tags results of a scanned ISBN with it when the provider does not return it', async () => {
+    const fetchFn = async () => ({ ok: true, status: 200, json: async () => ({ items: [volume] }) })
+    const [book] = await createSearchClient(fetchFn).search('isbn:9780441013593')
+    assert.equal(book?.isbn, '9780441013593')
+  })
+
+  it('forgets the oldest remembered results past 500', async () => {
+    let n = 0
+    const fetchFn = async () => {
+      n += 1
+      const items = Array.from({ length: 20 }, (_, i) => ({ id: `${n}-${i}`, volumeInfo: { title: 'T' } }))
+      return { ok: true, status: 200, json: async () => ({ items }) }
+    }
+    const client = createSearchClient(fetchFn)
+    for (let q = 0; q < 26; q++) await client.search(`query ${q}`)
+    assert.equal(client.remembered('1-0'), undefined)
+    assert.equal(client.remembered('26-19')?.title, 'T')
   })
 })

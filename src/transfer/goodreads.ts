@@ -1,4 +1,5 @@
-import type { Book, Shelf } from '../library/book.ts'
+import { bookKey, type Book, type Shelf } from '../library/book.ts'
+import { toIsbn13 } from '../search/isbn.ts'
 import { parseCsv } from './csv.ts'
 
 export class GoodreadsImportError extends Error {
@@ -82,6 +83,8 @@ export function parseGoodreadsExport(text: string): GoodreadsImport {
       finishedAt,
       currentPage: null,
       notes: null,
+      pastReads: [],
+      isbn: toIsbn13(isbn),
       // Goodreads' own dates, so edits made later in Readium win on a re-import.
       updatedAt: Math.max(addedAt, finishedAt ?? 0),
     })
@@ -89,23 +92,16 @@ export function parseGoodreadsExport(text: string): GoodreadsImport {
   return { books, skipped }
 }
 
-function matchKey(book: Pick<Book, 'title' | 'authors'>): string {
-  const normalize = (s: string) =>
-    s
-      .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim()
-  return `${normalize(book.title)}|${normalize(book.authors[0] ?? '')}`
-}
-
 /**
  * Drops imported books the library already has under another id (e.g. added from search),
- * matched by title and first author. Books with the same id stay so a re-import can update them.
+ * matched by ISBN or by title and first author. Books with the same id stay so a re-import can update them.
  */
 export function withoutKnownBooks(imported: readonly Book[], library: readonly Book[]): Book[] {
   const ids = new Set(library.map((b) => b.id))
-  const keys = new Set(library.filter((b) => !b.id.startsWith('gr:')).map(matchKey))
-  return imported.filter((book) => ids.has(book.id) || !keys.has(matchKey(book)))
+  const others = library.filter((b) => !b.id.startsWith('gr:'))
+  const keys = new Set(others.map(bookKey))
+  const isbns = new Set(others.map((b) => b.isbn).filter((isbn) => isbn !== null))
+  return imported.filter(
+    (book) => ids.has(book.id) || (!keys.has(bookKey(book)) && !(book.isbn !== null && isbns.has(book.isbn))),
+  )
 }

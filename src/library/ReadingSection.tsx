@@ -21,15 +21,23 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
 
   const startReading = () => {
     haptic.confirm()
-    if (saved) library.move(info.id, 'reading')
+    let before: Book | undefined
+    if (saved) before = library.move(info.id, 'reading')
     else library.add(info, 'reading')
-    showSnackbar('A Leyendo, empezado hoy. Toca la fecha para cambiarla.')
+    const text =
+      saved?.shelf === 'read'
+        ? 'Relectura empezada hoy. La lectura anterior queda en el historial.'
+        : 'A Leyendo, empezado hoy. Toca la fecha para cambiarla.'
+    showSnackbar(text, before ? { label: 'Deshacer', onPress: () => library.restore(before) } : undefined)
   }
 
   const finishReading = () => {
     haptic.confirm()
-    library.move(info.id, 'read')
-    showSnackbar('A Leídos, terminado hoy. ¿Qué te pareció?')
+    const before = library.move(info.id, 'read')
+    showSnackbar(
+      'A Leídos, terminado hoy. ¿Qué te pareció?',
+      before ? { label: 'Deshacer', onPress: () => library.restore(before) } : undefined,
+    )
   }
 
   const edit = async (which: 'start' | 'finish') => {
@@ -63,12 +71,20 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
     }
   }
 
+  const history = saved && saved.pastReads.length > 0 ? <PastReads book={saved} /> : null
+
   if (!saved || saved.shelf === 'want') {
-    return <Button label="Empezar a leer" icon="auto_stories" size="large" onPress={startReading} />
+    return (
+      <View style={styles.group}>
+        {history}
+        <Button label="Empezar a leer" icon="auto_stories" size="large" onPress={startReading} />
+      </View>
+    )
   }
 
   return (
     <View style={styles.group}>
+      {history}
       <DateRow
         icon="edit_calendar"
         label="Empezado"
@@ -90,7 +106,21 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
           <Button label="Lo terminé" icon="check" size="large" onPress={finishReading} style={styles.finish} />
         </>
       )}
+      {saved.shelf === 'read' ? (
+        <Button label="Releer" icon="auto_stories" variant="text" onPress={startReading} style={styles.reread} />
+      ) : null}
     </View>
+  )
+}
+
+/** Earlier readings of the same book, newest first. */
+function PastReads({ book }: { book: Book }) {
+  const theme = useTheme()
+  const dates = [...book.pastReads].reverse().map((r) => formatReadingDate(r.finishedAt))
+  return (
+    <Text variant="bodyMedium" color={theme.onSurfaceVariant} style={styles.history}>
+      {dates.length === 1 ? `También lo leíste: terminado el ${dates[0]}` : `Lecturas anteriores: ${dates.join(' · ')}`}
+    </Text>
   )
 }
 
@@ -143,4 +173,6 @@ const styles = StyleSheet.create({
   },
   label: { flex: 1 },
   finish: { marginTop: spacing.md },
+  reread: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  history: { paddingBottom: spacing.sm },
 })

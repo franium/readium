@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useLibrary } from '@/library/LibraryProvider'
+import { formatReadingDate } from '@/library/book'
+import { useBackupTimes, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { BackupError, backupFileName, parseBackup, serializeBackup } from '@/transfer/backup'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
@@ -33,6 +34,8 @@ export default function TransferScreen() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const library = useLibrary()
+  const settings = useSettings()
+  const backupTimes = useBackupTimes()
   const showSnackbar = useSnackbar()
   const [busy, setBusy] = useState<Busy>(null)
   const [report, setReport] = useState<string | null>(null)
@@ -90,7 +93,8 @@ export default function TransferScreen() {
     run('export', async () => {
       const now = Date.now()
       const snapshot = library.getSnapshot()
-      await shareTextFile(backupFileName(now), serializeBackup(snapshot, now), 'application/json', 'Guardar copia de Readium')
+      await shareTextFile(backupFileName(now), serializeBackup(snapshot, now, settings.goals()), 'application/json', 'Guardar copia de Readium')
+      backupTimes.markExported(now)
       return null
     })
 
@@ -98,8 +102,11 @@ export default function TransferScreen() {
     run('restore', async () => {
       const text = await pickTextFile(JSON_TYPES)
       if (text === null) return null
-      const { added, updated } = library.merge(parseBackup(text))
-      return `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}. No se borró ningún libro.`
+      const backup = parseBackup(text)
+      const { added, updated } = library.merge(backup.books)
+      const goals = settings.restoreGoals(backup.goals)
+      const goalsLine = goals > 0 ? ` ${goals === 1 ? 'Se recuperó 1 meta anual' : `Se recuperaron ${goals} metas anuales`}.` : ''
+      return `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}.${goalsLine} No se borró ningún libro.`
     })
 
   return (
@@ -129,7 +136,9 @@ export default function TransferScreen() {
 
         <Section
           title="Copia de seguridad"
-          body="Tus libros solo viven en este teléfono. Guarda una copia en Drive o en tus archivos para no perderlos. Al restaurar se añaden los libros que falten y se conserva la versión más reciente de cada uno."
+          body={`Tus libros viven en este teléfono. Android incluye Readium en la copia automática de Google si la tienes activada, pero una copia propia en Drive o en tus archivos te protege también al cambiar de móvil. Al restaurar se añaden los libros que falten y se conserva la versión más reciente de cada uno.${
+            backupTimes.lastExportAt ? `\n\nÚltima copia exportada: ${formatReadingDate(backupTimes.lastExportAt)}.` : ''
+          }`}
           busy={busy === 'export' || busy === 'restore'}
         >
           <View style={styles.buttons}>

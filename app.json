@@ -18,6 +18,7 @@
       },
       "predictiveBackGestureEnabled": true,
       "package": "com.franium.readium",
+      "allowBackup": true,
       "permissions": [
         "android.permission.CAMERA"
       ]

@@ -28,9 +28,14 @@ export type LibraryStore = ReturnType<typeof createLibraryStore>
  * Local-first library: every action updates memory and notifies subscribers synchronously,
  * then persists in the background through a serialized write queue.
  */
-export function createLibraryStore(port: LibraryPort, clock: () => number = Date.now) {
+export function createLibraryStore(
+  port: LibraryPort,
+  clock: () => number = Date.now,
+  onPersistError: (error: unknown) => void = (error) => console.warn('[library] persist failed', error),
+) {
   let books = new Map<string, Book>()
   let snapshot: Book[] = []
+  const pendingRemovals = new Set<string>()
   const listeners = new Set<() => void>()
   let writes: Promise<void> = Promise.resolve()
 
@@ -41,14 +46,13 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
   }
 
   function persist(task: () => Promise<void>) {
-    writes = writes.then(task).catch((error: unknown) => {
-      console.warn('[library] persist failed', error)
-    })
+    writes = writes.then(task).catch(onPersistError)
   }
 
   function put(book: Book) {
     const next = new Map(books)
     next.set(book.id, book)
+    pendingRemovals.delete(book.id)
     commit(next)
     persist(() => port.save(book))
   }
@@ -77,8 +81,11 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
       if (books.has(info.id)) return
       put(newBook(info, shelf, clock()))
     },
-    move(id: string, shelf: Shelf) {
+    /** Moves a book to another shelf. Returns the book as it was, for undo, or undefined if nothing changed. */
+    move(id: string, shelf: Shelf): Book | undefined {
+      const before = books.get(id)
       update(id, (book) => moveToShelf(book, shelf, clock()))
+      return before && books.get(id) !== before ? before : undefined
     },
     rate(id: string, rating: number | null) {
       update(id, (book) => (book.rating === rating ? book : rateBook(book, rating, clock())))
@@ -110,7 +117,11 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
       const next = new Map(books)
       next.delete(id)
       commit(next)
-      persist(() => port.remove(id))
+      pendingRemovals.add(id)
+      persist(async () => {
+        await port.remove(id)
+        pendingRemovals.delete(id)
+      })
       return current
     },
     /**
@@ -128,6 +139,7 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
         else if (book.updatedAt > current.updatedAt) updated += 1
         else continue
         next.set(book.id, book)
+        pendingRemovals.delete(book.id)
         changed.push(book)
       }
       if (changed.length > 0) {
@@ -139,6 +151,20 @@ export function createLibraryStore(port: LibraryPort, clock: () => number = Date
     /** Puts a removed book back exactly as it was (undo). */
     restore(book: Book) {
       put(book)
+    },
+    /**
+     * Writes the whole in-memory library again (after a failed write). Rejects if it fails again,
+     * so the caller can keep warning the user.
+     */
+    async resaveAll() {
+      await writes
+      const removals = [...pendingRemovals]
+      const all = snapshot
+      await port.saveMany(all)
+      for (const id of removals) {
+        await port.remove(id)
+        pendingRemovals.delete(id)
+      }
     },
     /** Resolves once every queued write has been persisted. */
     flush: () => writes,
