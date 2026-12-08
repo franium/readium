@@ -11,6 +11,14 @@
 #        ANDROID_KEY_PASSWORD      key password (same as the keystore password for PKCS12)
 #      Optional:
 #        EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY  same value as in .env.local
+#        PLAY_SERVICE_ACCOUNT_JSON         JSON key of a Google Cloud service account invited in
+#                                          Play Console (Users and permissions) with "Release to
+#                                          testing tracks". With it, every build is also uploaded
+#                                          to Play.
+#   3. Optional repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#        PLAY_TRACK           Play track to upload to (default: internal)
+#        PLAY_RELEASE_STATUS  draft (default; required while the app has never been published)
+#                             or completed once the app is live on Play
 #
 # Release signing is injected by plugins/with-release-signing.js from those
 # environment variables; nothing secret is committed.
@@ -35,10 +43,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      # Google Play requires a higher versionCode on every upload.
-      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      # Google Play requires a higher versionCode on every upload. The fixed base keeps codes above
+      # every earlier upload (they used the bare run number); if this workflow is ever renamed and
+      # its run counter restarts, raise the base past the last code in Play Console.
+      VERSION_CODE_BASE: 1000
 
     steps:
+      - name: Compute version
+        env:
+          HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        run: |
+          echo "ANDROID_VERSION_CODE=$((VERSION_CODE_BASE + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          # v1.2.0 tag -> versionName 1.2.0; manual runs keep app.json's version.
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [[ "$GITHUB_REF_NAME" == v* ]]; then
+            echo "APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          fi
+          echo "UPLOAD_TO_PLAY=$HAS_PLAY_KEY" >> "$GITHUB_ENV"
+
       - name: Check signing secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -112,6 +133,17 @@ jobs:
             echo "::error::The bundle was signed with the debug key"
             exit 1
           fi
+
+      - name: Upload to Google Play
+        if: ${{ env.UPLOAD_TO_PLAY == 'true' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.franium.readium
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          tracks: ${{ vars.PLAY_TRACK || 'internal' }}
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          releaseName: ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', env.ANDROID_VERSION_CODE) }}
 
       - name: Remove keystore
         if: always()
