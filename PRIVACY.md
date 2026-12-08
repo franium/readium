@@ -1,0 +1,30 @@
+# Política de privacidad de Readium
+
+Última actualización: 8 de diciembre de 2026
+
+Readium es una app para llevar tu registro de lecturas. Está hecha para que tus datos se queden en tu teléfono.
+
+## Qué datos guarda y dónde
+
+- **Tu biblioteca** (libros, estantes, puntuaciones, fechas de lectura, página actual, notas privadas y metas anuales) se guarda solo en tu teléfono, en una base de datos local.
+- Readium **no tiene cuentas ni servidores propios**. No recogemos, vendemos ni compartimos tus datos con nadie.
+- **Sin publicidad ni analítica**: la app no incluye anuncios ni herramientas de seguimiento.
+
+## Qué sale del teléfono
+
+- **Búsquedas**: cuando buscas un libro o escaneas un código de barras, el texto buscado o el ISBN se envía a [Google Books](https://policies.google.com/privacy) y, si no responde, a [Open Library](https://openlibrary.org/privacy) para obtener los resultados. Esas peticiones no incluyen nada de tu biblioteca.
+- **Portadas**: las imágenes de las portadas se descargan de esos mismos servicios.
+- **Copia automática de Android**: si tienes activada la copia de seguridad de Google en tu teléfono, Android puede incluir los datos de Readium en ella, cifrada y asociada a tu cuenta de Google. Puedes desactivarla en los ajustes de Android.
+- **Copias que exportas tú**: el archivo de copia o importación solo va donde tú elijas (Drive, tus archivos, etc.).
+
+## Cámara
+
+La cámara solo se usa para leer el código de barras (ISBN) de un libro. Las imágenes se procesan en el teléfono y no se guardan ni se envían.
+
+## Borrar tus datos
+
+Puedes eliminar cualquier libro desde su ficha, o todos tus datos desinstalando la app o borrando sus datos en los ajustes de Android.
+
+## Contacto
+
+Para cualquier duda, abre una incidencia en https://github.com/franium/readium/issues.
