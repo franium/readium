@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   booksOnShelf,
+  findDuplicate,
+  finishDates,
   filterBooks,
   sortBooks,
   formatReadingDate,
@@ -354,5 +356,65 @@ describe('page count 0 (Google Books sometimes sends it)', () => {
     const book = setCurrentPage({ ...newBook(info, 'reading', T0), pageCount: 0 }, 120, T1)
     assert.equal(book.currentPage, 120)
     assert.equal(readingProgress(book), null)
+  })
+})
+
+describe('re-reads keep their history', () => {
+  const finished = book('a', 'read', { startedAt: Date.UTC(2025, 0, 5), finishedAt: Date.UTC(2025, 1, 1) })
+
+  it('archives the finished reading when the book leaves Leídos', () => {
+    const reread = moveToShelf(finished, 'reading', T1)
+    assert.deepEqual(reread.pastReads, [{ startedAt: Date.UTC(2025, 0, 5), finishedAt: Date.UTC(2025, 1, 1) }])
+    assert.equal(reread.startedAt, T1)
+    assert.equal(reread.finishedAt, null)
+    const again = moveToShelf(reread, 'read', T1 + 1)
+    assert.deepEqual(finishDates(again), [Date.UTC(2025, 1, 1), T1 + 1])
+  })
+
+  it('also keeps it when the book goes back to Por leer', () => {
+    assert.equal(moveToShelf(finished, 'want', T1).pastReads.length, 1)
+  })
+
+  it('does not archive a book without a finish date', () => {
+    assert.deepEqual(moveToShelf(book('b', 'read', { finishedAt: null }), 'reading', T1).pastReads, [])
+  })
+
+  it('counts every reading finished this year, re-reads included, rating once per book', () => {
+    const now = Date.UTC(2026, 11, 4)
+    const books = [
+      book('x', 'read', { finishedAt: Date.UTC(2026, 5, 1), rating: 4, pastReads: [{ startedAt: null, finishedAt: Date.UTC(2026, 1, 1) }] }),
+      book('y', 'reading', { rating: 2, pastReads: [{ startedAt: null, finishedAt: Date.UTC(2026, 2, 1) }] }),
+      book('z', 'reading', { pastReads: [{ startedAt: null, finishedAt: Date.UTC(2025, 2, 1) }] }),
+    ]
+    const summary = homeSummary(books, now)
+    assert.equal(summary.readThisYear, 3)
+    assert.equal(summary.averageRating, 3)
+  })
+
+  it('loads older books without history or ISBN', () => {
+    const { pastReads: _p, isbn: _i, ...old } = finished
+    const loaded = withBookDefaults(old)
+    assert.deepEqual(loaded.pastReads, [])
+    assert.equal(loaded.isbn, null)
+  })
+})
+
+describe('findDuplicate', () => {
+  const saved = [
+    book('g1', 'read', { title: 'Dune', authors: ['Frank Herbert'], isbn: '9780441013593' }),
+    book('g2', 'want', { title: 'Emma', authors: ['Jane Austen'] }),
+  ]
+
+  it('matches the same ISBN under another id', () => {
+    assert.equal(findDuplicate(saved, { id: 'ol:1', title: 'Dune (edición)', authors: [], isbn: '9780441013593' })?.id, 'g1')
+  })
+
+  it('matches title and first author ignoring case and accents', () => {
+    assert.equal(findDuplicate(saved, { id: 'ol:2', title: 'ÉMMA', authors: ['jane austen'], isbn: null })?.id, 'g2')
+  })
+
+  it('ignores the book itself and different works', () => {
+    assert.equal(findDuplicate(saved, { id: 'g1', title: 'Dune', authors: ['Frank Herbert'], isbn: '9780441013593' }), undefined)
+    assert.equal(findDuplicate(saved, { id: 'n', title: 'Emma', authors: ['Otra autora'], isbn: null }), undefined)
   })
 })

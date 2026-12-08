@@ -135,6 +135,8 @@ describe('merge', () => {
     updatedAt: 10,
     startedAt: null,
     finishedAt: 5,
+    pastReads: [],
+    isbn: null,
   }
 
   it('adds new books, replaces older ones, keeps newer local ones and persists in one batch', async () => {
@@ -199,5 +201,74 @@ describe('progress and notes in the store', () => {
     await store.flush()
     assert.equal(port.rows.get('v1')?.description, 'Arrakis.')
     assert.equal(store.fillDetails('v1', { ...info, description: 'Other.' }), false)
+  })
+})
+
+describe('undo and failed writes', () => {
+  it('move returns the book as it was, and restore brings it back with its dates', () => {
+    const store = createLibraryStore(fakePort(), () => 50)
+    store.add(info, 'read')
+    store.setFinishedAt('v1', 20)
+    const before = store.move('v1', 'want')
+    assert.equal(before?.finishedAt, 20)
+    assert.equal(store.get('v1')?.finishedAt, null)
+    store.restore(before!)
+    assert.equal(store.get('v1')?.shelf, 'read')
+    assert.equal(store.get('v1')?.finishedAt, 20)
+    assert.equal(store.move('v1', 'read'), undefined)
+  })
+
+  it('reports failed writes and recovers everything with resaveAll', async () => {
+    const port = fakePort()
+    let failing = true
+    const errors: unknown[] = []
+    const flaky: LibraryPort = {
+      ...port,
+      save: async (book) => {
+        if (failing) throw new Error('disk full')
+        await port.save(book)
+      },
+      remove: async (id) => {
+        if (failing) throw new Error('disk full')
+        await port.remove(id)
+      },
+    }
+    const store = createLibraryStore(flaky, () => 1, (error) => errors.push(error))
+    store.add(info, 'want')
+    store.add({ ...info, id: 'v2' }, 'want')
+    await store.flush()
+    failing = false
+    await port.save(store.get('v2')!)
+    failing = true
+    store.remove('v2')
+    await store.flush()
+    assert.equal(errors.length, 3)
+    assert.equal(port.rows.has('v1'), false)
+    assert.equal(port.rows.has('v2'), true)
+
+    failing = false
+    await store.resaveAll()
+    assert.equal(port.rows.has('v1'), true)
+    assert.equal(port.rows.has('v2'), false)
+  })
+
+  it('does not delete a removed book that was restored before the retry', async () => {
+    const port = fakePort()
+    let failing = true
+    const flaky: LibraryPort = {
+      ...port,
+      remove: async (id) => {
+        if (failing) throw new Error('locked')
+        await port.remove(id)
+      },
+    }
+    const store = createLibraryStore(flaky, () => 1, () => {})
+    store.add(info, 'want')
+    const removed = store.remove('v1')!
+    await store.flush()
+    store.restore(removed)
+    failing = false
+    await store.resaveAll()
+    assert.equal(port.rows.has('v1'), true)
   })
 })

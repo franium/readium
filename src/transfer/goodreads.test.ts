@@ -77,6 +77,8 @@ describe('parseGoodreadsExport', () => {
       finishedAt: NOON(2024, 3, 10),
       currentPage: null,
       notes: null,
+      pastReads: [],
+      isbn: '9780441013593',
       updatedAt: NOON(2024, 3, 10),
     })
   })
@@ -148,6 +150,12 @@ describe('withoutKnownBooks', () => {
     const existing = [newBook({ ...info, title: 'DÚNE' }, 'want', 1)]
     const { books } = parseGoodreadsExport([HEADER, row({}), row({ 'Book Id': '2', Title: 'Emma', Author: 'Jane Austen' })].join('\n'))
     assert.deepEqual(withoutKnownBooks(books, existing).map((b) => b.id), ['gr:2'])
+  })
+
+  it('drops imported books with the ISBN of a library book even when the title differs', () => {
+    const existing = [newBook({ ...info, title: 'Dune: edición especial', isbn: '9780441013593' }, 'read', 1)]
+    const { books } = parseGoodreadsExport([HEADER, row({})].join('\n'))
+    assert.equal(withoutKnownBooks(books, existing).length, 0)
   })
 
   it('keeps imported books whose id is already in the library (re-import updates them)', () => {

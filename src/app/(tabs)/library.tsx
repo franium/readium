@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import {
@@ -57,10 +57,10 @@ export default function LibraryScreen() {
   const books = useBooks()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<BookSort>('date')
-  const matching = filterBooks(books, query)
+  const matching = useMemo(() => filterBooks(books, query), [books, query])
   const searching = query.trim() !== ''
   // While searching, counts show where the matches are.
-  const counts = shelfCounts(searching ? matching : books)
+  const counts = useMemo(() => shelfCounts(searching ? matching : books), [searching, matching, books])
   const [selected, setSelected] = useState<{ shelf: Shelf; direction: 'forward' | 'back' } | null>(null)
   // A new shelf link (from Inicio) wins over the last manual choice.
   const [linkedShelf, setLinkedShelf] = useState(params.shelf)
@@ -71,10 +71,14 @@ export default function LibraryScreen() {
   const shelf: Shelf =
     selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : counts.reading > 0 ? 'reading' : 'want')
   const direction = selected?.direction ?? 'forward'
-  const visible = sortBooks(
-    matching.filter((b) => b.shelf === shelf),
-    sort,
-    shelf,
+  const visible = useMemo(
+    () =>
+      sortBooks(
+        matching.filter((b) => b.shelf === shelf),
+        sort,
+        shelf,
+      ),
+    [matching, sort, shelf],
   )
   const empty = EMPTY[shelf]
 
@@ -134,19 +138,22 @@ export default function LibraryScreen() {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             contentContainerStyle={styles.list}
-            renderItem={({ item }) => (
-              <BookRow
-                book={item}
-                onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
-                meta={
-                  item.shelf === 'reading' && readingProgress(item) !== null ? (
-                    <ProgressBar value={readingProgress(item) ?? 0} label={pageLabel(item)} style={styles.rowProgress} />
-                  ) : item.rating !== null ? (
-                    <RatingStars value={item.rating} size={16} />
-                  ) : null
-                }
-              />
-            )}
+            renderItem={({ item }) => {
+              const progress = item.shelf === 'reading' ? readingProgress(item) : null
+              return (
+                <BookRow
+                  book={item}
+                  onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
+                  meta={
+                    progress !== null ? (
+                      <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />
+                    ) : item.rating !== null ? (
+                      <RatingStars value={item.rating} size={16} />
+                    ) : null
+                  }
+                />
+              )
+            }}
           />
         )}
       </Animated.View>

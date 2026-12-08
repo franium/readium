@@ -61,3 +61,39 @@ describe('createSettingsStore', () => {
     assert.equal(store.goal(2026), null)
   })
 })
+
+describe('goals in backups', () => {
+  it('lists every goal and restores only the years without one', async () => {
+    const port = fakePort({ [goalKey(2026)]: '30' })
+    const store = createSettingsStore(port)
+    await store.load()
+    assert.deepEqual(store.goals(), { '2026': 30 })
+    assert.equal(store.restoreGoals({ '2025': 12, '2026': 24 }), 1)
+    assert.equal(store.goal(2025), 12)
+    assert.equal(store.goal(2026), 30)
+    await store.flush()
+    assert.equal(port.rows.get(goalKey(2025)), '12')
+  })
+
+  it('reports failed writes and re-saves on retry', async () => {
+    const port = fakePort()
+    let failing = true
+    const errors: unknown[] = []
+    const store = createSettingsStore(
+      {
+        ...port,
+        set: async (key, value) => {
+          if (failing) throw new Error('nope')
+          await port.set(key, value)
+        },
+      },
+      (error) => errors.push(error),
+    )
+    store.setGoal(2026, 10)
+    await store.flush()
+    assert.equal(errors.length, 1)
+    failing = false
+    await store.resaveAll()
+    assert.equal(port.rows.get(goalKey(2026)), '10')
+  })
+})

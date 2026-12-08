@@ -19,6 +19,8 @@ const imported: Book = {
   currentPage: null,
   notes: 'Mi favorito',
   updatedAt: 200,
+  pastReads: [],
+  isbn: null,
 }
 
 const found: BookInfo = {

@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { authorsLine, GOAL_MAX, goalStatus, homeSummary, isValidGoal, type Book } from '@/library/book'
-import { useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
+import { useBackupTimes, useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
 import { PageProgress } from '@/library/PageProgress'
+import { backupReminderDue } from '@/transfer/backup'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { EmptyState } from '@/ui/EmptyState'
@@ -29,7 +30,7 @@ export default function HomeScreen() {
   const books = useBooks()
   // Read once per mount: the year only matters at day granularity.
   const [now] = useState(() => Date.now())
-  const summary = homeSummary(books, now)
+  const summary = useMemo(() => homeSummary(books, now), [books, now])
 
   if (summary.isEmpty) {
     return (
@@ -72,6 +73,8 @@ export default function HomeScreen() {
             <FeatureCard book={summary.next} mode="next" />
           </Section>
         ) : null}
+
+        <BackupReminder count={books.length} now={now} />
 
         <Animated.View entering={enterUp(80)}>
           <YearCard now={now} year={year} read={summary.readThisYear} average={summary.averageRating} want={summary.wantCount} />
@@ -178,6 +181,28 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
         />
       )}
     </Animated.View>
+  )
+}
+
+/** A nudge to export a copy: the library lives only on this phone. */
+function BackupReminder({ count, now }: { count: number; now: number }) {
+  const router = useRouter()
+  const theme = useTheme()
+  const { lastExportAt, snoozedAt, snooze } = useBackupTimes()
+  if (!backupReminderDue(count, lastExportAt, snoozedAt, now)) return null
+  return (
+    <View style={[styles.reminder, { backgroundColor: theme.tertiaryContainer }]}>
+      <Text variant="titleSmall" color={theme.onTertiaryContainer}>
+        {lastExportAt ? 'Hace tiempo que no guardas una copia' : 'Guarda una copia de tus libros'}
+      </Text>
+      <Text variant="bodyMedium" color={theme.onTertiaryContainer}>
+        Tu biblioteca solo vive en este teléfono. Una copia en Drive o en tus archivos la protege si lo pierdes o cambias de móvil.
+      </Text>
+      <View style={styles.reminderActions}>
+        <Button label="Ahora no" variant="text" onPress={() => snooze(Date.now())} />
+        <Button label="Guardar copia" variant="tonal" onPress={() => router.push('/transfer')} />
+      </View>
+    </View>
   )
 }
 
@@ -297,6 +322,8 @@ const styles = StyleSheet.create({
   year: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },
+  reminder: { borderRadius: radius.card, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
+  reminderActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
   bleed: { marginHorizontal: -spacing.lg },
   carousel: { paddingHorizontal: spacing.lg, gap: spacing.md },
   carouselItem: { width: 104, gap: spacing.sm },

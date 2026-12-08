@@ -1,10 +1,11 @@
 import type { BookInfo } from '../library/book.ts'
+import { toIsbn13 } from './isbn.ts'
 
 const ENDPOINT = 'https://www.googleapis.com/books/v1/volumes'
 export const MAX_RESULTS = 20
 const MIN_QUERY_LENGTH = 2
 /** Partial response: only what the app shows, to keep payloads small and fast. */
-const FIELDS = 'items(id,volumeInfo(title,authors,publishedDate,pageCount,description,imageLinks/thumbnail))'
+const FIELDS = 'items(id,volumeInfo(title,authors,publishedDate,pageCount,description,imageLinks/thumbnail,industryIdentifiers))'
 
 export type Volume = {
   id?: string
@@ -15,6 +16,7 @@ export type Volume = {
     pageCount?: number
     description?: string
     imageLinks?: { thumbnail?: string }
+    industryIdentifiers?: { type?: string; identifier?: string }[]
   }
 }
 
@@ -59,7 +61,13 @@ export function mapVolume(volume: Volume): BookInfo | null {
     pageCount: info.pageCount ?? null,
     description: info.description ?? null,
     coverUrl: coverUrl(info.imageLinks?.thumbnail),
+    isbn: isbnOf(info.industryIdentifiers),
   }
+}
+
+function isbnOf(ids: { type?: string; identifier?: string }[] | undefined): string | null {
+  const pick = (type: string) => toIsbn13(ids?.find((id) => id.type === type)?.identifier)
+  return pick('ISBN_13') ?? pick('ISBN_10')
 }
 
 export function parseSearchResponse(body: { items?: Volume[]; totalItems?: number } | null | undefined): BookInfo[] {

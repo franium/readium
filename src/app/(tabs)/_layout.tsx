@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router/tabs'
 import { useReducedMotion } from 'react-native-reanimated'
+import { StorageBanner } from '@/library/StorageBanner'
 import { NavigationBar } from '@/ui/NavigationBar'
 import { FADE_THROUGH_SPEC, forFadeThrough } from '@/ui/tab-transition'
 import { useTheme } from '@/ui/theme'
@@ -10,7 +11,12 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => <NavigationBar {...props} />}
+      tabBar={(props) => (
+        <>
+          <StorageBanner />
+          <NavigationBar {...props} />
+        </>
+      )}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: theme.surface },

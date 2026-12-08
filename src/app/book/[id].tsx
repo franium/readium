@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { authorsLine, largeCoverUrl, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
-import { useBook, useLibrary } from '@/library/LibraryProvider'
+import { authorsLine, findDuplicate, largeCoverUrl, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
+import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { searchClient } from '@/search/useBookSearch'
 import { needsDetails, useFillMissingDetails } from '@/transfer/fill-details'
@@ -31,6 +31,16 @@ export default function BookScreen() {
   const showSnackbar = useSnackbar()
   const info: BookInfo | undefined = saved ?? (id ? searchClient.remembered(id) : undefined)
   useFillMissingDetails(saved?.id, saved ? needsDetails(saved) : false)
+  const books = useBooks()
+  // A search result or scan you already saved from another source opens your copy instead.
+  const duplicate = !saved && info ? findDuplicate(books, info) : undefined
+  const duplicateId = duplicate?.id
+  const duplicateShelf = duplicate?.shelf
+  useEffect(() => {
+    if (!duplicateId || !duplicateShelf) return
+    router.replace({ pathname: '/book/[id]', params: { id: duplicateId } })
+    showSnackbar(`Ya lo tienes en ${SHELF_LABEL[duplicateShelf]}`)
+  }, [duplicateId, duplicateShelf, router, showSnackbar])
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -52,8 +62,11 @@ export default function BookScreen() {
   }
 
   const setShelf = (shelf: Shelf) => {
-    if (saved) library.move(info.id, shelf)
-    else {
+    if (saved) {
+      const before = library.move(info.id, shelf)
+      // One tap on the wrong segment must not cost the reading dates.
+      if (before) showSnackbar(`Movido a ${SHELF_LABEL[shelf]}`, { label: 'Deshacer', onPress: () => library.restore(before) })
+    } else {
       library.add(info, shelf)
       showSnackbar(`Añadido a ${SHELF_LABEL[shelf]}`)
     }

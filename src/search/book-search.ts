@@ -12,6 +12,8 @@ type FetchLike = (
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>
 
 const CACHE_SIZE = 50
+/** Books remembered for the detail screen: a few pages of results, oldest dropped first. */
+const SEEN_SIZE = 500
 
 function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError'
@@ -65,13 +67,24 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
         cache.set(key, cached)
         return cached
       }
-      const books = await fetchBooks(query, signal)
+      const found = await fetchBooks(query, signal)
+      // A scanned ISBN identifies the edition even when the provider does not return it.
+      const scanned = key.match(/^isbn:(\d{13})$/)?.[1]
+      const books = scanned ? found.map((b) => (b.isbn ? b : { ...b, isbn: scanned })) : found
       cache.set(key, books)
       if (cache.size > CACHE_SIZE) {
         const oldest = cache.keys().next().value
         if (oldest !== undefined) cache.delete(oldest)
       }
-      for (const book of books) seen.set(book.id, book)
+      for (const book of books) {
+        seen.delete(book.id)
+        seen.set(book.id, book)
+      }
+      while (seen.size > SEEN_SIZE) {
+        const oldest = seen.keys().next().value
+        if (oldest === undefined) break
+        seen.delete(oldest)
+      }
       return books
     },
     /** A book that appeared in a previous search result. */
