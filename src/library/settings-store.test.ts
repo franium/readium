@@ -96,4 +96,27 @@ describe('goals in backups', () => {
     await store.resaveAll()
     assert.equal(port.rows.get(goalKey(2026)), '10')
   })
+
+  it('stores, reads and clears plain text settings', async () => {
+    const port = fakePort({ 'drive:account': 'old@example.com' })
+    const store = createSettingsStore(port)
+    await store.load()
+    assert.equal(store.text('drive:account'), 'old@example.com')
+    store.setText('drive:account', 'new@example.com')
+    assert.equal(store.text('drive:account'), 'new@example.com')
+    store.clear('drive:account')
+    assert.equal(store.text('drive:account'), null)
+    await store.flush()
+    assert.equal(port.rows.has('drive:account'), false)
+  })
+
+  it('keeps timestamps and goals working next to text settings', async () => {
+    const store = createSettingsStore(fakePort())
+    store.setText('drive:account', 'me@example.com')
+    store.setTime('backup:lastExportAt', 5)
+    store.setGoal(2026, 3)
+    assert.equal(store.time('backup:lastExportAt'), 5)
+    assert.equal(store.goal(2026), 3)
+    assert.deepEqual(store.goals(), { '2026': 3 })
+  })
 })

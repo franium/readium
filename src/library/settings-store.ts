@@ -83,6 +83,29 @@ export function createSettingsStore(
       commit(next)
       persist(() => port.set(key, String(time)))
     },
+    /** A stored text value, or null. */
+    text(key: string): string | null {
+      return values.get(key) ?? null
+    },
+    setText(key: string, value: string) {
+      const next = new Map(values)
+      next.set(key, value)
+      pendingRemovals.delete(key)
+      commit(next)
+      persist(() => port.set(key, value))
+    },
+    /** Removes a stored value of any kind. */
+    clear(key: string) {
+      if (!values.has(key)) return
+      const next = new Map(values)
+      next.delete(key)
+      commit(next)
+      pendingRemovals.add(key)
+      persist(async () => {
+        await port.remove(key)
+        pendingRemovals.delete(key)
+      })
+    },
     /** Every yearly goal, by year ("2026" -> 24), for backups. */
     goals(): Record<string, number> {
       const goals: Record<string, number> = {}
