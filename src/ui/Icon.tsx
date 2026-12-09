@@ -23,6 +23,8 @@ export type IconName =
   | 'schedule'
   | 'done_all'
   | 'cloud_off'
+  | 'cloud_upload'
+  | 'cloud_download'
   | 'error'
   | 'menu_book'
   | 'add'

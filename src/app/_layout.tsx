@@ -14,6 +14,7 @@ import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
+import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
 import { SnackbarProvider } from '@/ui/Snackbar'
 import { useTheme } from '@/ui/theme'
 
@@ -59,6 +60,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
   return (
     <>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <DriveAutoBackup />
       <Stack
         screenOptions={{
           headerShown: false,

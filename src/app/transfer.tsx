@@ -1,13 +1,16 @@
 import { useRouter } from 'expo-router'
-import { useState, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatReadingDate } from '@/library/book'
 import { useBackupTimes, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { BackupError, backupFileName, parseBackup, serializeBackup } from '@/transfer/backup'
+import { createDriveClient, DriveError } from '@/transfer/drive'
+import { DRIVE_KEYS, driveStatus, runDriveBackup } from '@/transfer/drive-backup'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
+import { connectGoogleDrive, disconnectGoogleDrive, DriveNotConnectedError, googleDriveAuth } from '@/transfer/google-drive-auth'
 import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
 import { Button } from '@/ui/Button'
 import { haptic } from '@/ui/haptics'
@@ -21,7 +24,7 @@ import { radius, spacing, useTheme } from '@/ui/theme'
 const CSV_TYPES = ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain', 'application/octet-stream']
 const JSON_TYPES = ['application/json', 'text/plain', 'application/octet-stream']
 
-type Busy = 'goodreads' | 'export' | 'restore' | null
+type Busy = 'goodreads' | 'export' | 'restore' | 'drive' | null
 
 function books(count: number, adjective = ''): string {
   const one = count === 1
@@ -39,6 +42,8 @@ export default function TransferScreen() {
   const showSnackbar = useSnackbar()
   const [busy, setBusy] = useState<Busy>(null)
   const [report, setReport] = useState<string | null>(null)
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  const drive = driveStatus(settings)
 
   const run = async (kind: Exclude<Busy, null>, task: () => Promise<string | null>) => {
     setBusy(kind)
@@ -55,7 +60,11 @@ export default function TransferScreen() {
           ? 'Ese archivo no es una exportación de Goodreads.'
           : error instanceof BackupError
             ? 'Ese archivo no es una copia de Readium válida. No se cambió nada.'
-            : 'No se pudo completar. Inténtalo de nuevo.',
+            : error instanceof DriveNotConnectedError
+              ? 'Google Drive se desconectó. Vuelve a conectarlo.'
+              : error instanceof DriveError
+                ? 'Google Drive no respondió. Inténtalo de nuevo en un rato.'
+                : 'No se pudo completar. Inténtalo de nuevo.',
       )
     } finally {
       setBusy(null)
@@ -98,15 +107,67 @@ export default function TransferScreen() {
       return null
     })
 
+  /** Merges a backup into the library; never deletes a book. */
+  const applyBackup = (text: string) => {
+    const backup = parseBackup(text)
+    const { added, updated } = library.merge(backup.books)
+    const goals = settings.restoreGoals(backup.goals)
+    const goalsLine = goals > 0 ? ` ${goals === 1 ? 'Se recuperó 1 meta anual' : `Se recuperaron ${goals} metas anuales`}.` : ''
+    return `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}.${goalsLine} No se borró ningún libro.`
+  }
+
   const restoreBackup = () =>
     run('restore', async () => {
       const text = await pickTextFile(JSON_TYPES)
-      if (text === null) return null
-      const backup = parseBackup(text)
-      const { added, updated } = library.merge(backup.books)
-      const goals = settings.restoreGoals(backup.goals)
-      const goalsLine = goals > 0 ? ` ${goals === 1 ? 'Se recuperó 1 meta anual' : `Se recuperaron ${goals} metas anuales`}.` : ''
-      return `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}.${goalsLine} No se borró ningún libro.`
+      return text === null ? null : applyBackup(text)
+    })
+
+  const driveClient = () => createDriveClient(googleDriveAuth)
+
+  const restoreFromDrive = () =>
+    run('drive', async () => {
+      const text = await driveClient().download()
+      return text === null ? 'No hay ninguna copia de Readium en este Google Drive.' : applyBackup(text)
+    })
+
+  const backUpToDrive = () =>
+    run('drive', async () => {
+      const snapshot = library.getSnapshot()
+      if (snapshot.length === 0) return 'Tu biblioteca está vacía: no hay nada que copiar.'
+      const ok = await runDriveBackup({ client: driveClient(), books: snapshot, settings, now: Date.now() })
+      if (!ok) throw new DriveError(0)
+      return `Copia guardada en Google Drive: ${books(snapshot.length)}.`
+    })
+
+  const connectDrive = () =>
+    run('drive', async () => {
+      const email = await connectGoogleDrive()
+      if (email === null) return null
+      settings.setText(DRIVE_KEYS.account, email)
+      const snapshot = library.getSnapshot()
+      if (snapshot.length === 0) {
+        // A new phone: offer what this account already saved.
+        const remote = await driveClient().find()
+        if (remote) {
+          showSnackbar(`Hay una copia en Drive del ${formatReadingDate(remote.modifiedAt)}.`, {
+            label: 'Restaurar',
+            onPress: restoreFromDrive,
+          })
+        }
+        return `Google Drive conectado con ${email}.`
+      }
+      await runDriveBackup({ client: driveClient(), books: snapshot, settings, now: Date.now() })
+      return `Google Drive conectado con ${email}. A partir de ahora tu biblioteca se copia sola.`
+    })
+
+  const disconnectDrive = () =>
+    run('drive', async () => {
+      try {
+        await disconnectGoogleDrive()
+      } finally {
+        for (const key of Object.values(DRIVE_KEYS)) settings.clear(key)
+      }
+      return 'Google Drive desconectado. La copia que ya estaba en tu Drive sigue ahí.'
     })
 
   return (
@@ -146,6 +207,34 @@ export default function TransferScreen() {
             <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={styles.flex} />
           </View>
         </Section>
+
+        <Section
+          title="Google Drive"
+          body={
+            drive.account
+              ? [
+                  `Conectado como ${drive.account}. Al salir de la app, si cambiaste algo, la copia se actualiza sola en una carpeta privada de Readium.`,
+                  drive.lastBackupAt ? `Última copia en Drive: ${formatReadingDate(drive.lastBackupAt)}.` : null,
+                  drive.lastError ? 'La última copia automática no se pudo guardar. Se volverá a intentar.' : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n\n')
+              : 'Guarda tu biblioteca en tu cuenta de Google de forma automática. Readium solo usa una carpeta privada suya: no ve el resto de tu Drive.'
+          }
+          busy={busy === 'drive'}
+        >
+          {drive.account ? (
+            <View style={styles.stack}>
+              <View style={styles.buttons}>
+                <Button label="Copiar ahora" variant="tonal" icon="cloud_upload" onPress={backUpToDrive} style={styles.flex} />
+                <Button label="Restaurar" variant="outlined" icon="cloud_download" onPress={restoreFromDrive} style={styles.flex} />
+              </View>
+              <Button label="Desconectar" variant="text" onPress={disconnectDrive} style={styles.alignStart} />
+            </View>
+          ) : (
+            <Button label="Conectar Google Drive" icon="cloud_upload" onPress={connectDrive} />
+          )}
+        </Section>
       </ScrollView>
     </View>
   )
@@ -178,4 +267,6 @@ const styles = StyleSheet.create({
   section: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
   action: { marginTop: spacing.sm, minHeight: 56, justifyContent: 'center', alignItems: 'stretch' },
   buttons: { flexDirection: 'row', gap: spacing.sm },
+  stack: { gap: spacing.xs },
+  alignStart: { alignSelf: 'flex-start' },
 })
