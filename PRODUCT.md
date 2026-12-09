@@ -33,7 +33,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
 - Tabs: Inicio, Buscar, Mis libros.
-- Local-only storage for now; no account or sync. Sync may come later and is undecided.
+- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Sync is out of scope until there is a real multi-device need.
 
 ## Brand Commitments
 

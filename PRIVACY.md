@@ -1,6 +1,6 @@
 # Política de privacidad de Readium
 
-Última actualización: 8 de diciembre de 2026
+Última actualización: 9 de diciembre de 2026
 
 Readium es una app para llevar tu registro de lecturas. Está hecha para que tus datos se queden en tu teléfono.
 
@@ -15,6 +15,7 @@ Readium es una app para llevar tu registro de lecturas. Está hecha para que tus
 - **Búsquedas**: cuando buscas un libro o escaneas un código de barras, el texto buscado o el ISBN se envía a [Google Books](https://policies.google.com/privacy) y, si no responde, a [Open Library](https://openlibrary.org/privacy) para obtener los resultados. Esas peticiones no incluyen nada de tu biblioteca.
 - **Portadas**: las imágenes de las portadas se descargan de esos mismos servicios.
 - **Copia automática de Android**: si tienes activada la copia de seguridad de Google en tu teléfono, Android puede incluir los datos de Readium en ella, cifrada y asociada a tu cuenta de Google. Puedes desactivarla en los ajustes de Android.
+- **Copia en Google Drive (opcional)**: si conectas Google Drive en *Importar y exportar*, Readium guarda una copia de tu biblioteca (el mismo contenido que una copia exportada) en la carpeta privada de la app dentro de tu Drive. Solo pide el permiso `drive.appdata`, que da acceso a esa carpeta y no al resto de tus archivos. La copia va directamente de tu teléfono a tu cuenta de Google, sin pasar por ningún servidor de Readium. Al desconectar Drive, Readium pierde el acceso; la copia que ya estaba en tu Drive sigue ahí y puedes borrarla desde la gestión de apps conectadas de tu Drive.
 - **Copias que exportas tú**: el archivo de copia o importación solo va donde tú elijas (Drive, tus archivos, etc.).
 
 ## Cámara
