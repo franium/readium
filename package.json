@@ -6,6 +6,7 @@
     "@expo-google-fonts/google-sans-flex": "^0.4.9",
     "@expo-google-fonts/material-symbols": "^0.4.56",
     "@react-native-community/datetimepicker": "9.2.1",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "expo": "~58.1.1",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",
