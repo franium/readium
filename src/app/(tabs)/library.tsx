@@ -17,7 +17,6 @@ import { BookRow } from '@/library/BookRow'
 import { pageLabel } from '@/library/PageProgress'
 import { useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
-import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { FilterChip } from '@/ui/FilterChip'
 import type { IconName } from '@/ui/Icon'
@@ -27,6 +26,7 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
 import { Screen } from '@/ui/Screen'
 import { SearchBar } from '@/ui/SearchBar'
+import { Tabs } from '@/ui/Tabs'
 import { spacing } from '@/ui/theme'
 
 const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
@@ -90,7 +90,7 @@ export default function LibraryScreen() {
       }
     >
       <View style={styles.group}>
-        <ButtonGroup
+        <Tabs
           accessibilityLabel="Estante"
           value={shelf}
           onChange={(next) =>
@@ -163,7 +163,7 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  group: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  group: { paddingBottom: spacing.md },
   tools: { gap: spacing.sm, paddingBottom: spacing.xs },
   search: { paddingHorizontal: spacing.lg },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },

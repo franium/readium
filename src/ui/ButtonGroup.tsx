@@ -16,8 +16,8 @@ type Props<T extends string> = {
 }
 
 /**
- * M3 Expressive connected button group: the selected segment morphs from a squarish inner
- * corner to a full pill on a fast spatial spring, the rest keep small inner corners.
+ * M3 Expressive connected button group (small, 40dp): the selected segment morphs from 8dp
+ * inner corners to a full pill on a fast spatial spring and takes the tonal selected colours.
  */
 export function ButtonGroup<T extends string>({ options, value, onChange, accessibilityLabel }: Props<T>) {
   return (
@@ -59,7 +59,7 @@ function Segment<T extends string>({
   const outer = radius.full
   const inner = radius.sm
   const shape = useAnimatedStyle(() => {
-    const pill = 24
+    const pill = HEIGHT / 2
     const lerp = (from: number) => from + (pill - from) * progress.value
     return {
       borderTopLeftRadius: first ? outer : lerp(inner),
@@ -68,13 +68,13 @@ function Segment<T extends string>({
       borderBottomRightRadius: last ? outer : lerp(inner),
     }
   })
-  const fg = selected ? theme.onPrimary : theme.onSecondaryContainer
+  const fg = selected ? theme.onSecondaryContainer : theme.onSurfaceVariant
 
   return (
     <Animated.View
       style={[
         styles.segment,
-        { backgroundColor: selected ? theme.primary : theme.secondaryContainer },
+        { backgroundColor: selected ? theme.secondaryContainer : theme.surfaceContainerHigh },
         shape,
       ]}
     >
@@ -84,7 +84,7 @@ function Segment<T extends string>({
         accessibilityLabel={option.count === undefined ? option.label : `${option.label}, ${option.count}`}
         onPress={onPress}
         pressedScale={0.94}
-        rippleColor={selected ? theme.rippleOnColor : theme.ripple}
+        rippleColor={theme.ripple}
         style={styles.pressable}
       >
         {selected && option.icon ? <Icon name="check" size={18} color={fg} /> : null}
@@ -101,11 +101,14 @@ function Segment<T extends string>({
   )
 }
 
+/** M3E small button height; hitSlop keeps the 48dp touch target. */
+const HEIGHT = 40
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 2 },
   segment: { flex: 1, overflow: 'hidden' },
   pressable: {
-    minHeight: 48,
+    minHeight: HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
