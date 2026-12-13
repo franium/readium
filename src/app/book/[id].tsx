@@ -6,11 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { authorsLine, findDuplicate, largeCoverUrl, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
+import { ratingLine } from '@/search/community-rating'
 import { searchClient } from '@/search/useBookSearch'
+import { useCommunityRating } from '@/search/useCommunityRating'
 import { needsDetails, useFillMissingDetails } from '@/transfer/fill-details'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { Cover } from '@/ui/Cover'
 import { EmptyState } from '@/ui/EmptyState'
+import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
 import { PressableScale } from '@/ui/PressableScale'
@@ -31,6 +34,7 @@ export default function BookScreen() {
   const showSnackbar = useSnackbar()
   const info: BookInfo | undefined = saved ?? (id ? searchClient.remembered(id) : undefined)
   useFillMissingDetails(saved?.id, saved ? needsDetails(saved) : false)
+  const community = useCommunityRating(info)
   const books = useBooks()
   // A search result or scan you already saved from another source opens your copy instead.
   const duplicate = !saved && info ? findDuplicate(books, info) : undefined
@@ -105,6 +109,18 @@ export default function BookScreen() {
             <Text variant="labelLarge" color={theme.onSurfaceVariant}>
               {meta}
             </Text>
+          ) : null}
+          {community ? (
+            <View
+              accessible
+              accessibilityLabel={`Valoración de otros lectores: ${ratingLine(community)}`}
+              style={styles.community}
+            >
+              <Icon name="star" size={18} filled color={theme.primary} />
+              <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+                {ratingLine(community)}
+              </Text>
+            </View>
           ) : null}
         </Animated.View>
 
@@ -229,6 +245,7 @@ const styles = StyleSheet.create({
   sections: { gap: spacing.sm },
   section: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
   rating: { alignItems: 'center', gap: spacing.xs },
+  community: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   description: { gap: spacing.xs },
   more: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
 })
