@@ -11,9 +11,8 @@ The Drive backup signs in with `@react-native-google-signin/google-signin` and s
    - **Upload key** (the release keystore used by CI): `keytool -list -v -keystore <release.keystore> -alias <alias>`.
    - **Play App Signing** (builds installed from Google Play): Play Console → *Test and release* → *App integrity* → *App signing key certificate* → SHA-1.
 
-   Use SHA-1, not SHA-256. No client ID goes into the code: Android matches the package name and certificate.
-
-No web client ID is needed: the app only requests an access token for Drive, never an ID token for a server.
+   Use SHA-1, not SHA-256.
+4. Create one **OAuth client ID of type Web application** in the same project (no origins or redirects needed) and set its ID as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: in `.env.local` for local builds and as a repository **variable** for CI. Without it, sign-in failed with `DEVELOPER_ERROR` even with the right SHA-1 (NutriPets passes it too).
 
 ## Running it
 
@@ -21,7 +20,7 @@ Google Sign-In is native code, so it does not run in Expo Go. Use a development 
 
 ## Troubleshooting
 
-- **`DEVELOPER_ERROR` on sign-in**: the SHA-1 of the build you installed has no Android OAuth client, or the package name does not match. `npx @react-native-google-signin/config-doctor` checks it.
+- **`DEVELOPER_ERROR` (code 10) on sign-in**: the web client ID is missing from the build, or the SHA-1 of the build you installed has no Android OAuth client, or the package name does not match. `npx @react-native-google-signin/config-doctor` checks it.
 - **Works locally, fails from Play**: add the Play App Signing SHA-1 (step 3).
 
 ## iOS
