@@ -3,7 +3,7 @@ import { toIsbn13 } from '../search/isbn.ts'
 import { creditedAuthors, graphql, hardcoverUserId, type FetchLike, type HardcoverContributor } from './hardcover-progress.ts'
 
 type Image = { url?: string | null } | null | undefined
-type Edition = { isbn_13?: string | null; isbn_10?: string | null; pages?: number | null; image?: Image } | null | undefined
+type Edition = { title?: string | null; isbn_13?: string | null; isbn_10?: string | null; pages?: number | null; image?: Image } | null | undefined
 
 /** A book in the user's Hardcover library, as the import query returns it. */
 export type HardcoverUserBook = {
@@ -35,12 +35,12 @@ const LIBRARY_QUERY = `query ReadiumLibrary($user_id: Int!) {
     date_added
     last_read_date
     book { id title description release_year pages image { url } cached_contributors }
-    edition { isbn_13 isbn_10 pages image { url } }
+    edition { title isbn_13 isbn_10 pages image { url } }
     user_book_reads(order_by: { started_at: desc_nulls_last }, limit: 1) {
       started_at
       finished_at
       progress_pages
-      edition { isbn_13 isbn_10 pages image { url } }
+      edition { title isbn_13 isbn_10 pages image { url } }
     }
   }
 }`
@@ -59,10 +59,13 @@ export function fromHardcoverLibrary(userBooks: readonly HardcoverUserBook[]): B
   return userBooks.flatMap((userBook): Book[] => {
     const shelf = SHELVES[userBook.status_id]
     const book = userBook.book
-    if (!shelf || !book?.title) return []
+    if (!shelf || !book) return []
     const read = userBook.user_book_reads?.[0]
     // The edition actually read describes the copy best; the library edition and the book are fallbacks.
     const editions = [read?.edition, userBook.edition]
+    // The edition's title is the one on the user's copy ("Tiempo de odio"), the book's is often the original.
+    const title = [...editions.map((e) => e?.title), book.title].map((t) => t?.trim()).find(Boolean)
+    if (!title) return []
     const pageCount = positive(editions.map((e) => e?.pages).find((p) => positive(p))) ?? positive(book.pages)
     const isbn = editions.map((e) => toIsbn13(e?.isbn_13) ?? toIsbn13(e?.isbn_10)).find(Boolean) ?? null
     const addedAt = day(userBook.date_added) ?? 0
@@ -75,7 +78,7 @@ export function fromHardcoverLibrary(userBooks: readonly HardcoverUserBook[]): B
     return [
       {
         id: `hc:${book.id}`,
-        title: book.title,
+        title,
         authors: creditedAuthors(book.cached_contributors),
         coverUrl: editions.map((e) => e?.image?.url).find(Boolean) ?? book.image?.url ?? null,
         publishedYear: book.release_year ?? null,

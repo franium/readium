@@ -69,6 +69,15 @@ describe('fromHardcoverLibrary', () => {
     assert.equal(book?.coverUrl, 'https://assets.hardcover.app/got.jpg')
   })
 
+  it('uses the title of the edition the user has, not the original work title', () => {
+    const contempt = { ...thrones, book: { ...thrones.book!, title: 'The Time of Contempt' } }
+    const edition = { isbn_13: '9788496173101', isbn_10: null, pages: 256, title: 'Tiempo de odio', image: null }
+    assert.equal(fromHardcoverLibrary([{ ...contempt, edition }])[0]?.title, 'Tiempo de odio')
+    const read = { started_at: null, finished_at: null, progress_pages: null, edition: { ...edition, title: 'Tiempo de desprecio' } }
+    assert.equal(fromHardcoverLibrary([{ ...contempt, edition, user_book_reads: [read] }])[0]?.title, 'Tiempo de desprecio')
+    assert.equal(fromHardcoverLibrary([{ ...contempt, edition: { ...edition, title: '  ' } }])[0]?.title, 'The Time of Contempt')
+  })
+
   it('falls back to the last read date, and keeps a page inside the book', () => {
     const [finished] = fromHardcoverLibrary([{ ...thrones, user_book_reads: [] }])
     assert.equal(finished?.finishedAt, NOON('2018-11-30'))
@@ -128,6 +137,7 @@ describe('fetchHardcoverLibrary', () => {
     assert.match(calls[1]?.query ?? '', /status_id: \{ _in: \[2, 3\] \}/)
     // Most recently touched first: what Readest synced lately sits at the top of the picker.
     assert.match(calls[1]?.query ?? '', /order_by: \{ updated_at: desc \}/)
+    assert.match(calls[1]?.query ?? '', /edition \{ title isbn_13/)
   })
 
   it('reports a session without the library permission', async () => {
