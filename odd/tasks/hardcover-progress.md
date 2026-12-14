@@ -1,0 +1,23 @@
+Objective: bring reading progress from Hardcover (where Readest pushes it) into Readium, read-only.
+Branch: feat/hardcover-progress · Delivery: ask-on-risk · Test runner: `pnpm test` (node --test), plus `pnpm typecheck` and `pnpm lint`.
+
+## Specs
+
+- S1 — "Podemos integrar tambien Readest?" → "El progreso de lectura": Readest has no public API; its progress reaches Readium through Hardcover (Readest auto-sync writes `progress_pages` on the active `user_book_reads`).
+- S2 — Agreed rule ("Dale" to the recommendation): only books already in Readium's "Leyendo" shelf are updated; books missing from Readium are never added. Matching is by ISBN against any edition of the Hardcover book.
+- S3 — Progress never goes backwards: Readium's current page changes only when Hardcover's is ahead. Pages are scaled when the Hardcover edition and the Readium book have different page counts, and clamped to Readium's page count.
+- S4 — Read-only: Readium never writes to Hardcover. New scopes `read:library` and `read:me:content` (user id, no email), added to the registered app by the user; a session without them keeps ratings working and asks to reconnect for progress.
+- S5 — Sync runs when the app opens or returns to the foreground while Hardcover is connected, at most once every 5 minutes; failures are silent and never touch the library.
+
+## Tasks
+
+- T1 — S2, S3 — inline — pure planner `planProgressUpdates` + tests — pending
+- T2 — S1, S4 — inline — Hardcover reading-progress client (me → user_books status 2 by ISBN) + tests; scopes in auth; granted scope kept in the session — pending
+- T3 — S4, S5 — inline — `HardcoverProgressSync` in the root layout; reconnect hint in the transfer screen — pending
+- T4 — S1–S5 — inline — on device after the user adds the scopes and reconnects — pending (needs the user)
+
+## Log
+
+- L1 (2026-12-14) — "Podemos integrar tambien Readest?" → verified Readest has no public API but syncs progress to Hardcover. User: "El progreso de lectura". Recommended updating only existing books, never backwards, read-only. User: "Dale".
+- L2 — Evidence: Hardcover capabilities.json: `read:library` = "Your library and reading progress"; Readest requests `read:me:content` to read `me { id }` and filters `user_books` by `user_id`; UserBooks docs: status_id 2 = Currently Reading.
+- L3 — Risk: item 1 (changes stored reading progress automatically) and item 2 (new OAuth scopes). Independent verifier required.
