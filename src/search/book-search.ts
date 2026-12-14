@@ -1,6 +1,7 @@
 import type { BookInfo } from '../library/book.ts'
 import { buildSearchUrl, isSearchable, MAX_RESULTS, normalizeQuery, parseSearchResponse, type Volume } from './google-books.ts'
 import { buildOpenLibraryUrl, parseOpenLibraryResponse } from './open-library.ts'
+import { toIsbn13 } from './isbn.ts'
 
 export class SearchError extends Error {
   override name = 'SearchError'
@@ -14,6 +15,15 @@ type FetchLike = (
 const CACHE_SIZE = 50
 /** Books remembered for the detail screen: a few pages of results, oldest dropped first. */
 const SEEN_SIZE = 500
+
+/**
+ * A typed ISBN (10 or 13 digits, hyphens, spaces or an "ISBN" label allowed) becomes an `isbn:` query,
+ * like a scanned barcode: as plain text, Google matches the digits anywhere and returns unrelated books.
+ */
+export function asIsbnQuery(query: string): string {
+  const isbn = toIsbn13(query.trim().replace(/^isbn[:\s]*/i, ''))
+  return isbn ? `isbn:${isbn}` : query
+}
 
 function isAbort(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError'
@@ -58,7 +68,8 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
   }
 
   return {
-    async search(query: string, signal?: AbortSignal): Promise<BookInfo[]> {
+    async search(typed: string, signal?: AbortSignal): Promise<BookInfo[]> {
+      const query = asIsbnQuery(typed)
       if (!isSearchable(query)) return []
       const key = normalizeQuery(query)
       const cached = cache.get(key)

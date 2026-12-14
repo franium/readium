@@ -208,6 +208,31 @@ describe('ISBN lookups', () => {
     assert.equal(books[0]?.id, 'ol:OL893414W')
   })
 
+  it('searches a typed ISBN as an ISBN, like a scanned one', async () => {
+    for (const typed of ['9780441013593', ' 978-0-441-01359-3 ', '0441013597', 'ISBN 978 0441013593']) {
+      const calls: string[] = []
+      const fetchFn = async (url: string) => {
+        calls.push(url)
+        return { ok: true, status: 200, json: async () => ({ items: [volume] }) }
+      }
+      const [book] = await createSearchClient(fetchFn).search(typed)
+      assert.equal(new URL(calls[0] ?? '').searchParams.get('q'), 'isbn:9780441013593', typed)
+      assert.equal(book?.isbn, '9780441013593', typed)
+    }
+  })
+
+  it('keeps numbers that are not valid ISBNs as text', async () => {
+    for (const typed of ['1984', '9780441013590', '2001 odisea']) {
+      const calls: string[] = []
+      const fetchFn = async (url: string) => {
+        calls.push(url)
+        return { ok: true, status: 200, json: async () => ({ items: [volume] }) }
+      }
+      await createSearchClient(fetchFn).search(typed)
+      assert.equal(new URL(calls[0] ?? '').searchParams.get('q'), normalizeQuery(typed), typed)
+    }
+  })
+
   it('keeps an empty Google answer for ordinary text queries', async () => {
     const calls: string[] = []
     const fetchFn = async (url: string) => {
