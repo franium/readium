@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { BookInfo } from '../library/book.ts'
-import { createRatingClient, fromGoogle, fromHardcover, fromOpenLibrary, pickRating, ratingLine } from './community-rating.ts'
+import { createRatingClient, fromGoogle, fromHardcover, fromHardcoverSearch, fromOpenLibrary, normalizeTitle, pickRating, ratingLine } from './community-rating.ts'
 
 const book = (id: string, isbn: string | null = null): BookInfo => ({
   id,
@@ -128,14 +128,56 @@ describe('Hardcover', () => {
     assert.deepEqual(JSON.parse(call?.init?.body ?? '{}').variables, { isbn: '9780441013593' })
   })
 
-  it('stays out when not connected or the book has no ISBN', async () => {
+  it('stays out when not connected', async () => {
     const notConnected = recordingFetch({ 'https://openlibrary.org/works/OL9W/ratings.json': { summary: { average: 3.9, count: 50 } } })
     await createRatingClient(notConnected.fetchFn, { hardcover: { accessToken: async () => null } }).lookup(book('abc', '9780441013593'))
     assert.ok(notConnected.calls.every((c) => c.url !== HARDCOVER))
+  })
 
-    const noIsbn = recordingFetch({ 'https://openlibrary.org/works/OL9W/ratings.json': { summary: { average: 3.9, count: 50 } } })
-    await createRatingClient(noIsbn.fetchFn, { hardcover: { accessToken: async () => 'hc_at_token' } }).lookup(book('ol:OL9W'))
-    assert.ok(noIsbn.calls.every((c) => c.url !== HARDCOVER))
+  const hit = (title: string, count: number, extra: { alternative_titles?: string[]; author_names?: string[] } = {}) => ({
+    document: { title, rating: 4.4, ratings_count: count, author_names: ['Pierce Brown'], ...extra },
+  })
+  const searchBody = (...hits: ReturnType<typeof hit>[]) => ({ data: { search: { results: { hits } } } })
+  const spanish: BookInfo = { ...book('es1', '9788427208063'), title: 'Amanecer rojo (Amanecer rojo 1)', authors: ['Pierce Brown'] }
+
+  it('normalizes titles', () => {
+    assert.equal(normalizeTitle('Amanecer rojo (Amanecer rojo 1)'), 'amanecer rojo')
+    assert.equal(normalizeTitle('Dune: Edición ilustrada'), 'dune')
+    assert.equal(normalizeTitle('El Señor de los Anillos'), 'el senor de los anillos')
+  })
+
+  it('matches a search hit by alternative title and author, never another book of the author', () => {
+    const body = searchBody(
+      hit('Golden Son', 9000, { alternative_titles: ['Hijo dorado'] }),
+      hit('Red Rising', 12000, { alternative_titles: ['Amanecer rojo', 'Red Rising'] }),
+      hit('Amanecer rojo', 4, { author_names: ['Otra Autora'] }),
+    )
+    assert.deepEqual(fromHardcoverSearch(body, spanish), { average: 4.4, count: 12000, source: 'Hardcover' })
+    assert.equal(fromHardcoverSearch(searchBody(hit('Golden Son', 9000)), spanish), null)
+    assert.equal(fromHardcoverSearch({ data: { search: { results: null } } }, spanish), null)
+  })
+
+  it('searches by title and author when the edition has too few votes', async () => {
+    const calls: string[] = []
+    const fetchFn = async (url: string, init?: { body?: string }) => {
+      if (url !== HARDCOVER) return { ok: true, json: async () => ({}) }
+      const { query, variables } = JSON.parse(init?.body ?? '{}')
+      calls.push(variables.isbn ?? variables.query)
+      return { ok: true, json: async () => (query.includes('search(') ? searchBody(hit('Red Rising', 12000, { alternative_titles: ['Amanecer rojo'] })) : hardcoverBody(4, 1)) }
+    }
+    const client = createRatingClient(fetchFn, { hardcover: { accessToken: async () => 'hc_at_token' } })
+    assert.deepEqual(await client.lookup(spanish), { average: 4.4, count: 12000, source: 'Hardcover' })
+    assert.deepEqual(calls, ['9788427208063', 'amanecer rojo Pierce Brown'])
+  })
+
+  it('searches without ISBN and skips the search when the edition already has votes', async () => {
+    const noIsbn = recordingFetch({ [HARDCOVER]: searchBody(hit('Red Rising', 12000, { alternative_titles: ['Amanecer rojo'] })) })
+    const rating = await createRatingClient(noIsbn.fetchFn, { hardcover: { accessToken: async () => 'hc_at_token' } }).lookup({ ...spanish, isbn: null })
+    assert.equal(rating?.count, 12000)
+
+    const withVotes = recordingFetch({ [HARDCOVER]: hardcoverBody(4.31, 2210) })
+    await createRatingClient(withVotes.fetchFn, { hardcover: { accessToken: async () => 'hc_at_token' } }).lookup(book('abc', '9780441013593'))
+    assert.equal(withVotes.calls.filter((c) => c.url === HARDCOVER).length, 1)
   })
 
   it('keeps the other sources when Hardcover fails, and asks again later', async () => {
