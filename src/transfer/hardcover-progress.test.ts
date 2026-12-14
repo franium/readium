@@ -81,6 +81,14 @@ describe('planProgressUpdates', () => {
     assert.deepEqual(plan('La carretera', []), [])
   })
 
+  it('does not match two volumes of a series that share the title before the subtitle', () => {
+    const plan = (title: string, hcTitle: string) =>
+      planProgressUpdates([book('b', { title, authors: ['J. K. Rowling'], isbn: null, currentPage: null })], [reading(10, { isbns: [], title: hcTitle, authors: ['J.K. Rowling'] })])
+    assert.deepEqual(plan('Harry Potter: La piedra filosofal', 'Harry Potter: La cámara secreta'), [])
+    assert.deepEqual(plan('Mistborn (Nacidos de la bruma 1)', 'Mistborn (Nacidos de la bruma 2)'), [])
+    assert.equal(plan('Harry Potter: La piedra filosofal', 'Harry Potter: la piedra filosofal').length, 1)
+  })
+
   it('prefers the ISBN match over a title match', () => {
     const byIsbn = reading(150)
     const byTitle = reading(300, { isbns: ['9788497593793'] })

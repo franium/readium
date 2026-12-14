@@ -36,10 +36,19 @@ const mainTitle = (title: string) => words(title.split(/\s*[:/(]/)[0] ?? '')
 /** A name whatever its order: "Herbert Frank" and "Frank Herbert" are the same author. */
 const nameKey = (name: string) => words(name).split(' ').sort().join(' ')
 
+/**
+ * Same title, or the same once one side drops its subtitle ("Dune (Spanish edition)" and "Dune").
+ * Both cut is not enough: "Saga: Volume 1" and "Saga: Volume 2" would match.
+ */
+function sameTitle(a: string, b: string): boolean {
+  const [fullA, fullB] = [words(a), words(b)]
+  if (!fullA || !fullB) return false
+  return fullA === fullB || mainTitle(a) === fullB || fullA === mainTitle(b)
+}
+
 /** Same work by title and author, for when Hardcover holds the book under another edition's ISBNs. */
 function sameWork(book: Book, reading: HardcoverReading): boolean {
-  const title = mainTitle(book.title)
-  if (!title || !reading.title || mainTitle(reading.title) !== title) return false
+  if (!reading.title || !mainTitle(book.title) || !sameTitle(book.title, reading.title)) return false
   const authors = new Set(reading.authors.map(nameKey))
   return book.authors.some((author) => authors.has(nameKey(author)))
 }
