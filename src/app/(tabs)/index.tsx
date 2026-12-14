@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { authorsLine, GOAL_MAX, goalStatus, homeSummary, isValidGoal, type Book } from '@/library/book'
 import { useBackupTimes, useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
 import { PageProgress } from '@/library/PageProgress'
 import { backupReminderDue } from '@/transfer/backup'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
+import { useOpenBook } from '@/ui/cover-flight'
 import { EmptyState } from '@/ui/EmptyState'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
@@ -57,16 +58,23 @@ export default function HomeScreen() {
     <Screen title="Readium">
       <HomeScroll>
         {current ? (
-          <Section title="Leyendo ahora">
-            <FeatureCard book={current} mode="reading" />
+          <Section
+            title="Leyendo ahora"
+            action={
+              summary.reading.length > 1 ? (
+                <Button
+                  label="Ver todos"
+                  variant="text"
+                  onPress={() => router.navigate({ pathname: '/library', params: { shelf: 'reading' } })}
+                />
+              ) : undefined
+            }
+          >
             {summary.reading.length > 1 ? (
-              <Button
-                label={`Y ${plural(summary.reading.length - 1, 'libro más', 'libros más')}`}
-                variant="text"
-                onPress={() => router.navigate({ pathname: '/library', params: { shelf: 'reading' } })}
-                style={styles.alignStart}
-              />
-            ) : null}
+              <ReadingCarousel books={summary.reading} />
+            ) : (
+              <FeatureCard book={current} mode="reading" />
+            )}
           </Section>
         ) : summary.next ? (
           <Section title="Tu próxima lectura">
@@ -103,17 +111,7 @@ export default function HomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.carousel}
               style={styles.bleed}
-              renderItem={({ item }) => (
-                <PressableScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`${item.title}${item.rating ? `, ${item.rating} de 5` : ''}`}
-                  onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
-                  style={styles.carouselItem}
-                >
-                  <Cover uri={item.coverUrl} title={item.title} width={104} />
-                  {item.rating ? <RatingStars value={item.rating} size={14} /> : null}
-                </PressableScale>
-              )}
+              renderItem={({ item }) => <LastReadItem book={item} />}
             />
           </Section>
         ) : null}
@@ -153,13 +151,84 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   )
 }
 
+const CAROUSEL_PEEK = 40
+
+/**
+ * M3 hero carousel: one book in focus with the next one peeking, snapping a card at a time.
+ * Cards away from the focus settle back a step, so the one in your hands reads first.
+ */
+function ReadingCarousel({ books }: { books: Book[] }) {
+  const { width } = useWindowDimensions()
+  const itemWidth = width - spacing.lg * 2 - CAROUSEL_PEEK
+  const step = itemWidth + spacing.md
+  const scrollX = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollX.set(event.contentOffset.x)
+  })
+  return (
+    <Animated.FlatList
+      horizontal
+      data={books}
+      keyExtractor={(item) => item.id}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      snapToInterval={step}
+      decelerationRate="fast"
+      disableIntervalMomentum
+      showsHorizontalScrollIndicator={false}
+      style={styles.bleed}
+      contentContainerStyle={styles.readingCarousel}
+      renderItem={({ item, index }) => (
+        <CarouselCard index={index} step={step} scrollX={scrollX} width={itemWidth}>
+          <FeatureCard book={item} mode="reading" />
+        </CarouselCard>
+      )}
+    />
+  )
+}
+
+function CarouselCard({
+  index,
+  step,
+  scrollX,
+  width,
+  children,
+}: {
+  index: number
+  step: number
+  scrollX: SharedValue<number>
+  width: number
+  children: React.ReactNode
+}) {
+  const focus = useAnimatedStyle(() => {
+    const distance = Math.min(1, Math.abs(scrollX.get() - index * step) / step)
+    return { transform: [{ scale: 1 - distance * 0.06 }], opacity: 1 - distance * 0.25 }
+  })
+  return <Animated.View style={[{ width }, styles.carouselCard, focus]}>{children}</Animated.View>
+}
+
+function LastReadItem({ book }: { book: Book }) {
+  const { coverRef, open } = useOpenBook()
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={`${book.title}${book.rating ? `, ${book.rating} de 5` : ''}`}
+      onPress={() => open(book)}
+      style={styles.carouselItem}
+    >
+      <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={104} />
+      {book.rating ? <RatingStars value={book.rating} size={14} /> : null}
+    </PressableScale>
+  )
+}
+
 /** The one hero moment of Inicio: the book in your hands, or the one waiting next. */
 function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
-  const router = useRouter()
   const theme = useTheme()
   const library = useLibrary()
   const showSnackbar = useSnackbar()
-  const open = () => router.push({ pathname: '/book/[id]', params: { id: book.id } })
+  const { coverRef, open: openBook } = useOpenBook()
+  const open = () => openBook(book)
 
   return (
     <Animated.View entering={enterUp()} style={[styles.feature, { backgroundColor: theme.primaryContainer }]}>
@@ -171,7 +240,7 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
         pressedScale={0.98}
         style={styles.featureMain}
       >
-        <Cover uri={book.coverUrl} title={book.title} width={96} style={styles.featureCover} />
+        <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={96} style={styles.featureCover} />
         <View style={styles.featureText}>
           <Text variant="titleLarge" emphasized color={theme.onPrimaryContainer} numberOfLines={3}>
             {book.title}
@@ -272,10 +341,15 @@ function YearCard({
       </View>
       {goal !== null && status ? (
         <View style={styles.goal}>
-          <Text variant="headlineSmall" emphasized>
-            {read} de {plural(goal, 'libro', 'libros')}
-          </Text>
-          <ProgressBar value={status.ratio} label={`Meta de ${year}: ${read} de ${goal}`} />
+          <View style={styles.goalFigure} accessible accessibilityLabel={`${read} de ${plural(goal, 'libro', 'libros')}`}>
+            <Text variant="displaySmall" emphasized color={theme.primary}>
+              {read}
+            </Text>
+            <Text variant="titleMedium" color={theme.onSurfaceVariant}>
+              de {plural(goal, 'libro', 'libros')}
+            </Text>
+          </View>
+          <ProgressBar value={status.ratio} label={`Meta de ${year}: ${read} de ${goal}`} growIn />
           <Text variant="labelLarge" color={theme.primary}>
             {PACE_TEXT[status.pace](status.by)}
           </Text>
@@ -346,17 +420,20 @@ const styles = StyleSheet.create({
   alignStart: { alignSelf: 'flex-start' },
   section: { gap: spacing.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  feature: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg },
+  feature: { flexGrow: 1, justifyContent: 'space-between', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg },
   featureMain: { flexDirection: 'row', gap: spacing.lg, alignItems: 'center' },
   featureCover: { boxShadow: '0px 6px 16px rgba(0, 26, 65, 0.28)' },
   featureText: { flex: 1, gap: spacing.xs },
   muted: { opacity: 0.8 },
-  year: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  year: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
   yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },
+  goalFigure: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   reminder: { borderRadius: radius.card, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
   reminderActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
   bleed: { marginHorizontal: -spacing.lg },
   carousel: { paddingHorizontal: spacing.lg, gap: spacing.md },
   carouselItem: { width: 104, gap: spacing.sm },
+  readingCarousel: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  carouselCard: { height: '100%' },
 })

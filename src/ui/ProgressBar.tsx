@@ -16,6 +16,7 @@ export function ProgressBar({
   color,
   trackColor,
   style,
+  growIn = false,
 }: {
   /** 0..1 */
   value: number
@@ -23,10 +24,12 @@ export function ProgressBar({
   color?: string
   trackColor?: string
   style?: StyleProp<ViewStyle>
+  /** Grows from empty when it appears, for a figure worth noticing (a yearly goal). */
+  growIn?: boolean
 }) {
   const theme = useTheme()
   const active = color ?? theme.primary
-  const progress = useSharedValue(value)
+  const progress = useSharedValue(growIn ? 0 : value)
 
   useEffect(() => {
     progress.set(withSpring(Math.max(0, Math.min(1, value)), motion.defaultSpatial))
