@@ -12,7 +12,9 @@ function pageFor(book: Book, reading: HardcoverReading): number {
     book.pageCount && reading.pages && reading.pages !== book.pageCount
       ? Math.round((reading.page * book.pageCount) / reading.pages)
       : reading.page
-  return book.pageCount ? Math.min(scaled, book.pageCount) : scaled
+  // Pages are whole numbers in Readium; Hardcover could send a fraction.
+  const page = Math.round(scaled)
+  return book.pageCount ? Math.min(page, book.pageCount) : page
 }
 
 /**

@@ -222,4 +222,27 @@ describe('createHardcoverSession', () => {
     assert.equal(replaced?.refreshToken, 'hc_rt_1')
     assert.equal(await session.save({ accessToken: 'hc_at_3', refreshToken: 'hc_rt_3', expiresAt: 24 * HOUR }).then((r) => r?.refreshToken), 'hc_rt_2')
   })
+
+  it('waits for a refresh in flight before saving a new sign-in', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 0 }))
+    let finishRefresh: (tokens: HardcoverTokenSet) => void = () => {}
+    let startedRefresh: () => void = () => {}
+    const refreshing = new Promise<void>((resolve) => (startedRefresh = resolve))
+    const session = createHardcoverSession({
+      store: memory.store,
+      refresh: () =>
+        new Promise((resolve) => {
+          finishRefresh = resolve
+          startedRefresh()
+        }),
+      now: () => HOUR,
+    })
+    const lookup = session.accessToken()
+    await refreshing
+    const saving = session.save({ accessToken: 'hc_at_new', refreshToken: 'hc_rt_new', expiresAt: 200 * HOUR })
+    finishRefresh({ accessToken: 'hc_at_2', refreshToken: 'hc_rt_2', expiresAt: 200 * HOUR })
+    assert.equal(await lookup, 'hc_at_2')
+    assert.equal((await saving)?.refreshToken, 'hc_rt_2')
+    assert.equal(JSON.parse(memory.value ?? '').refreshToken, 'hc_rt_new')
+  })
 })

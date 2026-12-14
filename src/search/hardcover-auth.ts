@@ -107,9 +107,12 @@ export async function connectHardcover(): Promise<boolean> {
     },
     DISCOVERY,
   )
-  const replaced = await hardcoverSession.save(toTokenSet(tokens))
-  // Reconnecting (to grant new permissions) leaves the old session unused: end it on Hardcover too.
-  if (replaced) void revokeAsync({ clientId: CLIENT_ID, token: replaced.refreshToken }, DISCOVERY).catch(() => {})
+  // OAuth lets the server omit `scope` when it granted exactly what was asked for.
+  const signedIn = toTokenSet(tokens)
+  const replaced = await hardcoverSession.save(signedIn.scope ? signedIn : { ...signedIn, scope: SCOPES.join(' ') })
+  // Reconnecting (to grant new permissions) leaves the old session unused: end it on Hardcover too,
+  // unless Hardcover handed back the same grant.
+  if (replaced && replaced.refreshToken !== signedIn.refreshToken) void revokeAsync({ clientId: CLIENT_ID, token: replaced.refreshToken }, DISCOVERY).catch(() => {})
   return true
 }
 

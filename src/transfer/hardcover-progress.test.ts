@@ -77,6 +77,10 @@ describe('planProgressUpdates', () => {
     ])
   })
 
+  it('rounds a fractional page from Hardcover', () => {
+    assert.deepEqual(planProgressUpdates([book('dune')], [reading(150.6, { pages: null })]), [{ id: 'dune', page: 151 }])
+  })
+
   it('ignores empty progress and keeps the furthest of several reads', () => {
     assert.deepEqual(planProgressUpdates([book('dune', { currentPage: null })], [reading(0)]), [])
     assert.deepEqual(planProgressUpdates([book('dune')], [reading(150), reading(220)]), [{ id: 'dune', page: 220 }])

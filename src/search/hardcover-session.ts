@@ -101,6 +101,8 @@ export function createHardcoverSession({ store, refresh, now }: Deps) {
 
     /** Stores the tokens of a completed sign-in; resolves the session it replaced, so it can be revoked. */
     async save(tokens: HardcoverTokenSet): Promise<HardcoverTokenSet | null> {
+      // A refresh in flight rotates the old refresh token: wait for it, so the one handed back is the live one.
+      await pending?.catch(() => null)
       const replaced = await read()
       generation += 1
       latest = tokens
