@@ -12,9 +12,9 @@ Branch: feat/hardcover-ratings · Delivery: ask-on-risk · Test runner: `pnpm te
 
 ## Tasks
 
-- T1 — S1, S2, S6 — inline — Hardcover source in `community-rating.ts` + tests — pending
-- T2 — S3, S4 — inline — `hardcover-auth.ts`, deps (expo-auth-session, expo-crypto, expo-web-browser, expo-secure-store), app.json plugin — pending
-- T3 — S2, S5 — inline — wire auth into `useCommunityRating` and the transfer screen — pending
+- T1 — S1, S2, S6 — inline — Hardcover source in `community-rating.ts` + tests — done (RED→GREEN, f498273)
+- T2 — S3, S4 — inline — `hardcover-auth.ts`, deps (expo-auth-session, expo-crypto, expo-web-browser, expo-secure-store), app.json plugin, `+native-intent.tsx` — done (RED→GREEN session tests, 4f740fb)
+- T3 — S2, S5 — inline — wire auth into `useCommunityRating` and the transfer screen — done (8a9e96d)
 - T4 — S1–S6 — inline — rebuild dev client, connect on device, see a Hardcover rating — pending (needs the user)
 
 ## Log
@@ -22,3 +22,5 @@ Branch: feat/hardcover-ratings · Delivery: ask-on-risk · Test runner: `pnpm te
 - L1 (2026-12-14) — "Hay algun otro servicio que no sea Google Books? Apenas aparecen valoraciones" → recommended Hardcover via OAuth; user: "Si".
 - L2 — User registered the Hardcover app; client_id verified against the token endpoint (`invalid_grant` for it vs `invalid_client` for a fake id).
 - L3 — Risk: item 2 (auth, credentials). Independent verifier required after checks.
+- L4 — Checks: `pnpm test` 176/176, typecheck and lint clean. RDD assess (base main, committed-only): risk high, review_due high_risk. Independent verifier launched; dev build rebuilding (prebuild + run:android).
+- L5 — Verifier: S1–S6 PASS, no blockers. Fixed A1 (sign-out vs in-flight refresh), A2 (rotated token kept in memory if keystore write fails), A4 (access_denied = cancel) in 937099c with RED→GREEN tests; 178/178. Native review: risk high, user chose "Saltar esta vez" (declined_this_candidate). Dev build reinstalled on the phone; T4 awaits the user's on-device sign-in (also confirms A5: Hardcover sends `iss`).
