@@ -29,7 +29,7 @@ const SHELVES: Record<number, Shelf> = { 2: 'reading', 3: 'read' }
 
 // One top-level field: a single token of the user's burst limit for the whole library.
 const LIBRARY_QUERY = `query ReadiumLibrary($user_id: Int!) {
-  user_books(where: { user_id: { _eq: $user_id }, status_id: { _in: [2, 3] } }, order_by: { date_added: desc }, limit: 1000) {
+  user_books(where: { user_id: { _eq: $user_id }, status_id: { _in: [2, 3] } }, order_by: { updated_at: desc }, limit: 1000) {
     status_id
     rating
     date_added

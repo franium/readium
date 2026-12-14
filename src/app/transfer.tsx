@@ -10,12 +10,9 @@ import { createDriveClient, DriveError } from '@/transfer/drive'
 import { DRIVE_KEYS, driveStatus, runDriveBackup } from '@/transfer/drive-backup'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
-import { connectHardcover, disconnectHardcover, hardcoverSession, useHardcoverStatus } from '@/search/hardcover-auth'
-import { HardcoverSignedOutError } from '@/search/hardcover-session'
+import { connectHardcover, disconnectHardcover, useHardcoverStatus } from '@/search/hardcover-auth'
 import { connectGoogleDrive, disconnectGoogleDrive, DriveNotConnectedError, googleDriveAuth } from '@/transfer/google-drive-auth'
 import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
-import { fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks } from '@/transfer/hardcover-import'
-import { HardcoverScopeError } from '@/transfer/hardcover-progress'
 import { Button } from '@/ui/Button'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
@@ -28,7 +25,7 @@ import { radius, spacing, useTheme } from '@/ui/theme'
 const CSV_TYPES = ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain', 'application/octet-stream']
 const JSON_TYPES = ['application/json', 'text/plain', 'application/octet-stream']
 
-type Busy = 'goodreads' | 'export' | 'restore' | 'drive' | 'hardcover' | 'hardcover-import' | null
+type Busy = 'goodreads' | 'export' | 'restore' | 'drive' | 'hardcover' | null
 
 function books(count: number, adjective = ''): string {
   const one = count === 1
@@ -65,11 +62,7 @@ export default function TransferScreen() {
           ? 'Ese archivo no es una exportación de Goodreads.'
           : error instanceof BackupError
             ? 'Ese archivo no es una copia de Readium válida. No se cambió nada.'
-            : error instanceof HardcoverScopeError
-              ? 'Vuelve a conectar Hardcover para permitir que Readium lea tu biblioteca.'
-              : error instanceof HardcoverSignedOutError
-                ? 'Hardcover se desconectó. Vuelve a conectarlo.'
-                : error instanceof DriveNotConnectedError
+            : error instanceof DriveNotConnectedError
               ? 'Google Drive se desconectó. Vuelve a conectarlo.'
               : error instanceof DriveError
                 ? 'Google Drive no respondió. Inténtalo de nuevo en un rato.'
@@ -186,23 +179,6 @@ export default function TransferScreen() {
         : null,
     )
 
-  const importHardcover = () =>
-    run('hardcover-import', async () => {
-      const token = await hardcoverSession.accessToken()
-      if (!token) throw new HardcoverSignedOutError()
-      const imported = fromHardcoverLibrary(await fetchHardcoverLibrary((url, init) => fetch(url, init), token))
-      const { added } = library.merge(onlyNewBooks(imported, library.getSnapshot()))
-      // Hardcover may hold one book twice: count each book once.
-      const already = onlyNewBooks(imported, []).length - added
-      if (imported.length === 0) return 'No hay libros leyendo ni leídos en tu Hardcover.'
-      return [
-        added > 0 ? `Añadidos ${books(added)} desde Hardcover.` : 'No había libros nuevos en Hardcover.',
-        already > 0 ? `${books(already)} ya estaban en tu biblioteca y no se tocaron.` : null,
-      ]
-        .filter(Boolean)
-        .join(' ')
-    })
-
   const disconnectHardcoverAccount = () =>
     run('hardcover', async () => {
       await disconnectHardcover()
@@ -281,15 +257,15 @@ export default function TransferScreen() {
             !hardcover?.connected
               ? 'Conecta tu cuenta de Hardcover para ver las valoraciones de su comunidad y traer el progreso de lo que lees en Readest u otra app que sincronice con Hardcover. Readium solo lee: nunca cambia nada en tu cuenta.'
               : hardcover.readsProgress
-                ? 'Conectado. Las fichas con ISBN muestran su valoración, y los libros que tienes en Leyendo avanzan solos hasta la página que llevas en Hardcover. Nunca retroceden. Importar añade lo que lees y has leído en Hardcover (también lo de Readest) sin tocar los libros que ya tienes.'
+                ? 'Conectado. Las fichas con ISBN muestran su valoración, y los libros que tienes en Leyendo avanzan solos hasta la página que llevas en Hardcover. Nunca retroceden. También puedes elegir qué libros de Readest añadir: aparecen los que lees o has leído en Hardcover y que aún no tienes.'
                 : 'Conectado solo para valoraciones. Vuelve a conectar para permitir que Readium lea tu progreso de lectura en Hardcover.'
           }
-          busy={busy === 'hardcover' || busy === 'hardcover-import' || hardcover === null}
+          busy={busy === 'hardcover' || hardcover === null}
         >
           {hardcover?.connected ? (
             <View style={styles.stack}>
               {hardcover.readsProgress ? (
-                <Button label="Importar libros de Hardcover" icon="add" onPress={importHardcover} />
+                <Button label="Elegir libros de Readest" icon="add" onPress={() => router.push('/hardcover-import')} />
               ) : (
                 <Button label="Volver a conectar" icon="star" onPress={connectHardcoverAccount} />
               )}

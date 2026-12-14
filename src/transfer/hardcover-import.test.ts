@@ -126,6 +126,8 @@ describe('fetchHardcoverLibrary', () => {
     assert.deepEqual(await fetchHardcoverLibrary(fetchFn, 'hc_at_token'), [road])
     assert.deepEqual(calls[1]?.variables, { user_id: 7 })
     assert.match(calls[1]?.query ?? '', /status_id: \{ _in: \[2, 3\] \}/)
+    // Most recently touched first: what Readest synced lately sits at the top of the picker.
+    assert.match(calls[1]?.query ?? '', /order_by: \{ updated_at: desc \}/)
   })
 
   it('reports a session without the library permission', async () => {
