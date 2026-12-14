@@ -125,10 +125,6 @@ export default function BookScreen() {
         </Animated.View>
 
         <Animated.View entering={enterUp(60)} style={styles.sections}>
-          <Section title="Lectura">
-            <ReadingSection info={info} saved={saved} />
-          </Section>
-
           <Section title={saved ? 'Estante' : 'Guardar en'}>
             <ButtonGroup
               accessibilityLabel="Estante"
@@ -136,6 +132,10 @@ export default function BookScreen() {
               onChange={setShelf}
               options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], icon: 'check' as const }))}
             />
+          </Section>
+
+          <Section title="Lectura">
+            <ReadingSection info={info} saved={saved} />
           </Section>
 
           <Section title="Tu puntuación">

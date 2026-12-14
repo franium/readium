@@ -89,7 +89,7 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
         icon="edit_calendar"
         label="Empezado"
         value={saved.startedAt}
-        placeholder="Añadir fecha de inicio"
+        placeholder="Añadir fecha"
         onPress={() => edit('start')}
       />
       {saved.shelf === 'read' ? (
@@ -97,7 +97,7 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
           icon="event_available"
           label="Terminado"
           value={saved.finishedAt}
-          placeholder="Añadir fecha de fin"
+          placeholder="Añadir fecha"
           onPress={() => edit('finish')}
         />
       ) : (
@@ -150,10 +150,11 @@ function DateRow({
       style={[styles.row, { backgroundColor: theme.surfaceContainer }]}
     >
       <Icon name={icon} color={theme.primary} />
-      <Text variant="bodyLarge" style={styles.label}>
+      <Text variant="bodyLarge" numberOfLines={1} style={styles.label}>
         {label}
       </Text>
-      <Text variant="labelLarge" color={value === null ? theme.onSurfaceVariant : theme.primary}>
+      {/* The value gives way, never the label: "Empezado" must not break mid-word. */}
+      <Text variant="labelLarge" color={value === null ? theme.onSurfaceVariant : theme.primary} style={styles.value}>
         {text}
       </Text>
     </PressableScale>
@@ -171,7 +172,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     overflow: 'hidden',
   },
-  label: { flex: 1 },
+  label: { flexShrink: 0 },
+  value: { flex: 1, textAlign: 'right' },
   finish: { marginTop: spacing.md },
   reread: { alignSelf: 'flex-start', marginTop: spacing.sm },
   history: { paddingBottom: spacing.sm },
