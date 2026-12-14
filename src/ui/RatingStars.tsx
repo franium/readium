@@ -1,10 +1,14 @@
+import { useEffect, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring } from 'react-native-reanimated'
 import { haptic } from './haptics'
 import { Icon } from './Icon'
 import { PressableScale } from './PressableScale'
 import { scalePulse } from './motion'
-import { useTheme } from './theme'
+import { motion, useTheme } from './theme'
+
+/** Delay between stars when a rating fills in, so the row reads left to right. */
+const CASCADE = 45
 
 const STARS = [1, 2, 3, 4, 5] as const
 
@@ -55,9 +59,29 @@ export function RatingStars({ value, onChange, size = 24 }: Props) {
 
 function Star({ star, size, active, onPress }: { star: number; size: number; active: boolean; onPress: () => void }) {
   const theme = useTheme()
-  const scale = useSharedValue(1)
   const reduceMotion = useReducedMotion()
+  const scale = useSharedValue(1)
+  // The filled glyph grows out of the outline instead of swapping in.
+  const fill = useSharedValue(active ? 1 : 0)
+  const wasActive = useRef(active)
+
+  useEffect(() => {
+    if (wasActive.current === active) return
+    wasActive.current = active
+    if (reduceMotion) {
+      fill.set(active ? 1 : 0)
+      return
+    }
+    const delay = active ? (star - 1) * CASCADE : 0
+    fill.set(withDelay(delay, withSpring(active ? 1 : 0, active ? motion.fastSpatial : motion.fastEffects)))
+    if (active) scale.set(withDelay(delay, scalePulse(0.22)))
+  }, [active, star, reduceMotion, fill, scale])
+
   const pulse = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }))
+  const filled = useAnimatedStyle(() => ({
+    opacity: Math.min(1, fill.get() * 2),
+    transform: [{ scale: 0.4 + 0.6 * fill.get() }],
+  }))
 
   return (
     <PressableScale
@@ -67,13 +91,15 @@ function Star({ star, size, active, onPress }: { star: number; size: number; act
       pressedScale={0.85}
       onPress={() => {
         haptic.confirm()
-        if (!reduceMotion) scale.set(scalePulse(0.3))
         onPress()
       }}
       style={[styles.target, { width: size + 24, height: size + 24 }]}
     >
       <Animated.View style={pulse}>
-        <Icon name="star" size={size} filled={active} color={active ? theme.primary : theme.onSurfaceVariant} />
+        <Icon name="star" size={size} color={theme.onSurfaceVariant} />
+        <Animated.View style={[StyleSheet.absoluteFill, filled]}>
+          <Icon name="star" size={size} filled color={theme.primary} />
+        </Animated.View>
       </Animated.View>
     </PressableScale>
   )
