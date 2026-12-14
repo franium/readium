@@ -15,6 +15,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
+import { HardcoverProgressSync } from '@/transfer/HardcoverProgressSync'
 import { SnackbarProvider } from '@/ui/Snackbar'
 import { useTheme } from '@/ui/theme'
 
@@ -61,6 +62,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
     <>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <DriveAutoBackup />
+      <HardcoverProgressSync />
       <Stack
         screenOptions={{
           headerShown: false,

@@ -214,4 +214,12 @@ describe('createHardcoverSession', () => {
     assert.equal(await session.isConnected(), true)
     assert.deepEqual(await session.grantedScopes(), [])
   })
+
+  it('hands back the session a new sign-in replaces, so it can be revoked', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 24 * HOUR }))
+    const session = createHardcoverSession({ store: memory.store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
+    const replaced = await session.save({ accessToken: 'hc_at_2', refreshToken: 'hc_rt_2', expiresAt: 24 * HOUR })
+    assert.equal(replaced?.refreshToken, 'hc_rt_1')
+    assert.equal(await session.save({ accessToken: 'hc_at_3', refreshToken: 'hc_rt_3', expiresAt: 24 * HOUR }).then((r) => r?.refreshToken), 'hc_rt_2')
+  })
 })

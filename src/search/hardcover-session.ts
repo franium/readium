@@ -99,12 +99,14 @@ export function createHardcoverSession({ store, refresh, now }: Deps) {
       return (await read())?.scope?.split(' ').filter(Boolean) ?? []
     },
 
-    /** Stores the tokens of a completed sign-in. */
-    async save(tokens: HardcoverTokenSet): Promise<void> {
+    /** Stores the tokens of a completed sign-in; resolves the session it replaced, so it can be revoked. */
+    async save(tokens: HardcoverTokenSet): Promise<HardcoverTokenSet | null> {
+      const replaced = await read()
       generation += 1
       latest = tokens
       await store.write(JSON.stringify(tokens))
       notify(true)
+      return replaced
     },
 
     /** Forgets the session; `revoke` receives the refresh token so Hardcover can end it too. */

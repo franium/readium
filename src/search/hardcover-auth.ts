@@ -8,7 +8,8 @@ import { createHardcoverSession, HardcoverSignedOutError, type HardcoverTokenSet
 const CLIENT_ID = 'ac106459-1b3f-4e68-9070-2d62fc5c40f1'
 const REDIRECT_URI = 'readium://oauth/hardcover'
 // Catalog for ratings; library and user id (no email) to bring reading progress, read-only.
-const SCOPES = ['read:catalog:search', 'read:catalog:data', 'read:library', 'read:me:content']
+export const LIBRARY_SCOPE = 'read:library'
+const SCOPES = ['read:catalog:search', 'read:catalog:data', LIBRARY_SCOPE, 'read:me:content']
 const ISSUER = 'https://api.hardcover.app'
 const DISCOVERY = {
   authorizationEndpoint: 'https://hardcover.app/oauth2/authorize',
@@ -51,19 +52,34 @@ export const hardcoverSession = createHardcoverSession({
   now: () => Date.now(),
 })
 
-/** Whether Hardcover is connected; null until the keystore has been read. */
-export function useHardcoverConnected(): boolean | null {
-  const [connected, setConnected] = useState<boolean | null>(null)
+export type HardcoverStatus = { connected: boolean; readsProgress: boolean }
+
+async function readStatus(): Promise<HardcoverStatus> {
+  const [connected, scopes] = await Promise.all([hardcoverSession.isConnected(), hardcoverSession.grantedScopes()])
+  return { connected, readsProgress: connected && scopes.includes(LIBRARY_SCOPE) }
+}
+
+/**
+ * Whether Hardcover is connected, and whether that session may read reading progress
+ * (sessions from before progress sync lack the library scope). Null until the keystore has been read.
+ */
+export function useHardcoverStatus(): HardcoverStatus | null {
+  const [status, setStatus] = useState<HardcoverStatus | null>(null)
   useEffect(() => {
     let live = true
-    hardcoverSession.isConnected().then((value) => live && setConnected(value), () => live && setConnected(false))
-    const unsubscribe = hardcoverSession.subscribe(setConnected)
+    const refresh = () =>
+      readStatus().then(
+        (value) => live && setStatus(value),
+        () => live && setStatus({ connected: false, readsProgress: false }),
+      )
+    void refresh()
+    const unsubscribe = hardcoverSession.subscribe(() => void refresh())
     return () => {
       live = false
       unsubscribe()
     }
   }, [])
-  return connected
+  return status
 }
 
 /** Opens Hardcover's consent screen. Resolves true once connected, false when the user cancels or denies. */
@@ -91,7 +107,9 @@ export async function connectHardcover(): Promise<boolean> {
     },
     DISCOVERY,
   )
-  await hardcoverSession.save(toTokenSet(tokens))
+  const replaced = await hardcoverSession.save(toTokenSet(tokens))
+  // Reconnecting (to grant new permissions) leaves the old session unused: end it on Hardcover too.
+  if (replaced) void revokeAsync({ clientId: CLIENT_ID, token: replaced.refreshToken }, DISCOVERY).catch(() => {})
   return true
 }
 

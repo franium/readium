@@ -10,7 +10,7 @@ import { createDriveClient, DriveError } from '@/transfer/drive'
 import { DRIVE_KEYS, driveStatus, runDriveBackup } from '@/transfer/drive-backup'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
-import { connectHardcover, disconnectHardcover, useHardcoverConnected } from '@/search/hardcover-auth'
+import { connectHardcover, disconnectHardcover, useHardcoverStatus } from '@/search/hardcover-auth'
 import { connectGoogleDrive, disconnectGoogleDrive, DriveNotConnectedError, googleDriveAuth } from '@/transfer/google-drive-auth'
 import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
 import { Button } from '@/ui/Button'
@@ -45,7 +45,7 @@ export default function TransferScreen() {
   const [report, setReport] = useState<string | null>(null)
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
-  const hardcoverConnected = useHardcoverConnected()
+  const hardcover = useHardcoverStatus()
 
   const run = async (kind: Exclude<Busy, null>, task: () => Promise<string | null>) => {
     setBusy(kind)
@@ -174,7 +174,9 @@ export default function TransferScreen() {
 
   const connectHardcoverAccount = () =>
     run('hardcover', async () =>
-      (await connectHardcover()) ? 'Hardcover conectado. Las fichas de tus libros mostrarán también sus valoraciones.' : null,
+      (await connectHardcover())
+        ? 'Hardcover conectado. Verás sus valoraciones, y el progreso de lo que leas en Readest u otra app que sincronice con Hardcover.'
+        : null,
     )
 
   const disconnectHardcoverAccount = () =>
@@ -250,16 +252,23 @@ export default function TransferScreen() {
         </Section>
 
         <Section
-          title="Valoraciones de Hardcover"
+          title="Hardcover"
           body={
-            hardcoverConnected
-              ? 'Conectado. Las fichas de libros con ISBN muestran la valoración de los lectores de Hardcover cuando tiene más votos que Google Books u Open Library.'
-              : 'Google Books y Open Library tienen pocas valoraciones. Conecta tu cuenta de Hardcover para ver las de su comunidad. Readium solo lee el catálogo: no ve ni cambia tu biblioteca de Hardcover.'
+            !hardcover?.connected
+              ? 'Conecta tu cuenta de Hardcover para ver las valoraciones de su comunidad y traer el progreso de lo que lees en Readest u otra app que sincronice con Hardcover. Readium solo lee: nunca cambia nada en tu cuenta.'
+              : hardcover.readsProgress
+                ? 'Conectado. Las fichas con ISBN muestran su valoración, y los libros que tienes en Leyendo avanzan solos hasta la página que llevas en Hardcover. Nunca retroceden.'
+                : 'Conectado solo para valoraciones. Vuelve a conectar para permitir que Readium lea tu progreso de lectura en Hardcover.'
           }
-          busy={busy === 'hardcover' || hardcoverConnected === null}
+          busy={busy === 'hardcover' || hardcover === null}
         >
-          {hardcoverConnected ? (
-            <Button label="Desconectar" variant="text" onPress={disconnectHardcoverAccount} style={styles.alignStart} />
+          {hardcover?.connected ? (
+            <View style={styles.stack}>
+              {hardcover.readsProgress ? null : (
+                <Button label="Volver a conectar" icon="star" onPress={connectHardcoverAccount} />
+              )}
+              <Button label="Desconectar" variant="text" onPress={disconnectHardcoverAccount} style={styles.alignStart} />
+            </View>
           ) : (
             <Button label="Conectar Hardcover" icon="star" onPress={connectHardcoverAccount} />
           )}
