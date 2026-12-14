@@ -22,7 +22,6 @@ import { EmptyState } from '@/ui/EmptyState'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import type { IconName } from '@/ui/Icon'
-import { IconButton } from '@/ui/IconButton'
 import { enterFromSide } from '@/ui/motion'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
@@ -116,7 +115,14 @@ export default function LibraryScreen() {
     <Screen
       title="Mis libros"
       trailing={
-        <IconButton icon="import_export" accessibilityLabel="Importar y exportar" onPress={() => router.push('/transfer')} />
+        // A labelled action: a bare ⇅ icon next to the sort chips read as "sort".
+        <Button
+          label="Importar"
+          variant="text"
+          icon="import_export"
+          accessibilityHint="Abre Importar y exportar"
+          onPress={() => router.push('/transfer')}
+        />
       }
     >
       <View style={styles.group}>

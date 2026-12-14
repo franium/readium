@@ -31,7 +31,7 @@ export function RatingStars({ value, onChange, size = 24 }: Props) {
             name="star"
             size={size}
             filled={value !== null && star <= value}
-            color={value !== null && star <= value ? theme.primary : theme.outlineVariant}
+            color={value !== null && star <= value ? theme.primary : theme.outline}
           />
         ))}
       </View>

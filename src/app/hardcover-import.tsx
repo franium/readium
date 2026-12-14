@@ -16,6 +16,7 @@ import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { PressableScale } from '@/ui/PressableScale'
+import { RatingStars } from '@/ui/RatingStars'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
@@ -34,8 +35,7 @@ type YearFilter = number | typeof UNDATED | null
 
 function shelfLine(book: Book): string {
   if (book.shelf === 'reading') return book.currentPage ? `Leyendo · página ${book.currentPage}` : 'Leyendo'
-  const year = book.finishedAt === null ? 'sin fecha' : `en ${new Date(book.finishedAt).getFullYear()}`
-  return book.rating ? `Leído ${year} · ${'★'.repeat(book.rating)}` : `Leído ${year}`
+  return book.finishedAt === null ? 'Leído sin fecha' : `Leído en ${new Date(book.finishedAt).getFullYear()}`
 }
 
 /** Picks which Hardcover books to add: Hardcover cannot tell which ones came from Readest, the user can. */
@@ -195,7 +195,7 @@ export default function HardcoverImportScreen() {
               <PressableScale
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked }}
-                accessibilityLabel={`${item.title}, ${authorsLine(item.authors)}, ${shelfLine(item)}`}
+                accessibilityLabel={`${item.title}, ${authorsLine(item.authors)}, ${shelfLine(item)}${item.rating ? `, ${item.rating} de 5` : ''}`}
                 onPress={() => toggle(item.id)}
                 pressedScale={0.98}
                 rippleColor={theme.ripple}
@@ -209,9 +209,12 @@ export default function HardcoverImportScreen() {
                   <Text variant="bodyMedium" color={theme.onSurfaceVariant} numberOfLines={1}>
                     {authorsLine(item.authors)}
                   </Text>
-                  <Text variant="bodySmall" color={theme.onSurfaceVariant}>
-                    {shelfLine(item)}
-                  </Text>
+                  <View style={styles.meta}>
+                    <Text variant="bodySmall" color={theme.onSurfaceVariant}>
+                      {shelfLine(item)}
+                    </Text>
+                    {item.rating ? <RatingStars value={item.rating} size={14} /> : null}
+                  </View>
                 </View>
                 {checked ? (
                   <Icon name="check_circle" size={28} color={theme.primary} filled />
@@ -263,6 +266,7 @@ const styles = StyleSheet.create({
     minHeight: 88,
   },
   text: { flex: 1, gap: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   unchecked: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, margin: 2 },
   bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
 })

@@ -15,7 +15,7 @@ Branch: feat/hardcover-import · Delivery: ask-on-risk · Test runner: `pnpm tes
 - T1 — S2, S3 — inline — pure mapping `fromHardcoverLibrary` + `onlyNewBooks` (also dedupes Hardcover's duplicate records) + client `fetchHardcoverLibrary`; RED→GREEN — done
 - T2 — S1, S4 — inline — "Importar libros de Hardcover" button (only with the library permission), report, error texts — done
 - T4 — S6 — inline — `src/app/hardcover-import.tsx` picker (nothing preselected, recent first by `updated_at`), transfer button "Elegir libros de Readest" — done
-- T3 — S1–S6 — inline — on device — pending
+- T3 — S1–S6 — inline — on device: user imported their Hardcover books (picker now empty) — done
 
 ## Log
 

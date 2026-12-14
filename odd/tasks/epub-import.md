@@ -21,3 +21,4 @@ Branch: feat/epub-import (on top of feat/hardcover-import) · Delivery: ask-on-r
 - L3 — 224 tests, typecheck and lint clean.
 - L4 — Verifier: 1 blocker fixed (Calibre 0101-01-01 → year 101; now 1400..next year). Advisories fixed: publication date preferred, EPUB 3 main title, ./ / %20 paths and media-type rootfile, metadata capped at 128 KB and non-crossing tag patterns (malformed input no longer quadratic). Left: "Surname, Name" creators without file-as stay as written; whole file loaded in memory per file. 228 tests.
 - L5 (2026-12-14) — User: "Perfecto. Ahora repasemos el diseño de la app" → design review next.
+- L6 — Design pass from the critique: book screen (shelf first, unbroken date labels), home (undated read count, backup nudge last), Mis libros "Importar" labelled action, read-only empty stars use outline, picker stars as icons. User: "Continua y mergea todo en main".
