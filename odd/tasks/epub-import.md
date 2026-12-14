@@ -19,3 +19,5 @@ Branch: feat/epub-import (on top of feat/hardcover-import) · Delivery: ask-on-r
 - L1 (2026-12-14) — "No mejor no. Pero hay muchos mas que tengo en Readest que no he leido y que no estan" → explained Readest only pushes books to Hardcover when progress syncs; proposed importing the EPUB files → "Si por favor".
 - L2 — Dependency: fflate (pure JS zip, only the needed entries are inflated). Risk: item 5 (new dependency), item 1 (writes books).
 - L3 — 224 tests, typecheck and lint clean.
+- L4 — Verifier: 1 blocker fixed (Calibre 0101-01-01 → year 101; now 1400..next year). Advisories fixed: publication date preferred, EPUB 3 main title, ./ / %20 paths and media-type rootfile, metadata capped at 128 KB and non-crossing tag patterns (malformed input no longer quadratic). Left: "Surname, Name" creators without file-as stay as written; whole file loaded in memory per file. 228 tests.
+- L5 (2026-12-14) — User: "Perfecto. Ahora repasemos el diseño de la app" → design review next.

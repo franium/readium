@@ -47,7 +47,7 @@ type Element = { attributes: string; text: string }
 
 /** Every `<dc:name>` (any prefix) in the XML, with its raw attributes and decoded text. */
 function elements(xml: string, name: string): Element[] {
-  const pattern = new RegExp(`<(?:[\\w-]+:)?${name}\\b([^>]*?)(?:/>|>([\\s\\S]*?)</(?:[\\w-]+:)?${name}\\s*>)`, 'gi')
+  const pattern = new RegExp(`<(?:[\\w-]+:)?${name}\\b([^<>]*?)(?:/>|>([\\s\\S]*?)</(?:[\\w-]+:)?${name}\\s*>)`, 'gi')
   return [...xml.matchAll(pattern)].map((match) => ({ attributes: match[1] ?? '', text: clean(match[2] ?? '') }))
 }
 
@@ -56,13 +56,38 @@ function attribute(attributes: string, name: string): string | null {
   return match ? decodeEntities(match[2] ?? match[3] ?? '') : null
 }
 
-/** Creators who are authors: EPUB 2 `opf:role`, or an EPUB 3 `<meta refines="#id" property="role">`. */
-function authors(metadata: string): string[] {
-  const roles = new Map<string, string>()
+/** Refinements by id: `<meta refines="#id" property="role">aut</meta>` gives role → id → "aut". */
+function refinements(metadata: string, property: string): Map<string, string> {
+  const values = new Map<string, string>()
   for (const meta of elements(metadata, 'meta')) {
     const refines = attribute(meta.attributes, 'refines')
-    if (refines?.startsWith('#') && attribute(meta.attributes, 'property') === 'role') roles.set(refines.slice(1), meta.text)
+    if (refines?.startsWith('#') && attribute(meta.attributes, 'property') === property) values.set(refines.slice(1), meta.text)
   }
+  return values
+}
+
+/** The package file's path inside the ZIP: relative ("./"), absolute ("/") and escaped ("%20") forms included. */
+function packagePath(container: string): string | null {
+  const rootfiles = elements(container, 'rootfile')
+  const rootfile =
+    rootfiles.find((r) => attribute(r.attributes, 'media-type') === 'application/oebps-package+xml') ?? rootfiles[0]
+  const path = rootfile ? attribute(rootfile.attributes, 'full-path') : null
+  if (!path) return null
+  let decoded = path
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    // A literal "%" in the name: keep it as written.
+  }
+  return decoded.replace(/^(?:\.\/|\/)+/, '')
+}
+
+// Calibre writes 0101-01-01 for "no date".
+const plausibleYear = (year: number) => year >= 1400 && year <= new Date().getFullYear() + 1
+
+/** Creators who are authors: EPUB 2 `opf:role`, or an EPUB 3 `<meta refines="#id" property="role">`. */
+function authors(metadata: string): string[] {
+  const roles = refinements(metadata, 'role')
   return elements(metadata, 'creator')
     .filter((creator) => {
       const id = attribute(creator.attributes, 'id')
@@ -76,29 +101,40 @@ function authors(metadata: string): string[] {
 /** The book an EPUB file describes. Throws EpubError when it is not an EPUB or has no title. */
 export function readEpubMetadata(data: Uint8Array): EpubMetadata {
   const container = readEntry(data, CONTAINER)
-  const rootfile = container ? elements(container, 'rootfile')[0] : undefined
-  const opfPath = rootfile ? attribute(rootfile.attributes, 'full-path') : null
+  const opfPath = container ? packagePath(container) : null
   const opf = opfPath ? readEntry(data, opfPath) : null
   if (!opf) throw new EpubError('No package file')
 
   // Only the metadata block: chapters or the manifest may hold other <title> elements.
-  const metadata = /<(?:[\w-]+:)?metadata\b[\s\S]*?<\/(?:[\w-]+:)?metadata\s*>/i.exec(opf)?.[0] ?? ''
-  const title = elements(metadata, 'title')[0]?.text
+  // Capped so a malformed file cannot freeze the screen: real metadata is a few kilobytes.
+  const metadata = (/<(?:[\w-]+:)?metadata\b[\s\S]*?<\/(?:[\w-]+:)?metadata\s*>/i.exec(opf)?.[0] ?? '').slice(0, 128 * 1024)
+  const titles = elements(metadata, 'title')
+  const titleTypes = refinements(metadata, 'title-type')
+  const title = (
+    titles.find((t) => titleTypes.get(attribute(t.attributes, 'id') ?? '') === 'main') ??
+    titles.find((t) => !titleTypes.has(attribute(t.attributes, 'id') ?? '')) ??
+    titles[0]
+  )?.text
   if (!title) throw new EpubError('No title')
 
   const isbn =
     elements(metadata, 'identifier')
       .map((identifier) => toIsbn13(identifier.text.replace(/^urn:isbn:/i, '').replace(/^isbn:?/i, '')))
       .find(Boolean) ?? null
-  const year = Number(/^\d{4}/.exec(elements(metadata, 'date')[0]?.text ?? '')?.[0])
+  const dates = elements(metadata, 'date')
+  const published =
+    dates.find((d) => attribute(d.attributes, 'event') === 'publication') ??
+    dates.find((d) => !attribute(d.attributes, 'event')) ??
+    dates[0]
+  const year = Number(/^\d{4}/.exec(published?.text ?? '')?.[0])
   // Descriptions are usually escaped HTML: decode, then drop the tags.
-  const description = clean((elements(metadata, 'description')[0]?.text ?? '').replace(/<[^>]+>/g, ' '))
+  const description = clean((elements(metadata, 'description')[0]?.text ?? '').replace(/<[^<>]*>/g, ' '))
 
   return {
     title,
     authors: authors(metadata),
     isbn,
-    publishedYear: year > 0 ? year : null,
+    publishedYear: plausibleYear(year) ? year : null,
     description: description || null,
   }
 }

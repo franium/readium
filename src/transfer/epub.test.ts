@@ -67,6 +67,43 @@ describe('readEpubMetadata', () => {
     assert.deepEqual(readEpubMetadata(data), { title: 'Solo título', authors: [], isbn: null, publishedYear: null, description: null })
   })
 
+  it('ignores Calibre\u2019s "no date" and prefers the publication date', () => {
+    assert.equal(readEpubMetadata(epub('<dc:title>A</dc:title><dc:date>0101-01-01T00:00:00+00:00</dc:date>')).publishedYear, null)
+    const dated = epub(`<dc:title>A</dc:title>
+      <dc:date opf:event="modification">2020-01-01</dc:date>
+      <dc:date opf:event="publication">1990-05-02</dc:date>`)
+    assert.equal(readEpubMetadata(dated).publishedYear, 1990)
+  })
+
+  it('takes the main title when the subtitle comes first', () => {
+    const data = epub(`
+      <dc:title id="t2">El subtítulo</dc:title>
+      <meta refines="#t2" property="title-type">subtitle</meta>
+      <dc:title id="t1">El título</dc:title>
+      <meta refines="#t1" property="title-type">main</meta>`)
+    assert.equal(readEpubMetadata(data).title, 'El título')
+  })
+
+  it('finds the package file through relative or escaped paths and among several rootfiles', () => {
+    const opf = strToU8('<package><metadata><dc:title>Ruta rara</dc:title></metadata></package>')
+    const container = (rootfiles: string) =>
+      strToU8(`<container><rootfiles>${rootfiles}</rootfiles></container>`)
+    const relative = zipSync({ 'META-INF/container.xml': container('<rootfile full-path="./OEBPS/my%20content.opf" media-type="application/oebps-package+xml"/>'), 'OEBPS/my content.opf': opf })
+    assert.equal(readEpubMetadata(relative).title, 'Ruta rara')
+    const several = zipSync({
+      'META-INF/container.xml': container('<rootfile full-path="book.pdf" media-type="application/pdf"/><rootfile full-path="/content.opf" media-type="application/oebps-package+xml"/>'),
+      'content.opf': opf,
+    })
+    assert.equal(readEpubMetadata(several).title, 'Ruta rara')
+  })
+
+  it('stays fast on malformed metadata', () => {
+    const started = Date.now()
+    const junk = '<dc:creator '.repeat(50_000) + '&lt;'.repeat(300_000)
+    assert.throws(() => readEpubMetadata(epub(`<dc:description>${junk}`)), EpubError)
+    assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`)
+  })
+
   it('rejects files that are not EPUBs or have no title', () => {
     assert.throws(() => readEpubMetadata(strToU8('%PDF-1.7 not a zip')), EpubError)
     assert.throws(() => readEpubMetadata(zipSync({ 'a.txt': strToU8('x') })), EpubError)
