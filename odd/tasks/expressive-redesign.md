@@ -21,12 +21,12 @@ Branch: `feat/expressive-redesign` · Delivery: `single-pr` (local branch, same 
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S2 | inline | pending | |
-| T2 | S9 | inline | pending | |
-| T3 | S3, S8, S11 | inline | pending | |
-| T4 | S1, S5, S10, S11 | inline | pending | |
-| T5 | S4, S6 | inline | pending | |
-| T6 | S7 | inline | pending | |
+| T1 | S2 | inline | done — RED 1 fail → GREEN 230/230; seen on device | `e35d2fd` |
+| T2 | S9 | inline | done — tsc/lint; not tapped on device (would write a real rating) | `8e439a8` |
+| T3 | S3, S8, S11 | inline | done — device: collapse on 3 tabs, menu sorts, status bar fixed | `a8b046e` |
+| T4 | S1, S5, S10, S11 | inline | done — device: flight frames, backdrop light/dark, bar title | `51058b3` |
+| T5 | S4, S6 | inline | done — device: carousel snap; goal state not seen (no goal set) | `4c835dd` |
+| T6 | S7 | inline | done — device: cookie badge in Buscar | `7c0bd53` |
 
 Route evidence: one sequential redesign by the parent; no parallel units with disjoint surfaces worth a writer, so inline.
 
@@ -34,3 +34,6 @@ Route evidence: one sequential redesign by the parent; no parallel units with di
 
 - L1 (2026-12-14): "Revisa el diseño de la app que tengo conectada a adb readium. Quiero un diseño muy moderno Android 16 incluido animaciones"
 - L2 (2026-12-14): critique delivered (F1–F10, 27/40); user: "Con todo".
+- L3 (2026-12-14): all tasks done; checks: 230/230 tests, tsc, expo lint clean. Device evidence: OnePlus, Android 13, via adb + user's Metro.
+- L4 (2026-12-14): found pre-existing bug, reproduced on `main`: system Back on the book screen sends the app to the launcher instead of popping. Likely `android.predictiveBackGestureEnabled: true` (app.json) with RN back handling; fix needs a native rebuild — reported to the user, not changed.
+- L5: not observed on device: star cascade (tapping writes a real rating), goal growIn (no goal set), reduce-motion paths. No reverse flight on Back (fade only).
