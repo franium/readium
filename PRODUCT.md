@@ -33,7 +33,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
 - Tabs: Inicio, Buscar, Mis libros.
-- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional read-only Hardcover connection: community ratings, and reading progress for books already on the reading shelf (moves forward only; this is how Readest progress arrives). Two-way sync is out of scope until there is a real multi-device need.
+- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional read-only Hardcover connection: community ratings, and reading progress for books already on the reading shelf (moves forward only; this is how Readest progress arrives), plus an on-demand import of its Reading and Read books that never touches books already saved. Two-way sync is out of scope until there is a real multi-device need.
 
 ## Brand Commitments
 
