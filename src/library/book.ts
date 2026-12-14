@@ -150,6 +150,8 @@ export type HomeSummary = {
   averageRating: number | null
   wantCount: number
   lastRead: Book[]
+  /** Books in Leídos with no finish date (imports): no year can count them. */
+  undatedRead: number
 }
 
 const LAST_READ_LIMIT = 10
@@ -176,6 +178,7 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
     averageRating,
     wantCount: want.length,
     lastRead: read.slice(0, LAST_READ_LIMIT),
+    undatedRead: read.filter((b) => b.finishedAt === null).length,
   }
 }
 

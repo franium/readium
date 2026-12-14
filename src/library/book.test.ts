@@ -103,6 +103,18 @@ describe('booksOnShelf', () => {
 describe('homeSummary', () => {
   const now = Date.UTC(2026, 11, 4)
 
+  it('counts read books without a finish date, which no year can count', () => {
+    const books = [
+      book('a', 'read', { finishedAt: null }),
+      book('b', 'read', { finishedAt: null }),
+      book('c', 'read', { finishedAt: Date.UTC(2026, 2, 1) }),
+      book('d', 'reading', { finishedAt: null }),
+    ]
+    const summary = homeSummary(books, now)
+    assert.equal(summary.undatedRead, 2)
+    assert.equal(summary.readThisYear, 1)
+  })
+
   it('picks the most recent reading book as current and the oldest want-to-read as next', () => {
     const books = [
       book('r1', 'reading', { startedAt: 1 }),

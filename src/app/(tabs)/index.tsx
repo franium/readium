@@ -74,10 +74,15 @@ export default function HomeScreen() {
           </Section>
         ) : null}
 
-        <BackupReminder count={books.length} now={now} />
-
         <Animated.View entering={enterUp(80)}>
-          <YearCard now={now} year={year} read={summary.readThisYear} average={summary.averageRating} want={summary.wantCount} />
+          <YearCard
+            now={now}
+            year={year}
+            read={summary.readThisYear}
+            average={summary.averageRating}
+            want={summary.wantCount}
+            undated={summary.undatedRead}
+          />
         </Animated.View>
 
         {summary.lastRead.length > 0 ? (
@@ -112,6 +117,9 @@ export default function HomeScreen() {
             />
           </Section>
         ) : null}
+
+        {/* Last: a housekeeping nudge must not push the reading summary down. */}
+        <BackupReminder count={books.length} now={now} />
       </ScrollView>
     </Screen>
   )
@@ -219,12 +227,15 @@ function YearCard({
   read,
   average,
   want,
+  undated,
 }: {
   now: number
   year: number
   read: number
   average: number | null
   want: number
+  /** Read books with no finish date: they exist but no year counts them. */
+  undated: number
 }) {
   const theme = useTheme()
   const [goal, setGoal] = useGoal(year)
@@ -275,6 +286,13 @@ function YearCard({
           <>Tu lista Por leer está vacía.</>
         )}
       </Text>
+      {undated > 0 ? (
+        <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+          {undated === 1
+            ? '1 libro de Leídos no tiene fecha de fin y no cuenta en ningún año. Pónsela desde su ficha.'
+            : `${undated} libros de Leídos no tienen fecha de fin y no cuentan en ningún año. Pónsela desde su ficha.`}
+        </Text>
+      ) : null}
       {goal === null ? (
         <Button label="Ponerme una meta" variant="tonal" icon="flag" onPress={() => setEditing(true)} style={styles.alignStart} />
       ) : null}
