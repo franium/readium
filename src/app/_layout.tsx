@@ -74,7 +74,8 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         }}
       >
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="book/[id]" />
+        {/* Fades so the cover can fly from the list into the hero (see cover-flight). */}
+        <Stack.Screen name="book/[id]" options={{ animation: 'fade' }} />
         <Stack.Screen name="transfer" />
         <Stack.Screen name="hardcover-import" />
         <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />

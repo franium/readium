@@ -1,9 +1,17 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { StyleSheet, TextInput, View } from 'react-native'
+import Animated, {
+  Extrapolation,
+  interpolate,
+  interpolateColor,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { authorsLine, findDuplicate, largeCoverUrl, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
+import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
+import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { ratingLine } from '@/search/community-rating'
@@ -11,7 +19,6 @@ import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
 import { needsDetails, useFillMissingDetails } from '@/transfer/fill-details'
 import { ButtonGroup } from '@/ui/ButtonGroup'
-import { Cover } from '@/ui/Cover'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
@@ -47,20 +54,43 @@ export default function BookScreen() {
   }, [duplicateId, duplicateShelf, router, showSnackbar])
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'))
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y)
+  })
+  // The bar turns solid and names the book once the hero title has scrolled under it.
+  const titleGone = HERO_COVER_WIDTH * 1.5 + 56
+  const barStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      scrollY.get(),
+      [titleGone - 24, titleGone],
+      [theme.surfaceContainer + '00', theme.surfaceContainer],
+    ),
+  }))
+  const barTitle = useAnimatedStyle(() => {
+    const p = interpolate(scrollY.get(), [titleGone - 8, titleGone + 16], [0, 1], Extrapolation.CLAMP)
+    return { opacity: p, transform: [{ translateY: (1 - p) * 8 }] }
+  })
 
-  const topBar = (actions?: ReactNode) => (
-    <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
-      <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={goBack} />
-      <View style={styles.flex} />
+  const topBar = (actions?: ReactNode, title?: string) => (
+    <Animated.View style={[styles.topBar, { paddingTop: insets.top, height: insets.top + HERO_BAR }, barStyle]}>
+      <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={goBack} color={theme.onSurface} />
+      <Animated.View style={[styles.flex, barTitle]} importantForAccessibility="no-hide-descendants">
+        {title ? (
+          <Text variant="titleLarge" numberOfLines={1}>
+            {title}
+          </Text>
+        ) : null}
+      </Animated.View>
       {actions}
-    </View>
+    </Animated.View>
   )
 
   if (!info) {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.surface }]}>
-        {topBar()}
+      <View style={[styles.flex, { backgroundColor: theme.surface, paddingTop: insets.top + HERO_BAR }]}>
         <EmptyState icon="menu_book" title="Libro no encontrado" body="Puede que lo hayas eliminado de tu biblioteca." />
+        {topBar()}
       </View>
     )
   }
@@ -93,12 +123,13 @@ export default function BookScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
-      {topBar(
-        saved ? <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={remove} /> : null,
-      )}
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
-        <Animated.View entering={enterUp()} style={styles.hero}>
-          <Cover uri={largeCoverUrl(info.coverUrl)} title={info.title} width={168} style={styles.cover} />
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
+      >
+        <BookHero info={info} scrollY={scrollY} />
+        <Animated.View entering={enterUp(120)} style={styles.heroText}>
           <Text variant="headlineSmall" emphasized accessibilityRole="header" style={styles.centerText}>
             {info.title}
           </Text>
@@ -124,28 +155,35 @@ export default function BookScreen() {
           ) : null}
         </Animated.View>
 
-        <Animated.View entering={enterUp(60)} style={styles.sections}>
-          <Section title={saved ? 'Estante' : 'Guardar en'}>
+        <Animated.View entering={enterUp(180)} style={styles.sections}>
+          {/* The primary control stands alone under the hero; only grouped content gets a container. */}
+          <View style={styles.shelf}>
+            {saved ? null : (
+              <Text variant="titleSmall" color={theme.onSurfaceVariant}>
+                Guardar en
+              </Text>
+            )}
             <ButtonGroup
               accessibilityLabel="Estante"
               value={saved?.shelf ?? null}
               onChange={setShelf}
               options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], icon: 'check' as const }))}
             />
-          </Section>
+          </View>
 
           <Section title="Lectura">
             <ReadingSection info={info} saved={saved} />
           </Section>
 
-          <Section title="Tu puntuación">
-            <View style={styles.rating}>
-              <RatingStars value={saved?.rating ?? null} onChange={setRating} size={32} />
-              <Text variant="labelLarge" color={theme.onSurfaceVariant}>
-                {saved?.rating ? RATING_LABEL[saved.rating] : 'Toca una estrella para puntuar'}
-              </Text>
-            </View>
-          </Section>
+          <View style={styles.rating}>
+            <Text variant="titleSmall" color={theme.onSurfaceVariant}>
+              Tu puntuación
+            </Text>
+            <RatingStars value={saved?.rating ?? null} onChange={setRating} size={36} />
+            <Text variant="labelLarge" color={saved?.rating ? theme.primary : theme.onSurfaceVariant}>
+              {saved?.rating ? RATING_LABEL[saved.rating] : 'Toca una estrella para puntuar'}
+            </Text>
+          </View>
 
           {saved ? (
             <Section title="Notas privadas">
@@ -154,12 +192,19 @@ export default function BookScreen() {
           ) : null}
 
           {info.description ? (
-            <Section title="Sinopsis">
+            <View style={styles.synopsis}>
+              <Text variant="titleMedium" accessibilityRole="header">
+                Sinopsis
+              </Text>
               <Description text={info.description} />
-            </Section>
+            </View>
           ) : null}
         </Animated.View>
-      </ScrollView>
+      </Animated.ScrollView>
+      {topBar(
+        saved ? <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={remove} color={theme.onSurface} /> : null,
+        info.title,
+      )}
     </View>
   )
 }
@@ -237,14 +282,23 @@ function Description({ text }: { text: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   notes: { minHeight: 112, borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.xs, paddingBottom: spacing.xs },
-  content: { paddingHorizontal: spacing.lg, gap: spacing.xl },
-  hero: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
-  cover: { marginBottom: spacing.md, boxShadow: '0px 8px 24px rgba(0, 26, 65, 0.24)' },
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
+  },
+  heroText: { alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
   centerText: { textAlign: 'center' },
-  sections: { gap: spacing.sm },
-  section: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
-  rating: { alignItems: 'center', gap: spacing.xs },
+  sections: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.xl },
+  shelf: { gap: spacing.sm },
+  section: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+  rating: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.sm },
+  synopsis: { gap: spacing.sm, paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
   community: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   description: { gap: spacing.xs },
   more: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },

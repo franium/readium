@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import { useState } from 'react'
+import { useState, type ComponentRef, type Ref } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Text } from './Text'
 import { radius, useTheme } from './theme'
@@ -9,10 +9,12 @@ type Props = {
   title: string
   width: number
   style?: StyleProp<ViewStyle>
+  /** Lets a caller measure the cover on screen (the book screen grows it into its hero). */
+  ref?: Ref<ComponentRef<typeof View>>
 }
 
 /** Book cover at a fixed 2:3 ratio; a tonal title card stands in when there is no image. */
-export function Cover({ uri, title, width, style }: Props) {
+export function Cover({ uri, title, width, style, ref }: Props) {
   const theme = useTheme()
   const height = Math.round(width * 1.5)
   const corner = width >= 120 ? radius.lg : radius.sm
@@ -22,6 +24,8 @@ export function Cover({ uri, title, width, style }: Props) {
 
   return (
     <View
+      ref={ref}
+      collapsable={false}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`Portada de ${title}`}

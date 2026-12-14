@@ -181,7 +181,6 @@ export default function LibraryScreen() {
 
 /** One shelf's books; the search and sort tools scroll away with it to give the list the room. */
 function ShelfList({ books, tools, empty }: { books: Book[]; tools: ReactElement | undefined; empty: ReactElement }) {
-  const router = useRouter()
   const { inset, onScroll, reset } = useScreenScroll()
   // Each shelf mounts a fresh list at the top: the bar expands again to match.
   useEffect(reset, [reset])
@@ -203,7 +202,6 @@ function ShelfList({ books, tools, empty }: { books: Book[]; tools: ReactElement
         return (
           <BookRow
             book={item}
-            onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
             meta={
               progress !== null ? (
                 <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />

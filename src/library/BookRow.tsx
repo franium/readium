@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Cover } from '@/ui/Cover'
+import { useOpenBook } from '@/ui/cover-flight'
 import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
@@ -8,26 +9,26 @@ import { authorsLine, type BookInfo } from './book'
 
 type Props = {
   book: BookInfo
-  onPress: () => void
   /** Extra line under the authors (rating, shelf). */
   meta?: ReactNode
   trailing?: ReactNode
 }
 
-export function BookRow({ book, onPress, meta, trailing }: Props) {
+export function BookRow({ book, meta, trailing }: Props) {
   const theme = useTheme()
+  const { coverRef, open } = useOpenBook()
   return (
     <View style={styles.row}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${book.title}, ${authorsLine(book.authors)}`}
         accessibilityHint="Abre el detalle del libro"
-        onPress={onPress}
+        onPress={() => open(book)}
         pressedScale={0.98}
         rippleColor={theme.ripple}
         style={styles.main}
       >
-        <Cover uri={book.coverUrl} title={book.title} width={56} />
+        <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={56} />
         <View style={styles.text}>
           <Text variant="titleMedium" numberOfLines={2}>
             {book.title}

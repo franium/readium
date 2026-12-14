@@ -69,7 +69,6 @@ export default function SearchScreen() {
 }
 
 function Results({ results }: { results: BookInfo[] }) {
-  const router = useRouter()
   const theme = useTheme()
   const library = useLibrary()
   const books = useBooks()
@@ -93,7 +92,6 @@ function Results({ results }: { results: BookInfo[] }) {
           return (
             <BookRow
               book={item}
-              onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
               meta={
                 shelf ? (
                   <View style={styles.saved}>

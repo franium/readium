@@ -157,6 +157,8 @@ export const motion = {
   fastSpatial: { stiffness: 800, damping: 34, mass: 1 },
   /** Ratio 0.8, stiffness 380: larger moves such as sheets and expanding content. */
   defaultSpatial: { stiffness: 380, damping: 31, mass: 1 },
+  /** Ratio 0.8, stiffness 200: full-screen moves such as a container transform. */
+  slowSpatial: { stiffness: 200, damping: 23, mass: 1 },
   /** Ratio 1.0, stiffness 3800: quick shape and colour changes. */
   fastEffects: { stiffness: 3800, damping: 123, mass: 1 },
   /** Ratio 1.0, stiffness 1600: opacity and colour fades. */
