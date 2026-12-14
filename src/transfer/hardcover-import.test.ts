@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Book } from '../library/book.ts'
-import { fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, type HardcoverUserBook } from './hardcover-import.ts'
+import { activityYear, fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, yearsOf, type HardcoverUserBook } from './hardcover-import.ts'
 import { HardcoverScopeError } from './hardcover-progress.ts'
 
 const NOON = (day: string) => new Date(`${day}T12:00:00`).getTime()
@@ -117,6 +117,21 @@ describe('onlyNewBooks', () => {
   it('adds a book Hardcover holds twice (duplicate records) only once', () => {
     const twice = fromHardcoverLibrary([road, { ...road, book: { ...road.book!, id: 999 } }])
     assert.deepEqual(onlyNewBooks(twice, []).map((b) => b.id), ['hc:1180'])
+  })
+})
+
+describe('activityYear', () => {
+  it('uses the finish date, then the start date, then when it was added', () => {
+    const [read] = fromHardcoverLibrary([thrones])
+    assert.equal(activityYear(read!), 2018)
+    assert.equal(activityYear({ ...read!, finishedAt: null, startedAt: NOON('2025-03-01') }), 2025)
+    assert.equal(activityYear({ ...read!, finishedAt: null, startedAt: null, addedAt: NOON('2024-07-09') }), 2024)
+    assert.equal(activityYear({ ...read!, finishedAt: null, startedAt: null, addedAt: 0 }), null)
+  })
+
+  it('lists the years present, newest first, without repeats', () => {
+    const books = fromHardcoverLibrary([road, thrones, { ...thrones, book: { ...thrones.book!, id: 7 } }])
+    assert.deepEqual(yearsOf(books), [2026, 2018])
   })
 })
 

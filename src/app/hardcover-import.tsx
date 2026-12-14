@@ -1,15 +1,16 @@
 import { useRouter } from 'expo-router'
-import { useCallback, useEffect, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { authorsLine, type Book } from '@/library/book'
 import { useLibrary } from '@/library/LibraryProvider'
 import { hardcoverSession } from '@/search/hardcover-auth'
 import { HardcoverSignedOutError } from '@/search/hardcover-session'
-import { fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks } from '@/transfer/hardcover-import'
+import { activityYear, fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, yearsOf } from '@/transfer/hardcover-import'
 import { HardcoverScopeError } from '@/transfer/hardcover-progress'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
+import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
@@ -28,8 +29,16 @@ function errorMessage(error: unknown): string {
 }
 
 function shelfLine(book: Book): string {
-  if (book.shelf === 'reading') return book.currentPage ? `Leyendo · página ${book.currentPage}` : 'Leyendo'
-  return book.rating ? `Leído · ${'★'.repeat(book.rating)}` : 'Leído'
+  const year = activityYear(book)
+  const shelf =
+    book.shelf === 'reading'
+      ? book.currentPage
+        ? `Leyendo · página ${book.currentPage}`
+        : 'Leyendo'
+      : book.rating
+        ? `Leído · ${'★'.repeat(book.rating)}`
+        : 'Leído'
+  return year === null ? shelf : `${shelf} · ${year}`
 }
 
 /** Picks which Hardcover books to add: Hardcover cannot tell which ones came from Readest, the user can. */
@@ -41,6 +50,23 @@ export default function HardcoverImportScreen() {
   const showSnackbar = useSnackbar()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [year, setYear] = useState<number | null>(null)
+  const all = useMemo(() => (state.kind === 'ready' ? state.books : []), [state])
+  const years = useMemo(() => yearsOf(all), [all])
+  const visible = useMemo(() => (year === null ? all : all.filter((book) => activityYear(book) === year)), [all, year])
+  const allVisibleChecked = visible.length > 0 && visible.every((book) => selected.has(book.id))
+
+  const toggleAllVisible = () => {
+    haptic.toggle()
+    setSelected((current) => {
+      const next = new Set(current)
+      for (const book of visible) {
+        if (allVisibleChecked) next.delete(book.id)
+        else next.add(book.id)
+      }
+      return next
+    })
+  }
 
   const fetchBooks = useCallback(async (): Promise<State> => {
     try {
@@ -122,14 +148,37 @@ export default function HardcoverImportScreen() {
         </View>
       ) : (
         <FlatList
-          data={state.books}
+          data={visible}
           keyExtractor={(book) => book.id}
           contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
           ListHeaderComponent={
-            <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.intro}>
-              Marca los que lees o has leído en Readest. Los más recientes van primero. Solo se añaden: no se cambia
-              ningún libro que ya tengas.
-            </Text>
+            <View style={styles.header}>
+              <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.intro}>
+                Marca los que lees o has leído en Readest. Los más recientes van primero. Solo se añaden: no se cambia
+                ningún libro que ya tengas.
+              </Text>
+              {years.length > 1 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Filtrar por año"
+                  contentContainerStyle={styles.chips}
+                >
+                  <FilterChip label="Todos los años" selected={year === null} onPress={() => setYear(null)} />
+                  {years.map((value) => (
+                    <FilterChip key={value} label={String(value)} selected={year === value} onPress={() => setYear(value)} />
+                  ))}
+                </ScrollView>
+              ) : null}
+              <Button
+                label={allVisibleChecked ? 'Desmarcar todos' : `Marcar todos (${visible.length})`}
+                variant="text"
+                icon="done_all"
+                onPress={toggleAllVisible}
+                style={styles.markAll}
+              />
+            </View>
           }
           renderItem={({ item }) => {
             const checked = selected.has(item.id)
@@ -192,7 +241,10 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   message: { paddingHorizontal: spacing.xl, gap: spacing.lg },
   centerText: { textAlign: 'center' },
-  intro: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  header: { gap: spacing.sm, paddingBottom: spacing.xs },
+  intro: { paddingHorizontal: spacing.lg },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
+  markAll: { alignSelf: 'flex-start', marginLeft: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
