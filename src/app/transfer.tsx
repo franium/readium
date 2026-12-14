@@ -231,7 +231,7 @@ export default function TransferScreen() {
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
         <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={() => router.back()} />
         <Text variant="titleLarge" accessibilityRole="header">
-          Importar y exportar
+          Ajustes
         </Text>
       </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>

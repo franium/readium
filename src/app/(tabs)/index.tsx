@@ -32,10 +32,11 @@ export default function HomeScreen() {
   // Read once per mount: the year only matters at day granularity.
   const [now] = useState(() => Date.now())
   const summary = useMemo(() => homeSummary(books, now), [books, now])
+  const settings = <IconButton icon="settings" accessibilityLabel="Ajustes" onPress={() => router.push('/transfer')} />
 
   if (summary.isEmpty) {
     return (
-      <Screen title="Readium">
+      <Screen title="Readium" trailing={settings}>
         <EmptyState
           icon="auto_stories"
           title="Tu biblioteca empieza aquí"
@@ -55,7 +56,7 @@ export default function HomeScreen() {
   const year = new Date(now).getFullYear()
 
   return (
-    <Screen title="Readium">
+    <Screen title="Readium" trailing={settings}>
       <HomeScroll>
         {current ? (
           <Section

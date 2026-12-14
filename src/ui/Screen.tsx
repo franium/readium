@@ -1,27 +1,21 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import Animated, {
-  interpolate,
   interpolateColor,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  Extrapolation,
   type SharedValue,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from './Text'
 import { motion, spacing, typescale, useTheme } from './theme'
 
-/** M3 medium flexible top app bar: 112dp expanded, collapsing to the 64dp small bar. */
+/** One 64dp row: the headline title on the left, actions on the right. */
 const BAR = 64
-const EXPANDED = 112
-const COLLAPSE = EXPANDED - BAR
-const TITLE_EXPANDED_TOP = BAR + 4
-const TITLE_COLLAPSED_TOP = (BAR - typescale.titleLarge.lineHeight) / 2
-const TITLE_SCALE = typescale.titleLarge.fontSize / typescale.headlineMedium.fontSize
-/** Scroll past the collapse before the bar takes its scrolled-under container colour. */
+const TITLE_TOP = (BAR - typescale.headlineMedium.lineHeight) / 2
+/** Scroll this far before the bar takes its scrolled-under container colour. */
 const SCROLLED_UNDER = 12
 
 type ScreenScroll = {
@@ -51,8 +45,8 @@ type Props = {
 }
 
 /**
- * Edge-to-edge screen with an M3 Expressive flexible top app bar. The bar floats over the
- * content and shrinks with the scroll, so the list below never re-lays out while it moves.
+ * Edge-to-edge screen with a compact top app bar: title and actions share one row, so the
+ * content starts right below. The bar floats over the content and tints once it scrolls under.
  */
 export function Screen({ title, children, trailing, below }: Props) {
   const theme = useTheme()
@@ -65,32 +59,15 @@ export function Screen({ title, children, trailing, below }: Props) {
   })
   const reset = useCallback(() => scrollY.set(withSpring(0, motion.defaultSpatial)), [scrollY])
 
-  const headerHeight = insets.top + (title ? EXPANDED : 0) + belowHeight
+  const headerHeight = insets.top + (title ? BAR : 0) + belowHeight
   const context = useMemo(
     () => ({ inset: headerHeight, onScroll, reset, scrollY }),
     [headerHeight, onScroll, reset, scrollY],
   )
 
-  const bar = useAnimatedStyle(() => {
-    const y = scrollY.get()
-    return {
-      height: headerHeight - (title ? interpolate(y, [0, COLLAPSE], [0, COLLAPSE], Extrapolation.CLAMP) : 0),
-      backgroundColor: interpolateColor(
-        y,
-        [COLLAPSE, COLLAPSE + SCROLLED_UNDER],
-        [theme.surface, theme.surfaceContainer],
-      ),
-    }
-  })
-  const titleStyle = useAnimatedStyle(() => {
-    const progress = interpolate(scrollY.get(), [0, COLLAPSE], [0, 1], Extrapolation.CLAMP)
-    return {
-      transform: [
-        { translateY: (TITLE_COLLAPSED_TOP - TITLE_EXPANDED_TOP) * progress },
-        { scale: 1 + (TITLE_SCALE - 1) * progress },
-      ],
-    }
-  })
+  const bar = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(scrollY.get(), [0, SCROLLED_UNDER], [theme.surface, theme.surfaceContainer]),
+  }))
 
   const onBelowLayout = (event: LayoutChangeEvent) => {
     const height = Math.round(event.nativeEvent.layout.height)
@@ -101,17 +78,14 @@ export function Screen({ title, children, trailing, below }: Props) {
     <ScreenScrollContext.Provider value={context}>
       <View style={[styles.root, { backgroundColor: theme.surface }]}>
         <View style={[styles.flex, { paddingTop: headerHeight }]}>{children}</View>
-        <Animated.View style={[styles.bar, bar]}>
+        <Animated.View style={[styles.bar, { height: headerHeight }, bar]}>
           {title ? (
             <>
-              <Animated.View
-                style={[styles.title, { top: insets.top + TITLE_EXPANDED_TOP }, titleStyle]}
-                pointerEvents="none"
-              >
+              <View style={[styles.title, { top: insets.top + TITLE_TOP }]} pointerEvents="none">
                 <Text variant="headlineMedium" emphasized accessibilityRole="header" numberOfLines={1}>
                   {title}
                 </Text>
-              </Animated.View>
+              </View>
               <View style={[styles.actions, { top: insets.top }]}>{trailing}</View>
             </>
           ) : null}
@@ -130,7 +104,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
-  title: { position: 'absolute', left: spacing.lg, right: spacing.lg, transformOrigin: 'left top' },
+  title: { position: 'absolute', left: spacing.lg, right: spacing.xxl * 3 },
   actions: {
     position: 'absolute',
     right: spacing.xs,
