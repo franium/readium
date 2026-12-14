@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { createHardcoverSession, HardcoverSignedOutError, type HardcoverTokenSet } from './hardcover-session.ts'
+
+const HOUR = 3_600_000
+
+function memoryStore(initial: string | null = null) {
+  let value = initial
+  const writes: (string | null)[] = []
+  return {
+    store: {
+      read: async () => value,
+      write: async (next: string) => {
+        value = next
+        writes.push(next)
+      },
+      clear: async () => {
+        value = null
+        writes.push(null)
+      },
+    },
+    get value() {
+      return value
+    },
+    writes,
+  }
+}
+
+const saved = (tokens: HardcoverTokenSet) => JSON.stringify(tokens)
+
+describe('createHardcoverSession', () => {
+  it('is signed out with nothing stored', async () => {
+    const session = createHardcoverSession({ store: memoryStore().store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
+    assert.equal(await session.accessToken(), null)
+    assert.equal(await session.isConnected(), false)
+  })
+
+  it('saves a new sign-in and hands out its access token while fresh', async () => {
+    const memory = memoryStore()
+    const session = createHardcoverSession({ store: memory.store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
+    await session.save({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 24 * HOUR })
+    assert.equal(await session.accessToken(), 'hc_at_1')
+    assert.equal(await session.isConnected(), true)
+    assert.deepEqual(JSON.parse(memory.value ?? ''), { accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 24 * HOUR })
+  })
+
+  it('refreshes an expiring token once, keeping the rotated refresh token', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: HOUR }))
+    const used: string[] = []
+    const session = createHardcoverSession({
+      store: memory.store,
+      refresh: async (refreshToken) => {
+        used.push(refreshToken)
+        return { accessToken: 'hc_at_2', refreshToken: 'hc_rt_2', expiresAt: 200 * HOUR }
+      },
+      now: () => HOUR - 30_000,
+    })
+    const tokens = await Promise.all([session.accessToken(), session.accessToken(), session.accessToken()])
+    assert.deepEqual(tokens, ['hc_at_2', 'hc_at_2', 'hc_at_2'])
+    assert.deepEqual(used, ['hc_rt_1'])
+    assert.equal(JSON.parse(memory.value ?? '').refreshToken, 'hc_rt_2')
+    assert.equal(await session.accessToken(), 'hc_at_2')
+    assert.deepEqual(used, ['hc_rt_1'])
+  })
+
+  it('forgets the session when Hardcover rejects the refresh token', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 0 }))
+    const session = createHardcoverSession({
+      store: memory.store,
+      refresh: async () => {
+        throw new HardcoverSignedOutError()
+      },
+      now: () => HOUR,
+    })
+    assert.equal(await session.accessToken(), null)
+    assert.equal(memory.value, null)
+    assert.equal(await session.isConnected(), false)
+  })
+
+  it('keeps the session when the refresh fails for another reason, and tries again later', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 0 }))
+    let attempts = 0
+    const session = createHardcoverSession({
+      store: memory.store,
+      refresh: async () => {
+        attempts += 1
+        if (attempts === 1) throw new Error('Network request failed')
+        return { accessToken: 'hc_at_2', refreshToken: 'hc_rt_2', expiresAt: 200 * HOUR }
+      },
+      now: () => HOUR,
+    })
+    await assert.rejects(session.accessToken(), /Network request failed/)
+    assert.equal(JSON.parse(memory.value ?? '').refreshToken, 'hc_rt_1')
+    assert.equal(await session.accessToken(), 'hc_at_2')
+  })
+
+  it('treats an unreadable stored value as signed out', async () => {
+    const memory = memoryStore('{not json')
+    const session = createHardcoverSession({ store: memory.store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
+    assert.equal(await session.accessToken(), null)
+  })
+
+  it('signs out, handing the refresh token over for revocation', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 24 * HOUR }))
+    const session = createHardcoverSession({ store: memory.store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
+    const revoked: string[] = []
+    await session.signOut(async (token) => {
+      revoked.push(token)
+    })
+    assert.deepEqual(revoked, ['hc_rt_1'])
+    assert.equal(memory.value, null)
+  })
+
+  it('still forgets the session when revocation fails', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 24 * HOUR }))
+    const session = createHardcoverSession({ store: memory.store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
+    await assert.rejects(
+      session.signOut(async () => {
+        throw new Error('offline')
+      }),
+      /offline/,
+    )
+    assert.equal(memory.value, null)
+  })
+
+  it('tells listeners when the connection changes', async () => {
+    const memory = memoryStore()
+    const session = createHardcoverSession({ store: memory.store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
+    const seen: boolean[] = []
+    session.subscribe((connected) => seen.push(connected))
+    await session.save({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: HOUR })
+    await session.signOut(async () => {})
+    assert.deepEqual(seen, [true, false])
+  })
+})
