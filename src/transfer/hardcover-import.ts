@@ -52,7 +52,7 @@ function day(value: string | null | undefined): number | null {
   return Number.isNaN(time) ? null : time
 }
 
-const positive = (value: number | null | undefined) => (typeof value === 'number' && value > 0 ? value : null)
+const positive = (value: number | null | undefined) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null)
 
 /** Readium books for the user's Hardcover books being read or already read. */
 export function fromHardcoverLibrary(userBooks: readonly HardcoverUserBook[]): Book[] {
@@ -69,8 +69,9 @@ export function fromHardcoverLibrary(userBooks: readonly HardcoverUserBook[]): B
     const startedAt = day(read?.started_at) ?? (shelf === 'reading' ? addedAt : null)
     const finishedAt = shelf === 'read' ? (day(read?.finished_at) ?? day(userBook.last_read_date)) : null
     const progress = shelf === 'reading' ? positive(read?.progress_pages) : null
-    // Hardcover allows half stars; Readium keeps whole ones.
-    const rating = positive(userBook.rating) ? Math.min(5, Math.max(1, Math.round(userBook.rating as number))) : null
+    // Hardcover allows half stars (a numeric that may arrive as text); Readium keeps whole ones.
+    const stars = positive(Number(userBook.rating))
+    const rating = stars === null ? null : Math.min(5, Math.max(1, Math.round(stars)))
     return [
       {
         id: `hc:${book.id}`,

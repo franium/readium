@@ -87,6 +87,10 @@ describe('fromHardcoverLibrary', () => {
     assert.equal(books.length, 1)
     assert.equal(books[0]?.rating, null)
   })
+
+  it('reads a rating sent as text', () => {
+    assert.equal(fromHardcoverLibrary([{ ...thrones, rating: '3.5' as unknown as number }])[0]?.rating, 4)
+  })
 })
 
 describe('onlyNewBooks', () => {

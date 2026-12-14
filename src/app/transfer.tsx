@@ -192,7 +192,8 @@ export default function TransferScreen() {
       if (!token) throw new HardcoverSignedOutError()
       const imported = fromHardcoverLibrary(await fetchHardcoverLibrary((url, init) => fetch(url, init), token))
       const { added } = library.merge(onlyNewBooks(imported, library.getSnapshot()))
-      const already = imported.length - added
+      // Hardcover may hold one book twice: count each book once.
+      const already = onlyNewBooks(imported, []).length - added
       if (imported.length === 0) return 'No hay libros leyendo ni leídos en tu Hardcover.'
       return [
         added > 0 ? `Añadidos ${books(added)} desde Hardcover.` : 'No había libros nuevos en Hardcover.',
