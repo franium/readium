@@ -115,16 +115,6 @@ export default function LibraryScreen() {
   return (
     <Screen
       title="Mis libros"
-      trailing={
-        // A labelled action: a bare ⇅ icon next to the sort chips read as "sort".
-        <Button
-          label="Importar"
-          variant="text"
-          icon="import_export"
-          accessibilityHint="Abre Importar y exportar"
-          onPress={() => router.push('/transfer')}
-        />
-      }
       below={
         <View style={styles.group}>
           <Tabs

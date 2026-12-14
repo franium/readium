@@ -37,6 +37,7 @@ export type IconName =
   | 'flag'
   | 'sort'
   | 'arrow_drop_down'
+  | 'settings'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {
