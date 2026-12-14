@@ -108,13 +108,9 @@ export default function HardcoverImportScreen() {
     })
   }
 
-  const importSelected = () => {
-    if (state.kind !== 'ready') return
+  const importBooks = (books: readonly Book[]) => {
     // Check again against the library as it is now: never touch a book already saved.
-    const chosen = onlyNewBooks(
-      state.books.filter((book) => selected.has(book.id)),
-      library.getSnapshot(),
-    )
+    const chosen = onlyNewBooks(books, library.getSnapshot())
     const { added } = library.merge(chosen)
     haptic.confirm()
     showSnackbar(added === 1 ? 'Añadido 1 libro desde Hardcover.' : `Añadidos ${added} libros desde Hardcover.`)
@@ -177,13 +173,20 @@ export default function HardcoverImportScreen() {
                   ) : null}
                 </ScrollView>
               ) : null}
-              <Button
-                label={allVisibleChecked ? 'Desmarcar todos' : `Marcar todos (${visible.length})`}
-                variant="text"
-                icon="done_all"
-                onPress={toggleAllVisible}
-                style={styles.markAll}
-              />
+              <View style={styles.actions}>
+                <Button
+                  label={`Importar todos (${visible.length})`}
+                  variant="tonal"
+                  icon="add"
+                  onPress={() => importBooks(visible)}
+                />
+                <Button
+                  label={allVisibleChecked ? 'Desmarcar todos' : 'Marcar todos'}
+                  variant="text"
+                  icon="done_all"
+                  onPress={toggleAllVisible}
+                />
+              </View>
             </View>
           }
           renderItem={({ item }) => {
@@ -227,7 +230,7 @@ export default function HardcoverImportScreen() {
             label={count === 1 ? 'Importar 1 libro' : `Importar ${count} libros`}
             icon="add"
             size="large"
-            onPress={importSelected}
+            onPress={() => importBooks(all.filter((book) => selected.has(book.id)))}
           />
         </View>
       ) : null}
@@ -250,7 +253,7 @@ const styles = StyleSheet.create({
   header: { gap: spacing.sm, paddingBottom: spacing.xs },
   intro: { paddingHorizontal: spacing.lg },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
-  markAll: { alignSelf: 'flex-start', marginLeft: spacing.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
