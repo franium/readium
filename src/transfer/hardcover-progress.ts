@@ -80,7 +80,7 @@ export class HardcoverScopeError extends Error {
   }
 }
 
-type FetchLike = (
+export type FetchLike = (
   url: string,
   init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>
@@ -113,14 +113,15 @@ type UserBook = {
   book?: {
     title?: string | null
     pages?: number | null
-    cached_contributors?: { author?: { name?: string | null } | null; contribution?: string | null }[] | null
+    cached_contributors?: HardcoverContributor[] | null
     editions?: { isbn_13?: string | null; isbn_10?: string | null }[]
   } | null
   edition?: Pages
   user_book_reads?: { progress_pages?: number | null; edition?: Pages }[]
 }
 
-async function graphql<T>(fetchFn: FetchLike, token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+/** One GraphQL request to Hardcover with the user's token. */
+export async function graphql<T>(fetchFn: FetchLike, token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await fetchFn(HARDCOVER, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
@@ -132,14 +133,30 @@ async function graphql<T>(fetchFn: FetchLike, token: string, query: string, vari
   return body.data
 }
 
+/** The signed-in user's Hardcover id (`read:me:content`, no email). */
+export async function hardcoverUserId(fetchFn: FetchLike, token: string): Promise<number> {
+  const { me } = await graphql<{ me?: { id?: number }[] | { id?: number } }>(fetchFn, token, ME_QUERY)
+  const userId = (Array.isArray(me) ? me[0] : me)?.id
+  if (typeof userId !== 'number') throw new Error('Hardcover returned no user')
+  return userId
+}
+
+export type HardcoverContributor = { author?: { name?: string | null } | null; contribution?: string | null }
+
+/** Credited authors only: translators and narrators would make title matching too loose. */
+export function creditedAuthors(contributors: readonly HardcoverContributor[] | null | undefined): string[] {
+  return (contributors ?? [])
+    .filter((c) => !c.contribution || /^author$/i.test(c.contribution))
+    .map((c) => c.author?.name)
+    .filter((name): name is string => typeof name === 'string' && name.length > 0)
+}
+
 /**
  * The books the signed-in user is reading in Hardcover, with the page reached in the current read and
  * which of these ISBN-13s their editions carry. Read-only: nothing is written to Hardcover.
  */
 export async function fetchHardcoverReading(fetchFn: FetchLike, token: string, isbns: readonly string[]): Promise<HardcoverReading[]> {
-  const { me } = await graphql<{ me?: { id?: number }[] | { id?: number } }>(fetchFn, token, ME_QUERY)
-  const userId = (Array.isArray(me) ? me[0] : me)?.id
-  if (typeof userId !== 'number') throw new Error('Hardcover returned no user')
+  const userId = await hardcoverUserId(fetchFn, token)
   const isbn10 = isbns.map(isbn10From13).filter((isbn): isbn is string => isbn !== null)
   const { user_books: userBooks = [] } = await graphql<{ user_books?: UserBook[] }>(fetchFn, token, READING_QUERY, {
     user_id: userId,
@@ -152,11 +169,7 @@ export async function fetchHardcoverReading(fetchFn: FetchLike, token: string, i
     const editionIsbns = (userBook.book?.editions ?? [])
       .flatMap((edition) => [edition.isbn_13, toIsbn13(edition.isbn_10)])
       .filter((isbn): isbn is string => typeof isbn === 'string' && isbn.length === 13)
-    // Credited authors only: translators and narrators would make title matching too loose.
-    const authors = (userBook.book?.cached_contributors ?? [])
-      .filter((c) => !c.contribution || /^author$/i.test(c.contribution))
-      .map((c) => c.author?.name)
-      .filter((name): name is string => typeof name === 'string' && name.length > 0)
+    const authors = creditedAuthors(userBook.book?.cached_contributors)
     return [
       {
         isbns: [...new Set(editionIsbns)],

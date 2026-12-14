@@ -1,0 +1,22 @@
+Objective: a button that adds to Readium the books Readest syncs to Hardcover (reading and read) that Readium does not have yet.
+Branch: feat/hardcover-import · Delivery: ask-on-risk · Test runner: `pnpm test` (node --test), plus `pnpm typecheck` and `pnpm lint`.
+
+## Specs
+
+- S1 — "tendriamos que tener un boton para añadir directamente los libros de Readest si es que no se añaden ya": a button in "Importar y exportar" (Hardcover section) adds Hardcover books with status Currently Reading (2) → "Leyendo" and Read (3) → "Leídos". Want to Read (1) is not imported: Readest never sets it.
+- S2 — Only adds: a book Readium already has (same id, same ISBN, or same title and first author via `findDuplicate`) is skipped and never modified.
+- S3 — Imported data: title, credited authors, cover, year, pages, description, ISBN-13; reading books keep their start date and current page; read books keep their finish date (read's `finished_at`, else `last_read_date`); rating rounded to Readium's whole stars (assumption: Hardcover allows halves).
+- S4 — Runs only when tapped; read-only on Hardcover; needs the library permission (reconnect otherwise). Reports how many books were added and how many were already there.
+- S5 — Known limit, accepted by the user earlier: Hardcover does not record which books came from Readest, so its whole read history is imported.
+
+## Tasks
+
+- T1 — S2, S3 — inline — pure mapping `fromHardcoverLibrary` + `onlyNewBooks` (also dedupes Hardcover's duplicate records) + client `fetchHardcoverLibrary`; RED→GREEN — done
+- T2 — S1, S4 — inline — "Importar libros de Hardcover" button (only with the library permission), report, error texts — done
+- T3 — S1–S5 — inline — on device — pending
+
+## Log
+
+- L1 (2026-12-14) — "Podemos añadir tambien los libros que hemos leido en Readest?" → explained Readest sets status 3 at 100 % and that Hardcover cannot tell Readest books apart; proposed automatic move of existing books + manual import button. User weighed Hardcover vs Readium: "Sigamos mejor con Readium". Then: "Si. Y tendriamos que tener un boton para añadir directamente los libros de Readest si es que no se añaden ya" (also agreeing to an on-device quality pass next).
+- L2 — Risk: item 1 (writes many books into the stored library). Independent verifier required.
+- L3 — 214/214 tests, typecheck and lint clean. Shared helpers (`graphql`, `hardcoverUserId`, `creditedAuthors`) now exported from hardcover-progress.ts instead of duplicated. On-device dry run blocked: phone locked (PIN).
