@@ -15,7 +15,8 @@
 #                                          Play Console (Users and permissions) with "Release to
 #                                          testing tracks". With it, every build is also uploaded
 #                                          to Play.
-#   3. Optional repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#   3. Repository variables (Settings -> Secrets and variables -> Actions -> Variables):
+#        EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID  Web OAuth client ID for Google Drive sign-in (required for Drive)
 #        PLAY_TRACK           Play track to upload to (default: internal)
 #        PLAY_RELEASE_STATUS  draft (default; required while the app has never been published)
 #                             or completed once the app is live on Play
@@ -124,6 +125,8 @@ jobs:
           # Inlined by Metro when Gradle bundles the JS. Optional: without it,
           # Google Books search falls back to the anonymous quota.
           EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY }}
+          # Web OAuth client of the Drive backup's Google Cloud project (not secret).
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
         run: ./gradlew bundleRelease --no-daemon
 
       - name: Ensure the bundle is not debug-signed
