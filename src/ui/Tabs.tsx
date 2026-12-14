@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View, type LayoutRectangle } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { haptic } from './haptics'
 import { Text } from './Text'
 import { motion, spacing, useTheme } from './theme'
@@ -20,10 +20,11 @@ const INDICATOR_MIN_WIDTH = 24
 
 /**
  * M3 primary tabs: equal-width tabs over a full-width divider. The indicator slides under the
- * selected label on a spatial spring and keeps the label's width.
+ * selected label on a spatial spring (instant under reduced motion) and keeps the label's width.
  */
 export function Tabs<T extends string>({ options, value, onChange, accessibilityLabel }: Props<T>) {
   const theme = useTheme()
+  const reduceMotion = useReducedMotion()
   const [tabs, setTabs] = useState<Record<string, LayoutRectangle>>({})
   const [labels, setLabels] = useState<Record<string, LayoutRectangle>>({})
   const x = useSharedValue(0)
@@ -37,8 +38,9 @@ export function Tabs<T extends string>({ options, value, onChange, accessibility
 
   useEffect(() => {
     if (targetX === null || targetWidth === null) return
-    if (!placed.get()) {
-      // First layout: appear in place instead of sliding in from the left edge.
+    // First layout appears in place instead of sliding in from the left edge;
+    // under reduced motion the indicator always jumps.
+    if (!placed.get() || reduceMotion) {
       x.set(targetX)
       width.set(targetWidth)
       placed.set(true)
@@ -46,7 +48,7 @@ export function Tabs<T extends string>({ options, value, onChange, accessibility
     }
     x.set(withSpring(targetX, motion.defaultSpatial))
     width.set(withSpring(targetWidth, motion.defaultSpatial))
-  }, [targetX, targetWidth, x, width, placed])
+  }, [targetX, targetWidth, reduceMotion, x, width, placed])
 
   const indicator = useAnimatedStyle(() => ({
     opacity: placed.get() ? 1 : 0,

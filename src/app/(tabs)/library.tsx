@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import {
   BOOK_SORT_LABEL,
@@ -19,6 +20,7 @@ import { useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { FilterChip } from '@/ui/FilterChip'
+import { haptic } from '@/ui/haptics'
 import type { IconName } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { enterFromSide } from '@/ui/motion'
@@ -46,6 +48,11 @@ const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
     body: 'Los libros que marques como leídos aparecerán aquí con tu puntuación.',
   },
 }
+
+/** Horizontal travel before the swipe claims the touch, and the distance or speed that changes shelf. */
+const SWIPE_SLOP = 16
+const SWIPE_DISTANCE = 64
+const SWIPE_VELOCITY = 500
 
 function isShelf(value: unknown): value is Shelf {
   return typeof value === 'string' && (SHELVES as readonly string[]).includes(value)
@@ -82,6 +89,29 @@ export default function LibraryScreen() {
   )
   const empty = EMPTY[shelf]
 
+  const selectShelf = (next: Shelf) =>
+    setSelected({ shelf: next, direction: SHELVES.indexOf(next) > SHELVES.indexOf(shelf) ? 'forward' : 'back' })
+
+  // Horizontal swipe over the list moves to the neighbouring shelf; vertical drags stay with the list.
+  const swipe = usePanGesture({
+    runOnJS: true,
+    activeOffsetX: [-SWIPE_SLOP, SWIPE_SLOP],
+    failOffsetY: [-SWIPE_SLOP, SWIPE_SLOP],
+    onDeactivate: (event) => {
+      if (event.canceled) return
+      const step =
+        event.translationX < -SWIPE_DISTANCE || event.velocityX < -SWIPE_VELOCITY
+          ? 1
+          : event.translationX > SWIPE_DISTANCE || event.velocityX > SWIPE_VELOCITY
+            ? -1
+            : 0
+      const next = SHELVES[SHELVES.indexOf(shelf) + step]
+      if (step === 0 || next === undefined) return
+      haptic.tick()
+      selectShelf(next)
+    },
+  })
+
   return (
     <Screen
       title="Mis libros"
@@ -93,9 +123,7 @@ export default function LibraryScreen() {
         <Tabs
           accessibilityLabel="Estante"
           value={shelf}
-          onChange={(next) =>
-            setSelected({ shelf: next, direction: SHELVES.indexOf(next) > SHELVES.indexOf(shelf) ? 'forward' : 'back' })
-          }
+          onChange={selectShelf}
           options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], count: counts[value] }))}
         />
       </View>
@@ -117,46 +145,48 @@ export default function LibraryScreen() {
           </ScrollView>
         </View>
       ) : null}
-      <Animated.View key={shelf} entering={enterFromSide(direction)} style={styles.flex}>
-        {visible.length === 0 && searching ? (
-          <EmptyState
-            icon="search"
-            title="Nada coincide"
-            body={`No hay libros en ${SHELF_LABEL[shelf]} con “${query.trim()}”. Mira los otros estantes o prueba con otro nombre.`}
-          />
-        ) : visible.length === 0 ? (
-          <EmptyState
-            icon={empty.icon}
-            title={empty.title}
-            body={empty.body}
-            action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.navigate('/search')} />}
-          />
-        ) : (
-          <FlatList
-            data={visible}
-            keyExtractor={(item) => item.id}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={styles.list}
-            renderItem={({ item }) => {
-              const progress = item.shelf === 'reading' ? readingProgress(item) : null
-              return (
-                <BookRow
-                  book={item}
-                  onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
-                  meta={
-                    progress !== null ? (
-                      <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />
-                    ) : item.rating !== null ? (
-                      <RatingStars value={item.rating} size={16} />
-                    ) : null
-                  }
-                />
-              )
-            }}
-          />
-        )}
-      </Animated.View>
+      <GestureDetector gesture={swipe}>
+        <Animated.View key={shelf} entering={enterFromSide(direction)} style={styles.flex}>
+          {visible.length === 0 && searching ? (
+            <EmptyState
+              icon="search"
+              title="Nada coincide"
+              body={`No hay libros en ${SHELF_LABEL[shelf]} con “${query.trim()}”. Mira los otros estantes o prueba con otro nombre.`}
+            />
+          ) : visible.length === 0 ? (
+            <EmptyState
+              icon={empty.icon}
+              title={empty.title}
+              body={empty.body}
+              action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.navigate('/search')} />}
+            />
+          ) : (
+            <FlatList
+              data={visible}
+              keyExtractor={(item) => item.id}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={styles.list}
+              renderItem={({ item }) => {
+                const progress = item.shelf === 'reading' ? readingProgress(item) : null
+                return (
+                  <BookRow
+                    book={item}
+                    onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
+                    meta={
+                      progress !== null ? (
+                        <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />
+                      ) : item.rating !== null ? (
+                        <RatingStars value={item.rating} size={16} />
+                      ) : null
+                    }
+                  />
+                )
+              }}
+            />
+          )}
+        </Animated.View>
+      </GestureDetector>
     </Screen>
   )
 }
