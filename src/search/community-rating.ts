@@ -23,7 +23,13 @@ const HARDCOVER_QUERY = `query RatingByIsbn($isbn: String!) {
   }
 }`
 
-type GoogleInfo = { volumeInfo?: { averageRating?: number; ratingsCount?: number } }
+// Fallback when the edition is missing or has too few votes (translations often do): search the
+// work by title and author. Hardcover indexes other-language titles as alternative_titles.
+const HARDCOVER_SEARCH = `query RatingBySearch($query: String!) {
+  search(query: $query, query_type: "Book", per_page: 10, page: 1) { results }
+}`
+
+type GoogleInfo ={ volumeInfo?: { averageRating?: number; ratingsCount?: number } }
 type OpenLibraryRatings = { summary?: { average?: number | null; count?: number } }
 type HardcoverResponse = { data?: { editions?: { book?: { rating?: number | null; ratings_count?: number | null } | null }[] } }
 
@@ -47,6 +53,45 @@ export function fromHardcover(body: HardcoverResponse | null | undefined): Commu
   const count = book?.ratings_count
   if (typeof average !== 'number' || typeof count !== 'number' || count < MIN_VOTES) return null
   return { average, count, source: 'Hardcover' }
+}
+
+type HardcoverHit = {
+  document?: { title?: string; alternative_titles?: string[]; author_names?: string[]; rating?: number | null; ratings_count?: number | null }
+}
+type HardcoverSearchResponse = { data?: { search?: { results?: { hits?: HardcoverHit[] } | null } | null } }
+
+/** Lowercase, no accents, no subtitle or "(Saga 1)" suffix: "Amanecer rojo (Amanecer rojo 1)" → "amanecer rojo". */
+export function normalizeTitle(title: string): string {
+  const main = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\(.*?\)|\[.*?\]/g, ' ')
+    .split(/[:.]/)[0] ?? ''
+  return main.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+}
+
+/**
+ * The most voted search hit that is this book: same author and the title matches its title or one of
+ * its alternative titles. Anything looser would pick another book by the same author.
+ */
+export function fromHardcoverSearch(body: HardcoverSearchResponse | null | undefined, book: Pick<BookInfo, 'title' | 'authors'>): CommunityRating | null {
+  const title = normalizeTitle(book.title)
+  const authors = book.authors.map(normalizeTitle).filter(Boolean)
+  if (!title || authors.length === 0) return null
+  let best: CommunityRating | null = null
+  for (const hit of body?.data?.search?.results?.hits ?? []) {
+    const doc = hit.document
+    if (!doc) continue
+    const titles = [doc.title ?? '', ...(doc.alternative_titles ?? [])].map(normalizeTitle)
+    const docAuthors = (doc.author_names ?? []).map(normalizeTitle)
+    if (!titles.includes(title) || !docAuthors.some((a) => authors.includes(a))) continue
+    const average = doc.rating
+    const count = doc.ratings_count
+    if (typeof average !== 'number' || typeof count !== 'number' || count < MIN_VOTES) continue
+    if (!best || count > best.count) best = { average, count, source: 'Hardcover' }
+  }
+  return best
 }
 
 /** The sources rate different readers, so their averages are not mixed: the one with more votes wins. */
@@ -101,24 +146,35 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
     return fromOpenLibrary((await json(`${OPEN_LIBRARY}/works/${workId}/ratings.json`, signal)) as OpenLibraryRatings)
   }
 
-  async function hardcover(token: string, isbn: string, signal?: AbortSignal): Promise<CommunityRating | null> {
+  async function hardcoverQuery(token: string, query: string, variables: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
     const body = (await json(HARDCOVER, signal, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ query: HARDCOVER_QUERY, variables: { isbn } }),
-    })) as HardcoverResponse & { errors?: unknown }
+      body: JSON.stringify({ query, variables }),
+    })) as { errors?: unknown }
     // GraphQL reports failures (expired token, missing scope) with a 200 and an errors list.
     if (body.errors) throw new Error('Hardcover rejected the rating lookup')
-    return fromHardcover(body)
+    return body
+  }
+
+  async function hardcover(token: string, book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
+    if (book.isbn) {
+      const byIsbn = fromHardcover((await hardcoverQuery(token, HARDCOVER_QUERY, { isbn: book.isbn }, signal)) as HardcoverResponse)
+      if (byIsbn) return byIsbn
+    }
+    const author = book.authors[0]
+    if (!author || !book.title) return null
+    const query = `${normalizeTitle(book.title)} ${author}`
+    return fromHardcoverSearch((await hardcoverQuery(token, HARDCOVER_SEARCH, { query }, signal)) as HardcoverSearchResponse, book)
   }
 
   return {
     async lookup(book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
-      const token = book.isbn && options.hardcover ? await options.hardcover.accessToken().catch(() => null) : null
+      const token = options.hardcover ? await options.hardcover.accessToken().catch(() => null) : null
       const key = token ? `${book.id}|hardcover` : book.id
       if (cache.has(key)) return cache.get(key) ?? null
       const lookups = [google(book, signal), openLibrary(book, signal)]
-      if (token && book.isbn) lookups.push(hardcover(token, book.isbn, signal))
+      if (token) lookups.push(hardcover(token, book, signal))
       const settled = await Promise.allSettled(lookups)
       if (signal?.aborted) throw Object.assign(new Error('Rating lookup aborted'), { name: 'AbortError' })
       const rating = pickRating(settled.map((r) => (r.status === 'fulfilled' ? r.value : null)))
