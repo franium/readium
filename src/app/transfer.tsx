@@ -9,7 +9,9 @@ import { BackupError, backupFileName, parseBackup, serializeBackup } from '@/tra
 import { createDriveClient, DriveError } from '@/transfer/drive'
 import { DRIVE_KEYS, driveStatus, runDriveBackup } from '@/transfer/drive-backup'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
-import { pickTextFile, shareTextFile } from '@/transfer/files'
+import { EpubError, epubBook, readEpubMetadata } from '@/transfer/epub'
+import { pickFiles, pickTextFile, shareTextFile } from '@/transfer/files'
+import { onlyNewBooks } from '@/transfer/hardcover-import'
 import { connectHardcover, disconnectHardcover, useHardcoverStatus } from '@/search/hardcover-auth'
 import { connectGoogleDrive, disconnectGoogleDrive, DriveNotConnectedError, googleDriveAuth } from '@/transfer/google-drive-auth'
 import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
@@ -23,9 +25,11 @@ import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 
 const CSV_TYPES = ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain', 'application/octet-stream']
+// Some file managers report EPUBs as generic binaries.
+const EPUB_TYPES = ['application/epub+zip', 'application/octet-stream']
 const JSON_TYPES = ['application/json', 'text/plain', 'application/octet-stream']
 
-type Busy = 'goodreads' | 'export' | 'restore' | 'drive' | 'hardcover' | null
+type Busy = 'epub' | 'goodreads' | 'export' | 'restore' | 'drive' | 'hardcover' | null
 
 function books(count: number, adjective = ''): string {
   const one = count === 1
@@ -179,6 +183,43 @@ export default function TransferScreen() {
         : null,
     )
 
+  const importEpubFiles = () =>
+    run('epub', async () => {
+      const files = await pickFiles(EPUB_TYPES)
+      if (files === null) return null
+      const now = Date.now()
+      const read = []
+      let unreadable = 0
+      // One file at a time: only its package file is inflated, then its bytes are released.
+      for (const file of files) {
+        try {
+          read.push(epubBook(readEpubMetadata(await file.bytes()), now))
+        } catch (error) {
+          if (__DEV__ && !(error instanceof EpubError)) console.warn('EPUB import failed:', file.name, error)
+          unreadable += 1
+        }
+      }
+      const fresh = onlyNewBooks(read, library.getSnapshot())
+      const { added } = library.merge(fresh)
+      if (added > 0) {
+        void fillDetailsInBackground(
+          library,
+          fresh.map((book) => book.id),
+        ).then((filled) => {
+          if (filled > 0) showSnackbar(`Portadas y sinopsis completadas en ${books(filled)}.`)
+        })
+      }
+      const already = read.length - added
+      return [
+        added > 0 ? `Añadidos ${books(added)} a Por leer.` : 'No se añadió ningún libro.',
+        already > 0 ? `${books(already)} ya estaban en tu biblioteca o repetidos.` : null,
+        unreadable > 0 ? `${unreadable === 1 ? '1 archivo no era' : `${unreadable} archivos no eran`} un EPUB válido.` : null,
+        added > 0 ? 'Buscando portadas y sinopsis en segundo plano.' : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    })
+
   const disconnectHardcoverAccount = () =>
     run('hardcover', async () => {
       await disconnectHardcover()
@@ -208,6 +249,14 @@ export default function TransferScreen() {
           busy={busy === 'goodreads'}
         >
           <Button label="Elegir archivo CSV" icon="add" onPress={importGoodreads} />
+        </Section>
+
+        <Section
+          title="Desde archivos EPUB"
+          body="Elige los archivos EPUB de los libros que tienes en Readest u otro lector (por ejemplo, en Descargas). Se añaden a Por leer con el título y el autor que trae cada archivo. El archivo no se copia: Readium solo lee su ficha."
+          busy={busy === 'epub'}
+        >
+          <Button label="Elegir archivos EPUB" icon="add" onPress={importEpubFiles} />
         </Section>
 
         <Section
