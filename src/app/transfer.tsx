@@ -10,6 +10,7 @@ import { createDriveClient, DriveError } from '@/transfer/drive'
 import { DRIVE_KEYS, driveStatus, runDriveBackup } from '@/transfer/drive-backup'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
+import { connectHardcover, disconnectHardcover, useHardcoverConnected } from '@/search/hardcover-auth'
 import { connectGoogleDrive, disconnectGoogleDrive, DriveNotConnectedError, googleDriveAuth } from '@/transfer/google-drive-auth'
 import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
 import { Button } from '@/ui/Button'
@@ -24,7 +25,7 @@ import { radius, spacing, useTheme } from '@/ui/theme'
 const CSV_TYPES = ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain', 'application/octet-stream']
 const JSON_TYPES = ['application/json', 'text/plain', 'application/octet-stream']
 
-type Busy = 'goodreads' | 'export' | 'restore' | 'drive' | null
+type Busy = 'goodreads' | 'export' | 'restore' | 'drive' | 'hardcover' | null
 
 function books(count: number, adjective = ''): string {
   const one = count === 1
@@ -44,6 +45,7 @@ export default function TransferScreen() {
   const [report, setReport] = useState<string | null>(null)
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
+  const hardcoverConnected = useHardcoverConnected()
 
   const run = async (kind: Exclude<Busy, null>, task: () => Promise<string | null>) => {
     setBusy(kind)
@@ -170,6 +172,17 @@ export default function TransferScreen() {
       return 'Google Drive desconectado. La copia que ya estaba en tu Drive sigue ahí.'
     })
 
+  const connectHardcoverAccount = () =>
+    run('hardcover', async () =>
+      (await connectHardcover()) ? 'Hardcover conectado. Las fichas de tus libros mostrarán también sus valoraciones.' : null,
+    )
+
+  const disconnectHardcoverAccount = () =>
+    run('hardcover', async () => {
+      await disconnectHardcover()
+      return 'Hardcover desconectado.'
+    })
+
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
@@ -233,6 +246,22 @@ export default function TransferScreen() {
             </View>
           ) : (
             <Button label="Conectar Google Drive" icon="cloud_upload" onPress={connectDrive} />
+          )}
+        </Section>
+
+        <Section
+          title="Valoraciones de Hardcover"
+          body={
+            hardcoverConnected
+              ? 'Conectado. Las fichas de libros con ISBN muestran la valoración de los lectores de Hardcover cuando tiene más votos que Google Books u Open Library.'
+              : 'Google Books y Open Library tienen pocas valoraciones. Conecta tu cuenta de Hardcover para ver las de su comunidad. Readium solo lee el catálogo: no ve ni cambia tu biblioteca de Hardcover.'
+          }
+          busy={busy === 'hardcover' || hardcoverConnected === null}
+        >
+          {hardcoverConnected ? (
+            <Button label="Desconectar" variant="text" onPress={disconnectHardcoverAccount} style={styles.alignStart} />
+          ) : (
+            <Button label="Conectar Hardcover" icon="star" onPress={connectHardcoverAccount} />
           )}
         </Section>
       </ScrollView>
