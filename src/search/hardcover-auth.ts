@@ -66,7 +66,10 @@ export async function connectHardcover(): Promise<boolean> {
   // promptAsync rejects a response whose state does not match the request.
   const result = await request.promptAsync(DISCOVERY)
   if (result.type !== 'success') {
-    if (result.type === 'error') throw result.error ?? new Error('Hardcover sign-in failed')
+    // Denying consent is the user's choice, not a failure.
+    if (result.type === 'error' && result.params.error !== 'access_denied') {
+      throw result.error ?? new Error('Hardcover sign-in failed')
+    }
     return false
   }
   // RFC 9207: the code must come from Hardcover itself, not from another server answering on our redirect.

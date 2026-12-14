@@ -40,23 +40,37 @@ function parse(value: string | null): HardcoverTokenSet | null {
 export function createHardcoverSession({ store, refresh, now }: Deps) {
   const listeners = new Set<(connected: boolean) => void>()
   let pending: Promise<string | null> | null = null
+  // The newest tokens, kept in memory too: if the keystore write fails, the rotated refresh token survives.
+  let latest: HardcoverTokenSet | null | undefined
+  // Bumped by save and signOut, so a refresh that started before them never writes its tokens back.
+  let generation = 0
+
+  const read = async () => (latest !== undefined ? latest : parse(await store.read()))
 
   const notify = (connected: boolean) => listeners.forEach((listener) => listener(connected))
 
   async function currentAccessToken(): Promise<string | null> {
-    const tokens = parse(await store.read())
-    if (!tokens) return null
+    const started = generation
+    const tokens = await read()
+    if (started !== generation || !tokens) return null
     if (tokens.expiresAt - EXPIRY_MARGIN_MS > now()) return tokens.accessToken
+    let next: HardcoverTokenSet
     try {
-      const next = await refresh(tokens.refreshToken)
-      await store.write(JSON.stringify(next))
-      return next.accessToken
+      next = await refresh(tokens.refreshToken)
     } catch (error) {
       if (!(error instanceof HardcoverSignedOutError)) throw error
+      if (started !== generation) return null
+      latest = null
       await store.clear()
       notify(false)
       return null
     }
+    if (started !== generation) return null
+    latest = next
+    await store.write(JSON.stringify(next)).catch(() => {
+      // The memory copy keeps the session usable until the app restarts.
+    })
+    return next.accessToken
   }
 
   return {
@@ -69,12 +83,13 @@ export function createHardcoverSession({ store, refresh, now }: Deps) {
     },
 
     async isConnected(): Promise<boolean> {
-      return parse(await store.read()) !== null
+      return (await read()) !== null
     },
 
     /** Stores the tokens of a completed sign-in. */
     async save(tokens: HardcoverTokenSet): Promise<void> {
-      await pending?.catch(() => null)
+      generation += 1
+      latest = tokens
       await store.write(JSON.stringify(tokens))
       notify(true)
     },
@@ -82,7 +97,9 @@ export function createHardcoverSession({ store, refresh, now }: Deps) {
     /** Forgets the session; `revoke` receives the refresh token so Hardcover can end it too. */
     async signOut(revoke: (refreshToken: string) => Promise<void>): Promise<void> {
       await pending?.catch(() => null)
-      const tokens = parse(await store.read())
+      const tokens = await read()
+      generation += 1
+      latest = null
       try {
         if (tokens) await revoke(tokens.refreshToken)
       } finally {

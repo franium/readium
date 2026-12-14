@@ -132,4 +132,63 @@ describe('createHardcoverSession', () => {
     await session.signOut(async () => {})
     assert.deepEqual(seen, [true, false])
   })
+
+  it('does not bring the session back when a refresh finishes after signing out', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 0 }))
+    let finishRefresh: (tokens: HardcoverTokenSet) => void = () => {}
+    let startedRefresh: () => void = () => {}
+    const refreshing = new Promise<void>((resolve) => (startedRefresh = resolve))
+    let startedRevoke: () => void = () => {}
+    const revoking = new Promise<void>((resolve) => (startedRevoke = resolve))
+    const session = createHardcoverSession({
+      store: memory.store,
+      refresh: () =>
+        new Promise((resolve) => {
+          finishRefresh = resolve
+          startedRefresh()
+        }),
+      now: () => HOUR,
+    })
+    let finishRevoke: () => void = () => {}
+    const signingOut = session.signOut(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRevoke = resolve
+          startedRevoke()
+        }),
+    )
+    await revoking
+    const lookup = session.accessToken()
+    await Promise.race([refreshing, lookup])
+    finishRefresh({ accessToken: 'hc_at_2', refreshToken: 'hc_rt_2', expiresAt: 200 * HOUR })
+    finishRevoke()
+    await signingOut
+    assert.equal(await lookup, null)
+    assert.equal(memory.value, null)
+    assert.equal(await session.isConnected(), false)
+  })
+
+  it('keeps the rotated refresh token in memory when the keystore write fails', async () => {
+    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 0 }))
+    const used: string[] = []
+    let clock = HOUR
+    const failing = {
+      ...memory.store,
+      write: async () => {
+        throw new Error('keystore unavailable')
+      },
+    }
+    const session = createHardcoverSession({
+      store: failing,
+      refresh: async (refreshToken) => {
+        used.push(refreshToken)
+        return { accessToken: `hc_at_${used.length + 1}`, refreshToken: `hc_rt_${used.length + 1}`, expiresAt: clock + HOUR }
+      },
+      now: () => clock,
+    })
+    assert.equal(await session.accessToken(), 'hc_at_2')
+    clock += 2 * HOUR
+    assert.equal(await session.accessToken(), 'hc_at_3')
+    assert.deepEqual(used, ['hc_rt_1', 'hc_rt_2'])
+  })
 })
