@@ -4,10 +4,11 @@ import * as SecureStore from 'expo-secure-store'
 import { createHardcoverSession, HardcoverSignedOutError, type HardcoverTokenSet } from './hardcover-session'
 
 // A public client: the id ships with the app and is not a secret. Registered as a native app with
-// only the catalog read scopes, and with the Device Authorization Grant turned off.
+// read-only scopes (catalog, library, user id), and with the Device Authorization Grant turned off.
 const CLIENT_ID = 'ac106459-1b3f-4e68-9070-2d62fc5c40f1'
 const REDIRECT_URI = 'readium://oauth/hardcover'
-const SCOPES = ['read:catalog:search', 'read:catalog:data']
+// Catalog for ratings; library and user id (no email) to bring reading progress, read-only.
+const SCOPES = ['read:catalog:search', 'read:catalog:data', 'read:library', 'read:me:content']
 const ISSUER = 'https://api.hardcover.app'
 const DISCOVERY = {
   authorizationEndpoint: 'https://hardcover.app/oauth2/authorize',
@@ -21,7 +22,12 @@ function toTokenSet(response: TokenResponse, previousRefreshToken?: string): Har
   if (!refreshToken) throw new Error('Hardcover returned no refresh token')
   // Hardcover access tokens last a week; assume a day if the expiry is ever missing.
   const expiresIn = response.expiresIn ?? 86_400
-  return { accessToken: response.accessToken, refreshToken, expiresAt: (response.issuedAt + expiresIn) * 1000 }
+  return {
+    accessToken: response.accessToken,
+    refreshToken,
+    expiresAt: (response.issuedAt + expiresIn) * 1000,
+    ...(response.scope ? { scope: response.scope } : {}),
+  }
 }
 
 const isRejectedGrant = (error: unknown) =>

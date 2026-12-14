@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { isbnFromBarcode, toIsbn13 } from './isbn.ts'
+import { isbn10From13, isbnFromBarcode, toIsbn13 } from './isbn.ts'
 
 describe('isbnFromBarcode', () => {
   it('accepts EAN-13 book barcodes (978 and 979) with a valid check digit', () => {
@@ -26,5 +26,19 @@ describe('toIsbn13', () => {
     assert.equal(toIsbn13('0441013598'), null)
     assert.equal(toIsbn13('9780441013594'), null)
     assert.equal(toIsbn13(null), null)
+  })
+})
+
+describe('isbn10From13', () => {
+  it('gives the ISBN-10 of a 978 ISBN-13, and null when there is none', () => {
+    assert.equal(isbn10From13('9780441013593'), '0441013597')
+    assert.equal(isbn10From13('9780306406157'), '0306406152')
+    assert.equal(isbn10From13('9780000000002'), '0000000000')
+    assert.equal(isbn10From13('9798886451740'), null)
+    assert.equal(isbn10From13('123'), null)
+  })
+
+  it('uses X for a check value of 10', () => {
+    assert.equal(isbn10From13('9780804429573'), '080442957X')
   })
 })
