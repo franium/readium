@@ -11,9 +11,9 @@ Branch: feat/hardcover-progress · Delivery: ask-on-risk · Test runner: `pnpm t
 
 ## Tasks
 
-- T1 — S2, S3 — inline — pure planner `planProgressUpdates` + tests — pending
-- T2 — S1, S4 — inline — Hardcover reading-progress client (me → user_books status 2 by ISBN) + tests; scopes in auth; granted scope kept in the session — pending
-- T3 — S4, S5 — inline — `HardcoverProgressSync` in the root layout; reconnect hint in the transfer screen — pending
+- T1 — S2, S3 — inline — pure planner `planProgressUpdates` + tests — done (RED→GREEN, c69ea82)
+- T2 — S1, S4 — inline — Hardcover reading-progress client (me → user_books status 2 by ISBN) + tests; scopes in auth; granted scope kept in the session — done (RED→GREEN, 4cf45fd)
+- T3 — S4, S5 — inline — `HardcoverProgressSync` in the root layout; reconnect hint in the transfer screen; PRIVACY.md and PRODUCT.md — done (ba26a9b, 1915f18)
 - T4 — S1–S5 — inline — on device after the user adds the scopes and reconnects — pending (needs the user)
 
 ## Log
@@ -21,3 +21,4 @@ Branch: feat/hardcover-progress · Delivery: ask-on-risk · Test runner: `pnpm t
 - L1 (2026-12-14) — "Podemos integrar tambien Readest?" → verified Readest has no public API but syncs progress to Hardcover. User: "El progreso de lectura". Recommended updating only existing books, never backwards, read-only. User: "Dale".
 - L2 — Evidence: Hardcover capabilities.json: `read:library` = "Your library and reading progress"; Readest requests `read:me:content` to read `me { id }` and filters `user_books` by `user_id`; UserBooks docs: status_id 2 = Currently Reading.
 - L3 — Risk: item 1 (changes stored reading progress automatically) and item 2 (new OAuth scopes). Independent verifier required.
+- L4 — 199/199 tests, typecheck and lint clean. PRIVACY.md lacked Hardcover since the ratings feature (already on main): fixed here for ratings and progress; Hardcover's privacy policy has no stable public URL (404s), FAQ linked instead. Advisory for the user: Hardcover's API docs say a commercial product or public website may not use data owned by users. Independent verifier launched. Device test needs the user to add `read:library` and `read:me:content` to the registered Hardcover app and reconnect; JS-only change, no rebuild.
