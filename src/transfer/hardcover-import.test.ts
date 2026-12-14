@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Book } from '../library/book.ts'
-import { activityYear, fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, yearsOf, type HardcoverUserBook } from './hardcover-import.ts'
+import { fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, readYear, readYearsOf, type HardcoverUserBook } from './hardcover-import.ts'
 import { HardcoverScopeError } from './hardcover-progress.ts'
 
 const NOON = (day: string) => new Date(`${day}T12:00:00`).getTime()
@@ -120,18 +120,25 @@ describe('onlyNewBooks', () => {
   })
 })
 
-describe('activityYear', () => {
-  it('uses the finish date, then the start date, then when it was added', () => {
+describe('readYear', () => {
+  const NOW = NOON('2026-12-14')
+
+  it('is the finish year of a read book, and only that: no guessing from when it was added', () => {
     const [read] = fromHardcoverLibrary([thrones])
-    assert.equal(activityYear(read!), 2018)
-    assert.equal(activityYear({ ...read!, finishedAt: null, startedAt: NOON('2025-03-01') }), 2025)
-    assert.equal(activityYear({ ...read!, finishedAt: null, startedAt: null, addedAt: NOON('2024-07-09') }), 2024)
-    assert.equal(activityYear({ ...read!, finishedAt: null, startedAt: null, addedAt: 0 }), null)
+    assert.equal(readYear(read!, NOW), 2018)
+    assert.equal(readYear({ ...read!, finishedAt: null, startedAt: NOON('2025-03-01') }, NOW), null)
+    assert.equal(readYear({ ...read!, finishedAt: null, addedAt: NOON('2024-07-09') }, NOW), null)
+  })
+
+  it('is the current year for a book being read', () => {
+    const [reading] = fromHardcoverLibrary([road])
+    assert.equal(readYear({ ...reading!, startedAt: NOON('2025-01-01') }, NOW), 2026)
   })
 
   it('lists the years present, newest first, without repeats', () => {
-    const books = fromHardcoverLibrary([road, thrones, { ...thrones, book: { ...thrones.book!, id: 7 } }])
-    assert.deepEqual(yearsOf(books), [2026, 2018])
+    const undated = { ...thrones, last_read_date: null, user_book_reads: [], book: { ...thrones.book!, id: 8 } }
+    const books = fromHardcoverLibrary([road, thrones, { ...thrones, book: { ...thrones.book!, id: 7 } }, undated])
+    assert.deepEqual(readYearsOf(books, NOW), [2026, 2018])
   })
 })
 

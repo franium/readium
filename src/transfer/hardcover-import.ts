@@ -124,14 +124,17 @@ export async function fetchHardcoverLibrary(fetchFn: FetchLike, token: string): 
   return userBooks
 }
 
-/** The year that best places the book in the user's reading: finished, else started, else added to Hardcover. */
-export function activityYear(book: Pick<Book, 'finishedAt' | 'startedAt' | 'addedAt'>): number | null {
-  const date = book.finishedAt ?? book.startedAt ?? (book.addedAt > 0 ? book.addedAt : null)
-  return date === null ? null : new Date(date).getFullYear()
+/**
+ * The year the user read the book: when they finished it, or this year while they are reading it.
+ * Null when Hardcover has no finish date (most imported histories): never guessed from other dates.
+ */
+export function readYear(book: Book, now: number): number | null {
+  if (book.shelf === 'reading') return new Date(now).getFullYear()
+  return book.finishedAt === null ? null : new Date(book.finishedAt).getFullYear()
 }
 
-/** The years the books fall in, newest first. */
-export function yearsOf(books: readonly Book[]): number[] {
-  const years = new Set(books.map(activityYear).filter((year): year is number => year !== null))
+/** The years the books were read in, newest first. */
+export function readYearsOf(books: readonly Book[], now: number): number[] {
+  const years = new Set(books.map((book) => readYear(book, now)).filter((year): year is number => year !== null))
   return [...years].sort((a, b) => b - a)
 }

@@ -6,7 +6,7 @@ import { authorsLine, type Book } from '@/library/book'
 import { useLibrary } from '@/library/LibraryProvider'
 import { hardcoverSession } from '@/search/hardcover-auth'
 import { HardcoverSignedOutError } from '@/search/hardcover-session'
-import { activityYear, fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, yearsOf } from '@/transfer/hardcover-import'
+import { fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, readYear, readYearsOf } from '@/transfer/hardcover-import'
 import { HardcoverScopeError } from '@/transfer/hardcover-progress'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
@@ -28,17 +28,14 @@ function errorMessage(error: unknown): string {
   return 'Hardcover no respondió. Inténtalo de nuevo en un rato.'
 }
 
+/** Books without a finish date in Hardcover. */
+const UNDATED = 'undated'
+type YearFilter = number | typeof UNDATED | null
+
 function shelfLine(book: Book): string {
-  const year = activityYear(book)
-  const shelf =
-    book.shelf === 'reading'
-      ? book.currentPage
-        ? `Leyendo · página ${book.currentPage}`
-        : 'Leyendo'
-      : book.rating
-        ? `Leído · ${'★'.repeat(book.rating)}`
-        : 'Leído'
-  return year === null ? shelf : `${shelf} · ${year}`
+  if (book.shelf === 'reading') return book.currentPage ? `Leyendo · página ${book.currentPage}` : 'Leyendo'
+  const year = book.finishedAt === null ? 'sin fecha' : `en ${new Date(book.finishedAt).getFullYear()}`
+  return book.rating ? `Leído ${year} · ${'★'.repeat(book.rating)}` : `Leído ${year}`
 }
 
 /** Picks which Hardcover books to add: Hardcover cannot tell which ones came from Readest, the user can. */
@@ -50,10 +47,16 @@ export default function HardcoverImportScreen() {
   const showSnackbar = useSnackbar()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const [year, setYear] = useState<number | null>(null)
+  const [year, setYear] = useState<YearFilter>(null)
+  const [now] = useState(() => Date.now())
   const all = useMemo(() => (state.kind === 'ready' ? state.books : []), [state])
-  const years = useMemo(() => yearsOf(all), [all])
-  const visible = useMemo(() => (year === null ? all : all.filter((book) => activityYear(book) === year)), [all, year])
+  const years = useMemo(() => readYearsOf(all, now), [all, now])
+  const hasUndated = useMemo(() => all.some((book) => readYear(book, now) === null), [all, now])
+  const visible = useMemo(
+    () =>
+      year === null ? all : all.filter((book) => readYear(book, now) === (year === UNDATED ? null : year)),
+    [all, year, now],
+  )
   const allVisibleChecked = visible.length > 0 && visible.every((book) => selected.has(book.id))
 
   const toggleAllVisible = () => {
@@ -157,7 +160,7 @@ export default function HardcoverImportScreen() {
                 Marca los que lees o has leído en Readest. Los más recientes van primero. Solo se añaden: no se cambia
                 ningún libro que ya tengas.
               </Text>
-              {years.length > 1 ? (
+              {years.length + (hasUndated ? 1 : 0) > 1 ? (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -169,6 +172,9 @@ export default function HardcoverImportScreen() {
                   {years.map((value) => (
                     <FilterChip key={value} label={String(value)} selected={year === value} onPress={() => setYear(value)} />
                   ))}
+                  {hasUndated ? (
+                    <FilterChip label="Sin fecha" selected={year === UNDATED} onPress={() => setYear(UNDATED)} />
+                  ) : null}
                 </ScrollView>
               ) : null}
               <Button
