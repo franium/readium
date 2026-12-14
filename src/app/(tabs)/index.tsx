@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
+import { FlatList, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { authorsLine, GOAL_MAX, goalStatus, homeSummary, isValidGoal, type Book } from '@/library/book'
 import { useBackupTimes, useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
@@ -16,7 +16,7 @@ import { enterUp } from '@/ui/motion'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
-import { Screen } from '@/ui/Screen'
+import { Screen, useScreenScroll } from '@/ui/Screen'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
@@ -55,7 +55,7 @@ export default function HomeScreen() {
 
   return (
     <Screen title="Readium">
-      <ScrollView contentContainerStyle={styles.content}>
+      <HomeScroll>
         {current ? (
           <Section title="Leyendo ahora">
             <FeatureCard book={current} mode="reading" />
@@ -120,8 +120,22 @@ export default function HomeScreen() {
 
         {/* Last: a housekeeping nudge must not push the reading summary down. */}
         <BackupReminder count={books.length} now={now} />
-      </ScrollView>
+      </HomeScroll>
     </Screen>
+  )
+}
+
+function HomeScroll({ children }: { children: React.ReactNode }) {
+  const { inset, onScroll } = useScreenScroll()
+  return (
+    <Animated.ScrollView
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      style={{ marginTop: -inset }}
+      contentContainerStyle={[styles.content, { paddingTop: inset }]}
+    >
+      {children}
+    </Animated.ScrollView>
   )
 }
 

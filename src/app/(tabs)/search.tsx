@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SHELF_LABEL, type BookInfo } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
@@ -12,7 +12,7 @@ import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { fadeIn } from '@/ui/motion'
-import { Screen } from '@/ui/Screen'
+import { Screen, useScreenScroll } from '@/ui/Screen'
 import { SearchBar } from '@/ui/SearchBar'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
@@ -24,15 +24,19 @@ export default function SearchScreen() {
   const { state, retry } = useBookSearch(query)
 
   return (
-    <Screen title="Buscar">
-      <View style={styles.searchBar}>
-        <SearchBar
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Título, autor o ISBN"
-          onScan={() => router.push('/scan')}
-        />
-      </View>
+    <Screen
+      title="Buscar"
+      below={
+        <View style={styles.searchBar}>
+          <SearchBar
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Título, autor o ISBN"
+            onScan={() => router.push('/scan')}
+          />
+        </View>
+      }
+    >
       {state.status === 'idle' ? (
         <EmptyState
           icon="search"
@@ -70,16 +74,20 @@ function Results({ results }: { results: BookInfo[] }) {
   const library = useLibrary()
   const books = useBooks()
   const showSnackbar = useSnackbar()
+  const { inset, onScroll } = useScreenScroll()
   const savedShelf = new Map(books.map((b) => [b.id, b.shelf]))
 
   return (
     <Animated.View entering={fadeIn()} style={styles.flex}>
-      <FlatList
+      <Animated.FlatList
         data={results}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        style={{ marginTop: -inset }}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingTop: inset + spacing.sm }]}
         renderItem={({ item }) => {
           const shelf = savedShelf.get(item.id)
           return (
@@ -122,8 +130,8 @@ function Results({ results }: { results: BookInfo[] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  searchBar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  searchBar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   center: { alignItems: 'center', paddingTop: spacing.xxl * 2 },
-  list: { paddingTop: spacing.sm, paddingBottom: 120 },
+  list: { paddingBottom: 120 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
 })

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
+import { useEffect, useMemo, useState, type ReactElement } from 'react'
+import { StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import {
@@ -11,6 +11,7 @@ import {
   SHELVES,
   shelfCounts,
   sortBooks,
+  type Book,
   type BookSort,
   type Shelf,
 } from '@/library/book'
@@ -19,13 +20,13 @@ import { pageLabel } from '@/library/PageProgress'
 import { useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
-import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import type { IconName } from '@/ui/Icon'
 import { enterFromSide } from '@/ui/motion'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
-import { Screen } from '@/ui/Screen'
+import { MenuChip } from '@/ui/Menu'
+import { Screen, useScreenScroll } from '@/ui/Screen'
 import { SearchBar } from '@/ui/SearchBar'
 import { Tabs } from '@/ui/Tabs'
 import { spacing } from '@/ui/theme'
@@ -124,85 +125,103 @@ export default function LibraryScreen() {
           onPress={() => router.push('/transfer')}
         />
       }
-    >
-      <View style={styles.group}>
-        <Tabs
-          accessibilityLabel="Estante"
-          value={shelf}
-          onChange={selectShelf}
-          options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], count: counts[value] }))}
-        />
-      </View>
-      {books.length > 0 ? (
-        <View style={styles.tools}>
-          <View style={styles.search}>
-            <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            accessibilityRole="radiogroup"
-            accessibilityLabel="Ordenar por"
-            contentContainerStyle={styles.chips}
-          >
-            {(Object.keys(BOOK_SORT_LABEL) as BookSort[]).map((value) => (
-              <FilterChip key={value} label={BOOK_SORT_LABEL[value]} selected={sort === value} onPress={() => setSort(value)} />
-            ))}
-          </ScrollView>
+      below={
+        <View style={styles.group}>
+          <Tabs
+            accessibilityLabel="Estante"
+            value={shelf}
+            onChange={selectShelf}
+            options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], count: counts[value] }))}
+          />
         </View>
-      ) : null}
+      }
+    >
       <GestureDetector gesture={swipe}>
         <Animated.View key={shelf} entering={enterFromSide(direction)} style={styles.flex}>
-          {visible.length === 0 && searching ? (
-            <EmptyState
-              icon="search"
-              title="Nada coincide"
-              body={`No hay libros en ${SHELF_LABEL[shelf]} con “${query.trim()}”. Mira los otros estantes o prueba con otro nombre.`}
-            />
-          ) : visible.length === 0 ? (
-            <EmptyState
-              icon={empty.icon}
-              title={empty.title}
-              body={empty.body}
-              action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.navigate('/search')} />}
-            />
-          ) : (
-            <FlatList
-              data={visible}
-              keyExtractor={(item) => item.id}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              contentContainerStyle={styles.list}
-              renderItem={({ item }) => {
-                const progress = item.shelf === 'reading' ? readingProgress(item) : null
-                return (
-                  <BookRow
-                    book={item}
-                    onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
-                    meta={
-                      progress !== null ? (
-                        <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />
-                      ) : item.rating !== null ? (
-                        <RatingStars value={item.rating} size={16} />
-                      ) : null
-                    }
+          <ShelfList
+            books={visible}
+            tools={
+              books.length > 0 ? (
+                <View style={styles.tools}>
+                  <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
+                  <MenuChip
+                    label="Ordenar por"
+                    value={sort}
+                    onChange={setSort}
+                    options={(Object.keys(BOOK_SORT_LABEL) as BookSort[]).map((value) => ({
+                      value,
+                      label: BOOK_SORT_LABEL[value],
+                    }))}
                   />
-                )
-              }}
-            />
-          )}
+                </View>
+              ) : undefined
+            }
+            empty={
+              searching ? (
+                <EmptyState
+                  icon="search"
+                  title="Nada coincide"
+                  body={`No hay libros en ${SHELF_LABEL[shelf]} con “${query.trim()}”. Mira los otros estantes o prueba con otro nombre.`}
+                />
+              ) : (
+                <EmptyState
+                  icon={empty.icon}
+                  title={empty.title}
+                  body={empty.body}
+                  action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.navigate('/search')} />}
+                />
+              )
+            }
+          />
         </Animated.View>
       </GestureDetector>
     </Screen>
   )
 }
 
+/** One shelf's books; the search and sort tools scroll away with it to give the list the room. */
+function ShelfList({ books, tools, empty }: { books: Book[]; tools: ReactElement | undefined; empty: ReactElement }) {
+  const router = useRouter()
+  const { inset, onScroll, reset } = useScreenScroll()
+  // Each shelf mounts a fresh list at the top: the bar expands again to match.
+  useEffect(reset, [reset])
+
+  return (
+    <Animated.FlatList
+      data={books}
+      keyExtractor={(item) => item.id}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      style={{ marginTop: -inset }}
+      contentContainerStyle={[styles.list, { paddingTop: inset }]}
+      ListHeaderComponent={tools}
+      ListEmptyComponent={empty}
+      renderItem={({ item }) => {
+        const progress = item.shelf === 'reading' ? readingProgress(item) : null
+        return (
+          <BookRow
+            book={item}
+            onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })}
+            meta={
+              progress !== null ? (
+                <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />
+              ) : item.rating !== null ? (
+                <RatingStars value={item.rating} size={16} />
+              ) : null
+            }
+          />
+        )
+      }}
+    />
+  )
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  group: { paddingBottom: spacing.md },
-  tools: { gap: spacing.sm, paddingBottom: spacing.xs },
-  search: { paddingHorizontal: spacing.lg },
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
-  list: { paddingTop: spacing.sm, paddingBottom: spacing.xxl },
+  group: { paddingBottom: spacing.xs },
+  tools: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  list: { paddingBottom: spacing.xxl },
   rowProgress: { marginTop: spacing.sm, maxWidth: 160 },
 })

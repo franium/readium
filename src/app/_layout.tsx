@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
 import { HardcoverProgressSync } from '@/transfer/HardcoverProgressSync'
+import { OverlayProvider } from '@/ui/Overlay'
 import { SnackbarProvider } from '@/ui/Snackbar'
 import { useTheme } from '@/ui/theme'
 
@@ -35,7 +36,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <LibraryProvider>
           <SnackbarProvider>
-            <AppStack fontsLoaded={fontsLoaded} />
+            <OverlayProvider>
+              <AppStack fontsLoaded={fontsLoaded} />
+            </OverlayProvider>
           </SnackbarProvider>
         </LibraryProvider>
       </SafeAreaProvider>

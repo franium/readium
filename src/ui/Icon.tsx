@@ -36,6 +36,7 @@ export type IconName =
   | 'barcode_scanner'
   | 'flag'
   | 'sort'
+  | 'arrow_drop_down'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {
