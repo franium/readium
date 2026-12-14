@@ -70,7 +70,7 @@ export default function TransferScreen() {
               ? 'Google Drive se desconectó. Vuelve a conectarlo.'
               : error instanceof DriveError
                 ? 'Google Drive no respondió. Inténtalo de nuevo en un rato.'
-                : 'No se pudo completar. Inténtalo de nuevo.',
+                : `No se pudo completar. Inténtalo de nuevo.${errorCode(error)}`,
       )
     } finally {
       setBusy(null)
@@ -359,3 +359,9 @@ const styles = StyleSheet.create({
   stack: { gap: spacing.xs },
   alignStart: { alignSelf: 'flex-start' },
 })
+
+/** Google sign-in fails with a bare code ("10" = DEVELOPER_ERROR: no OAuth client for this SHA-1); show it. */
+function errorCode(error: unknown): string {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : ''
+  return code ? ` (código ${code})` : ''
+}
