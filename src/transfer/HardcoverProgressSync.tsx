@@ -25,11 +25,9 @@ export function HardcoverProgressSync() {
       lastRunAt.current = Date.now()
       try {
         if (!(await hardcoverSession.grantedScopes()).includes(LIBRARY_SCOPE)) return
-        const isbns = library
-          .getSnapshot()
-          .filter((book) => book.shelf === 'reading' && book.isbn)
-          .map((book) => book.isbn as string)
-        if (isbns.length === 0) return
+        const reading = library.getSnapshot().filter((book) => book.shelf === 'reading')
+        if (reading.length === 0) return
+        const isbns = reading.map((book) => book.isbn).filter((isbn): isbn is string => Boolean(isbn))
         const token = await hardcoverSession.accessToken()
         if (!token) return
         const readings = await fetchHardcoverReading((url, init) => fetch(url, init), token, isbns)

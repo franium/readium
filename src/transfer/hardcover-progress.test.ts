@@ -27,6 +27,8 @@ const book = (id: string, overrides: Partial<Book> = {}): Book =>
 
 const reading = (page: number, overrides: Partial<HardcoverReading> = {}): HardcoverReading => ({
   isbns: ['9780441013593'],
+  title: 'Dune',
+  authors: ['Frank Herbert'],
   page,
   pages: 400,
   ...overrides,
@@ -47,18 +49,46 @@ describe('planProgressUpdates', () => {
   })
 
   it('only touches books on the reading shelf that Readium already has', () => {
-    const books = [book('want', { shelf: 'want', currentPage: null }), book('read', { shelf: 'read' })]
+    const books = [book('want', { shelf: 'want', currentPage: null }), book('read', { shelf: 'read', currentPage: null })]
     assert.deepEqual(planProgressUpdates(books, [reading(150)]), [])
     assert.deepEqual(planProgressUpdates([], [reading(150)]), [])
   })
 
-  it('matches by ISBN, ignoring books without one', () => {
-    const books = [book('other', { isbn: '9788497593793' }), book('none', { isbn: null })]
+  it('matches by ISBN', () => {
+    const books = [book('other', { isbn: '9788497593793', title: 'Otro', authors: ['Otra Autora'] })]
     assert.deepEqual(planProgressUpdates(books, [reading(150)]), [])
   })
 
+  it('falls back to title and author when no edition shares the ISBN', () => {
+    const road = book('road', { title: 'La carretera', authors: ['Cormac McCarthy'], isbn: '9788439724926', pageCount: 211, currentPage: null })
+    const duplicate = reading(171, { isbns: ['9789563163780'], title: 'La Carretera', authors: ['Cormac McCarthy'], pages: 240 })
+    assert.deepEqual(planProgressUpdates([road], [duplicate]), [{ id: 'road', page: 150 }])
+  })
+
+  it('compares titles without case, accents or subtitles, and names in any order', () => {
+    const plan = (title: string, authors: string[], hcTitle: string, hcAuthors: string[]) =>
+      planProgressUpdates([book('b', { title, authors, isbn: null, currentPage: null })], [reading(10, { isbns: [], title: hcTitle, authors: hcAuthors })])
+    assert.equal(plan('Dune (Spanish edition)', ['Herbert Frank'], 'Dune', ['Frank Herbert']).length, 1)
+    assert.equal(plan('Cien años de soledad', ['Gabriel García Márquez'], 'Cien Anos de Soledad: Edición conmemorativa', ['Gabriel Garcia Marquez']).length, 1)
+    assert.equal(plan('La carretera / The Road', ['Cormac McCarthy'], 'La carretera', ['Cormac McCarthy']).length, 1)
+  })
+
+  it('does not match the same title by another author, or a different title', () => {
+    const plan = (hcTitle: string, hcAuthors: string[]) =>
+      planProgressUpdates([book('b', { title: 'La carretera', authors: ['Cormac McCarthy'], isbn: null, currentPage: null })], [reading(10, { isbns: [], title: hcTitle, authors: hcAuthors })])
+    assert.deepEqual(plan('La carretera', ['Otro Autor']), [])
+    assert.deepEqual(plan('A un lado de la carretera', ['Cormac McCarthy']), [])
+    assert.deepEqual(plan('La carretera', []), [])
+  })
+
+  it('prefers the ISBN match over a title match', () => {
+    const byIsbn = reading(150)
+    const byTitle = reading(300, { isbns: ['9788497593793'] })
+    assert.deepEqual(planProgressUpdates([book('dune')], [byIsbn, byTitle]), [{ id: 'dune', page: 150 }])
+  })
+
   it('matches any edition of the Hardcover book', () => {
-    const entry = reading(150, { isbns: ['9788497593793', '9780441013593'] })
+    const entry = reading(150, { isbns: ['9788497593793', '9780441013593'], title: 'Otro título' })
     assert.deepEqual(planProgressUpdates([book('dune')], [entry]), [{ id: 'dune', page: 150 }])
   })
 
@@ -110,11 +140,16 @@ describe('fetchHardcoverReading', () => {
         data: {
           user_books: [
             {
-              book: { pages: 412, editions: [{ isbn_13: '9780441013593', isbn_10: null }, { isbn_13: null, isbn_10: '8497593790' }] },
+              book: {
+                title: 'Dune',
+                pages: 412,
+                cached_contributors: [{ author: { name: 'Frank Herbert' } }, { author: { name: 'Domingo Santos' }, contribution: 'Translator' }],
+                editions: [{ isbn_13: '9780441013593', isbn_10: null }, { isbn_13: null, isbn_10: '8497593790' }],
+              },
               edition: { pages: 500 },
               user_book_reads: [{ progress_pages: 180, edition: { pages: 604 } }],
             },
-            { book: { pages: 300, editions: [] }, edition: null, user_book_reads: [{ progress_pages: 20, edition: null }] },
+            { book: { title: 'La Carretera', pages: 300, cached_contributors: [{ author: { name: 'Cormac McCarthy' }, contribution: 'Author' }], editions: [] }, edition: null, user_book_reads: [{ progress_pages: 20, edition: null }] },
             { book: { pages: 200, editions: [{ isbn_13: '9781234567897' }] }, edition: null, user_book_reads: [] },
           ],
         },
@@ -122,8 +157,8 @@ describe('fetchHardcoverReading', () => {
     ])
     const readings = await fetchHardcoverReading(fetchFn, 'hc_at_token', ['9780441013593', '9788497593793'])
     assert.deepEqual(readings, [
-      { isbns: ['9780441013593', '9788497593793'], page: 180, pages: 604 },
-      { isbns: [], page: 20, pages: 300 },
+      { isbns: ['9780441013593', '9788497593793'], title: 'Dune', authors: ['Frank Herbert'], page: 180, pages: 604 },
+      { isbns: [], title: 'La Carretera', authors: ['Cormac McCarthy'], page: 20, pages: 300 },
     ])
     assert.equal(calls[0]?.authorization, 'Bearer hc_at_token')
     assert.match(calls[0]?.query ?? '', /\bme\b/)
@@ -133,6 +168,8 @@ describe('fetchHardcoverReading', () => {
       isbn10: ['0441013597', '8497593790'],
     })
     assert.match(calls[1]?.query ?? '', /status_id: \{ _eq: 2 \}/)
+    // Every book being read comes back, not only those sharing an ISBN: title matching needs them.
+    assert.doesNotMatch((calls[1]?.query ?? '').split('{').slice(0, 4).join('{'), /editions/)
   })
 
   it('falls back to the edition and then the book length', async () => {
@@ -154,10 +191,10 @@ describe('fetchHardcoverReading', () => {
     )
   })
 
-  it('asks nothing when no book has an ISBN', async () => {
-    const { fetchFn, calls } = hardcover([])
+  it('still asks when no book has an ISBN, for title matching', async () => {
+    const { fetchFn, calls } = hardcover([me, { data: { user_books: [] } }])
     assert.deepEqual(await fetchHardcoverReading(fetchFn, 'hc_at_token', []), [])
-    assert.equal(calls.length, 0)
+    assert.equal(calls.length, 2)
   })
 
   it('reports a session without the library permission', async () => {

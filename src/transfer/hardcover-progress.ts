@@ -1,8 +1,11 @@
 import type { Book } from '../library/book.ts'
 import { isbn10From13, toIsbn13 } from '../search/isbn.ts'
 
-/** A book the user is reading in Hardcover: the ISBN-13s of its editions, the page reached and that edition's length. */
-export type HardcoverReading = { isbns: string[]; page: number; pages: number | null }
+/**
+ * A book the user is reading in Hardcover: the ISBN-13s of its editions that Readium asked about,
+ * its title and authors, the page reached and that edition's length.
+ */
+export type HardcoverReading = { isbns: string[]; title: string | null; authors: string[]; page: number; pages: number | null }
 
 export type ProgressUpdate = { id: string; page: number }
 
@@ -17,18 +20,44 @@ function pageFor(book: Book, reading: HardcoverReading): number {
   return book.pageCount ? Math.min(page, book.pageCount) : page
 }
 
+/** Lowercase words without accents or punctuation: "Cien Años, de soledad" → "cien anos de soledad". */
+function words(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** The title without subtitle, edition note or translated title: "La carretera / The Road" → "la carretera". */
+const mainTitle = (title: string) => words(title.split(/\s*[:/(]/)[0] ?? '')
+
+/** A name whatever its order: "Herbert Frank" and "Frank Herbert" are the same author. */
+const nameKey = (name: string) => words(name).split(' ').sort().join(' ')
+
+/** Same work by title and author, for when Hardcover holds the book under another edition's ISBNs. */
+function sameWork(book: Book, reading: HardcoverReading): boolean {
+  const title = mainTitle(book.title)
+  if (!title || !reading.title || mainTitle(reading.title) !== title) return false
+  const authors = new Set(reading.authors.map(nameKey))
+  return book.authors.some((author) => authors.has(nameKey(author)))
+}
+
 /**
  * Pages to move forward with what the user read elsewhere (Readest syncs to Hardcover).
- * Only books already on the reading shelf, matched by ISBN; progress never goes backwards.
+ * Only books already on the reading shelf, matched by ISBN or, when no edition shares it, by title and author.
+ * Progress never goes backwards.
  */
 export function planProgressUpdates(books: readonly Book[], readings: readonly HardcoverReading[]): ProgressUpdate[] {
   const updates: ProgressUpdate[] = []
+  const started = readings.filter((reading) => reading.page > 0)
   for (const book of books) {
-    if (book.shelf !== 'reading' || !book.isbn) continue
+    if (book.shelf !== 'reading') continue
     const isbn = book.isbn
-    const page = readings
-      .filter((reading) => reading.page > 0 && reading.isbns.includes(isbn))
-      .reduce((furthest, reading) => Math.max(furthest, pageFor(book, reading)), 0)
+    const byIsbn = isbn ? started.filter((reading) => reading.isbns.includes(isbn)) : []
+    const matches = byIsbn.length > 0 ? byIsbn : started.filter((reading) => sameWork(book, reading))
+    const page = matches.reduce((furthest, reading) => Math.max(furthest, pageFor(book, reading)), 0)
     if (page > (book.currentPage ?? 0)) updates.push({ id: book.id, page })
   }
   return updates
@@ -52,17 +81,14 @@ const HARDCOVER = 'https://api.hardcover.app/v1/graphql'
 // Only the user's id: `read:me:content` gives it without the email.
 const ME_QUERY = 'query ReadiumMe { me { id } }'
 
-// Status 2 is "Currently Reading". Each query has a single top-level field: one token of the burst limit.
+// Status 2 is "Currently Reading": all of them, since a book may only match by title. Editions are narrowed
+// to the ISBNs Readium holds. A single top-level field costs one token of the user's burst limit.
 const READING_QUERY = `query ReadiumReading($user_id: Int!, $isbn13: [String!]!, $isbn10: [String!]!) {
-  user_books(
-    where: {
-      user_id: { _eq: $user_id }
-      status_id: { _eq: 2 }
-      book: { editions: { _or: [{ isbn_13: { _in: $isbn13 } }, { isbn_10: { _in: $isbn10 } }] } }
-    }
-  ) {
+  user_books(where: { user_id: { _eq: $user_id }, status_id: { _eq: 2 } }, order_by: { updated_at: desc }, limit: 50) {
     book {
+      title
       pages
+      cached_contributors
       editions(where: { _or: [{ isbn_13: { _in: $isbn13 } }, { isbn_10: { _in: $isbn10 } }] }) { isbn_13 isbn_10 }
     }
     edition { pages }
@@ -75,7 +101,12 @@ const READING_QUERY = `query ReadiumReading($user_id: Int!, $isbn13: [String!]!,
 
 type Pages = { pages?: number | null } | null | undefined
 type UserBook = {
-  book?: { pages?: number | null; editions?: { isbn_13?: string | null; isbn_10?: string | null }[] } | null
+  book?: {
+    title?: string | null
+    pages?: number | null
+    cached_contributors?: { author?: { name?: string | null } | null; contribution?: string | null }[] | null
+    editions?: { isbn_13?: string | null; isbn_10?: string | null }[]
+  } | null
   edition?: Pages
   user_book_reads?: { progress_pages?: number | null; edition?: Pages }[]
 }
@@ -93,11 +124,10 @@ async function graphql<T>(fetchFn: FetchLike, token: string, query: string, vari
 }
 
 /**
- * The books the signed-in user is reading in Hardcover that have one of these ISBN-13s,
- * with the page reached in the current read. Read-only: nothing is written to Hardcover.
+ * The books the signed-in user is reading in Hardcover, with the page reached in the current read and
+ * which of these ISBN-13s their editions carry. Read-only: nothing is written to Hardcover.
  */
 export async function fetchHardcoverReading(fetchFn: FetchLike, token: string, isbns: readonly string[]): Promise<HardcoverReading[]> {
-  if (isbns.length === 0) return []
   const { me } = await graphql<{ me?: { id?: number }[] | { id?: number } }>(fetchFn, token, ME_QUERY)
   const userId = (Array.isArray(me) ? me[0] : me)?.id
   if (typeof userId !== 'number') throw new Error('Hardcover returned no user')
@@ -113,9 +143,16 @@ export async function fetchHardcoverReading(fetchFn: FetchLike, token: string, i
     const editionIsbns = (userBook.book?.editions ?? [])
       .flatMap((edition) => [edition.isbn_13, toIsbn13(edition.isbn_10)])
       .filter((isbn): isbn is string => typeof isbn === 'string' && isbn.length === 13)
+    // Credited authors only: translators and narrators would make title matching too loose.
+    const authors = (userBook.book?.cached_contributors ?? [])
+      .filter((c) => !c.contribution || /^author$/i.test(c.contribution))
+      .map((c) => c.author?.name)
+      .filter((name): name is string => typeof name === 'string' && name.length > 0)
     return [
       {
         isbns: [...new Set(editionIsbns)],
+        title: userBook.book?.title ?? null,
+        authors,
         page: read.progress_pages,
         pages: read.edition?.pages ?? userBook.edition?.pages ?? userBook.book?.pages ?? null,
       },
