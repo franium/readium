@@ -1,6 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/tabs'
+import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedStyle, useDerivedValue, useReducedMotion, withSpring } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from './haptics'
 import { Icon, type IconName } from './Icon'
@@ -50,13 +51,14 @@ export function NavigationBar({ state, descriptors, emitter, navigateToTab }: Bo
 function Tab({ label, icon, focused, onPress }: { label: string; icon: IconName; focused: boolean; onPress: () => void }) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
-  const progress = useDerivedValue(
-    () => (reduceMotion ? (focused ? 1 : 0) : withSpring(focused ? 1 : 0, motion.defaultSpatial)),
-    [focused, reduceMotion],
-  )
+  const progress = useSharedValue(focused ? 1 : 0)
+  useEffect(() => {
+    const target = focused ? 1 : 0
+    progress.set(reduceMotion ? target : withSpring(target, motion.defaultSpatial))
+  }, [focused, reduceMotion, progress])
   const indicator = useAnimatedStyle(() => ({
-    opacity: Math.min(1, progress.value * 2),
-    transform: [{ scaleX: 0.4 + 0.6 * progress.value }],
+    opacity: Math.min(1, progress.get() * 2),
+    transform: [{ scaleX: 0.4 + 0.6 * progress.get() }],
   }))
 
   return (
