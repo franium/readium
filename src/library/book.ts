@@ -231,6 +231,10 @@ export function plainDescription(text: string): string {
   return text
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, '')
+    // Some catalogues send markdown: drop headings and emphasis markers that wrap a word.
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
+    .replace(/(?<![\w*])([*_])(?=\S)([^*_\n]*?\S)\1(?![\w*])/g, '$2')
     .trim()
     .replace(/^[.,;:·\-–—\s]+/, '')
 }

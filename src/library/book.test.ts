@@ -228,6 +228,14 @@ describe('plainDescription', () => {
   it('strips html tags, turns <br> into new lines and drops leading punctuation', () => {
     assert.equal(plainDescription('. La carretera <b>es</b> la historia<br/>de un viaje. '), 'La carretera es la historia\nde un viaje.')
   })
+
+  it('strips markdown emphasis and headings but keeps lone asterisks and snake_case', () => {
+    assert.equal(
+      plainDescription('*Premio Pulitzer 2007* Una **demoledora** fábula\n## Sobre el autor\n__McCarthy__ y _la_ mar'),
+      'Premio Pulitzer 2007 Una demoledora fábula\nSobre el autor\nMcCarthy y la mar',
+    )
+    assert.equal(plainDescription('5 * 3 = 15 en file_name'), '5 * 3 = 15 en file_name')
+  })
 })
 
 describe('reading progress', () => {
