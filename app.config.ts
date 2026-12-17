@@ -14,6 +14,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     slug: config.slug ?? 'readium',
     version,
     android: { ...config.android, versionCode },
-    plugins: [...(config.plugins ?? []), './plugins/with-release-signing'],
+    plugins: [...(config.plugins ?? []), './plugins/with-release-signing', './plugins/with-material3-theme'],
   };
 };
