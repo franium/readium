@@ -74,6 +74,8 @@ Three rules explain most of the code:
 
 Pushing a tag such as `v1.2.0` builds a signed Android App Bundle, publishes it to GitHub Releases and, if configured, uploads it to Google Play. The required secrets are described at the top of [android-build.yml](.github/workflows/android-build.yml).
 
+To try a build on a phone, run **Android release bundle** by hand from the Actions tab and choose `apk` (or `both`). The APK is attached to a pre-release and never goes to Google Play.
+
 ## License
 
 [MIT](LICENSE). Book data comes from [Google Books](https://books.google.com), [Open Library](https://openlibrary.org) and, if you connect it, [Hardcover](https://hardcover.app).

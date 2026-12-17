@@ -1,4 +1,5 @@
-# Builds a signed Android App Bundle and publishes it to GitHub Releases.
+# Builds a signed Android App Bundle, an installable APK or both, and publishes them to GitHub Releases.
+# Version tags always build the bundle; a manual run chooses. Only the bundle goes to Google Play.
 #
 # One-time setup:
 #   1. Create the upload keystore (keep it and its passwords outside the repo):
@@ -13,7 +14,7 @@
 #        EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY  same value as in .env.local
 #        PLAY_SERVICE_ACCOUNT_JSON         JSON key of a Google Cloud service account invited in
 #                                          Play Console (Users and permissions) with "Release to
-#                                          testing tracks". With it, every build is also uploaded
+#                                          testing tracks". With it, every bundle is also uploaded
 #                                          to Play.
 #   3. Repository variables (Settings -> Secrets and variables -> Actions -> Variables):
 #        EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID  Web OAuth client ID for Google Drive sign-in (required for Drive)
@@ -27,11 +28,17 @@ name: Android release bundle
 
 on:
   workflow_dispatch:
+    inputs:
+      format:
+        description: 'aab: Google Play. apk: para instalar en el móvil.'
+        type: choice
+        options: [aab, apk, both]
+        default: aab
   push:
     tags: ['v*']
 
 permissions:
-  # Needed to publish the bundle to GitHub Releases instead of storing an artifact.
+  # Needed to publish the build to GitHub Releases instead of storing an artifact.
   contents: write
 
 concurrency:
@@ -39,8 +46,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-aab:
-    name: Build signed .aab
+  build:
+    name: Build signed ${{ inputs.format == 'both' && '.aab and .apk' || format('.{0}', inputs.format || 'aab') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -48,6 +55,9 @@ jobs:
       # every earlier upload (they used the bare run number); if this workflow is ever renamed and
       # its run counter restarts, raise the base past the last code in Play Console.
       VERSION_CODE_BASE: 1000
+      # Tags have no inputs: they build the bundle.
+      BUILD_AAB: ${{ inputs.format != 'apk' }}
+      BUILD_APK: ${{ inputs.format == 'apk' || inputs.format == 'both' }}
 
     steps:
       - name: Compute version
@@ -115,7 +125,7 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
 
-      - name: Build release bundle
+      - name: Build release
         working-directory: android
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
@@ -127,9 +137,14 @@ jobs:
           EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY }}
           # Web OAuth client of the Drive backup's Google Cloud project (not secret).
           EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
-        run: ./gradlew bundleRelease --no-daemon
+        run: |
+          tasks=()
+          if [ "$BUILD_AAB" = "true" ]; then tasks+=(bundleRelease); fi
+          if [ "$BUILD_APK" = "true" ]; then tasks+=(assembleRelease); fi
+          ./gradlew "${tasks[@]}" --no-daemon
 
       - name: Ensure the bundle is not debug-signed
+        if: ${{ env.BUILD_AAB == 'true' }}
         run: |
           bundle=android/app/build/outputs/bundle/release/app-release.aab
           if keytool -printcert -jarfile "$bundle" | grep -q "CN=Android Debug"; then
@@ -137,8 +152,20 @@ jobs:
             exit 1
           fi
 
+      - name: Ensure the APK is not debug-signed
+        if: ${{ env.BUILD_APK == 'true' }}
+        run: |
+          set -euo pipefail
+          # APKs have no JAR signature for keytool to read.
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          certificate="$("$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk)"
+          if grep -q "CN=Android Debug" <<< "$certificate"; then
+            echo "::error::The APK was signed with the debug key"
+            exit 1
+          fi
+
       - name: Upload to Google Play
-        if: ${{ env.UPLOAD_TO_PLAY == 'true' }}
+        if: ${{ env.UPLOAD_TO_PLAY == 'true' && env.BUILD_AAB == 'true' }}
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -152,31 +179,45 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
 
-      - name: Publish bundle to GitHub Releases
+      - name: Publish to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          bundle="$RUNNER_TEMP/readium-${ANDROID_VERSION_CODE}.aab"
-          cp android/app/build/outputs/bundle/release/app-release.aab "$bundle"
+          files=()
+          contents=()
+          if [ "$BUILD_AAB" = "true" ]; then
+            bundle="$RUNNER_TEMP/readium-${ANDROID_VERSION_CODE}.aab"
+            cp android/app/build/outputs/bundle/release/app-release.aab "$bundle"
+            files+=("$bundle")
+            contents+=("Android App Bundle")
+          fi
+          if [ "$BUILD_APK" = "true" ]; then
+            apk="$RUNNER_TEMP/readium-${ANDROID_VERSION_CODE}.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+            files+=("$apk")
+            contents+=("Installable APK")
+          fi
+          what="$(printf '%s and ' "${contents[@]}")"
+          what="${what% and }"
 
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             # Version tag (v1.0.0): a regular release named after the tag.
-            release_url="$(gh release create "$GITHUB_REF_NAME" "$bundle" \
+            release_url="$(gh release create "$GITHUB_REF_NAME" "${files[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
               --title "Readium $GITHUB_REF_NAME" \
-              --notes "Android App Bundle (versionCode $ANDROID_VERSION_CODE) from commit $GITHUB_SHA.")"
+              --notes "$what (versionCode $ANDROID_VERSION_CODE) from commit $GITHUB_SHA.")"
           else
             # Manual run: a pre-release that never becomes "latest".
             release_tag="android-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-            release_url="$(gh release create "$release_tag" "$bundle" \
+            release_url="$(gh release create "$release_tag" "${files[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "Readium Android build #${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
-              --notes "Android App Bundle (versionCode $ANDROID_VERSION_CODE) from commit $GITHUB_SHA. Workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID." \
+              --notes "$what (versionCode $ANDROID_VERSION_CODE) from commit $GITHUB_SHA. Workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID." \
               --prerelease \
               --latest=false)"
           fi
 
-          printf '### Android App Bundle\n\n[Download .aab](%s)\n' "$release_url" >> "$GITHUB_STEP_SUMMARY"
+          printf '### %s\n\n[Download](%s)\n' "$what" "$release_url" >> "$GITHUB_STEP_SUMMARY"
