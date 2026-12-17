@@ -6,8 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { findDuplicate, SHELF_LABEL } from '@/library/book'
 import { CoverSearchSheet } from '@/library/CoverSearch'
 import { formOf, readDetails, TITLE_MAX, type DetailsErrors, type DetailsForm } from '@/library/details'
-import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
+import { useBook, useBooks, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { pickCover } from '@/library/pick-photo'
+import { keepCover } from '@/library/sharper-cover'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { haptic } from '@/ui/haptics'
@@ -29,6 +30,7 @@ export default function EditBookScreen() {
     scrollY.set(event.contentOffset.y)
   })
   const library = useLibrary()
+  const settings = useSettings()
   const books = useBooks()
   const book = useBook(id)
   const showSnackbar = useSnackbar()
@@ -68,6 +70,8 @@ export default function EditBookScreen() {
     if (problems) return setErrors(problems)
     if (book) {
       library.editDetails(book.id, details)
+      // A cover chosen by hand is never swapped for a sharper one.
+      if (details.coverUrl !== book.coverUrl) keepCover(settings, book.id)
       haptic.confirm()
       goBack()
       showSnackbar('Datos guardados', { label: 'Deshacer', onPress: () => library.restore(book) })

@@ -152,6 +152,9 @@ export function createSettingsStore(
     },
     libraryView: (): LibraryView => (values.get(LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'grid'),
     setLibraryView: (view: LibraryView) => setText(LIBRARY_VIEW_KEY, view),
+    /** Every key that starts with `prefix`, without it. */
+    keysWithPrefix: (prefix: string): string[] =>
+      [...values.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)),
     /** Every text stored under keys that start with `prefix`. */
     textsWithPrefix: (prefix: string): string[] =>
       [...values].filter(([key]) => key.startsWith(prefix)).map(([, value]) => value),

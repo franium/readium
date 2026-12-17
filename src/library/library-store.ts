@@ -193,6 +193,10 @@ export function createLibraryStore(
       put(next)
       return true
     },
+    /** Puts a sharper picture of the same cover; not a user edit. */
+    upgradeCover(id: string, coverUrl: string) {
+      update(id, (book) => (book.coverUrl === coverUrl ? book : { ...book, coverUrl }))
+    },
     /** Records what a catalogue says about a book, only where nothing is known yet; not a user edit. */
     classify(id: string, facts: CatalogFacts) {
       update(id, (book) => withCatalogFacts(book, facts, snapshot))

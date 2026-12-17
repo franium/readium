@@ -223,3 +223,39 @@ describe('days read in backups', () => {
     }
   })
 })
+
+describe('everything the reader owns', () => {
+  /** Every field a book can have: a new one fails to compile here until the backup knows it. */
+  const full: Required<Book> = {
+    ...book,
+    coverUrl: 'data:image/jpeg;base64,AAAA',
+    description: 'Arena.',
+    isbn: '9788497593793',
+    shelf: 'dropped',
+    finishedAt: null,
+    finishedYearOnly: true,
+    currentPage: 120,
+    notes: 'Mis notas',
+    pastReads: [{ startedAt: 1, finishedAt: 2, finishedYearOnly: true }],
+    pageLog: [{ at: 2, from: 0, to: 120 }],
+    droppedAt: 4,
+    series: { name: 'Dune', position: 1, key: 'OL1L' },
+    topics: ['scifi'],
+    catalogVersion: 1,
+    quotes: [{ id: 'q1', text: 'El miedo mata la mente.', page: 12 }],
+  }
+  it('keeps every field of a book, an edited cover, notes and quotes included', () => {
+    assert.deepEqual(parseBackup(serializeBackup([full], NOW)).books, [full])
+  })
+  it('keeps goals, collections, profile, days read and the choices made by hand', () => {
+    const personal = {
+      collections: [{ id: 'c1', name: 'Releer', bookIds: ['v1'], createdAt: 1, updatedAt: 2 }],
+      profile: { name: 'Fran', photo: 'AAAA' },
+      readDays: ['2026-12-17'],
+      kept: { seriesNames: ['OL1L'], covers: ['v1'] },
+    }
+    const backup = parseBackup(serializeBackup([full], NOW, { 2026: 30 }, personal))
+    assert.deepEqual(backup, { books: [full], goals: { 2026: 30 }, ...personal })
+    assert.throws(() => parseBackup(JSON.stringify({ format: 'readium-backup', version: 2, books: [], kept: { covers: [3] } })), BackupError)
+  })
+})

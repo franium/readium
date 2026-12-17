@@ -431,3 +431,13 @@ describe('markRead', () => {
     assert.deepEqual([store.get('reading')?.shelf, store.get('reading')?.finishedAt], ['read', null])
   })
 })
+
+describe('upgradeCover', () => {
+  it('changes the picture and it is not an edit', () => {
+    const store = createLibraryStore(fakePort(), () => 100)
+    store.add(info, 'want')
+    const before = store.get('v1') as Book
+    store.upgradeCover('v1', 'https://covers.openlibrary.org/b/isbn/1-L.jpg?default=false')
+    assert.deepEqual(store.get('v1'), { ...before, coverUrl: 'https://covers.openlibrary.org/b/isbn/1-L.jpg?default=false' })
+  })
+})

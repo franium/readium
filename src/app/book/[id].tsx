@@ -17,6 +17,7 @@ import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { QuotesSection } from '@/library/BookQuotes'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
+import { useSharperCover } from '@/library/useSharperCover'
 import { titleInSeries, volumeLabel } from '@/library/series'
 import { ratingLine } from '@/search/community-rating'
 import { searchClient } from '@/search/useBookSearch'
@@ -48,6 +49,7 @@ export default function BookScreen() {
   const showSnackbar = useSnackbar()
   const info: BookInfo | undefined = saved ?? (id ? searchClient.remembered(id) : undefined)
   useFillMissingDetails(saved?.id, saved ? needsDetails(saved) : false)
+  useSharperCover(saved?.id)
   const community = useCommunityRating(info)
   const books = useBooks()
   // A search result or scan you already saved from another source opens your copy instead.

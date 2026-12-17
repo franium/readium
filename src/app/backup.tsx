@@ -2,7 +2,7 @@ import { useSyncExternalStore, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { formatDateTime } from '@/library/book'
 import { useBackupTimes, useCollections, useLibrary, useSettings } from '@/library/LibraryProvider'
-import { backupFileName, parseBackup, personalData, serializeBackup } from '@/transfer/backup'
+import { backupFileName, parseBackup, personalData, restoreKept, serializeBackup } from '@/transfer/backup'
 import { books } from '@/transfer/books-count'
 import { createDriveClient, DriveError } from '@/transfer/drive'
 import { DRIVE_KEYS, driveStatus, runDriveBackup, type DriveStatus } from '@/transfer/drive-backup'
@@ -46,6 +46,7 @@ export default function BackupScreen() {
     const collected = collections.merge(backup.collections ?? [])
     const profile = settings.restoreProfile(backup.profile ?? {})
     const days = settings.restoreReadDays(backup.readDays ?? [])
+    restoreKept(settings, backup.kept ?? {})
     return [
       `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}.`,
       goals > 0 ? `${goals === 1 ? 'Se recuperó 1 meta anual' : `Se recuperaron ${goals} metas anuales`}.` : null,

@@ -1,8 +1,10 @@
 import { isValidGoal, isValidRating, SHELVES, type Book, type PageNote, type PastRead, type Quote, type Shelf } from '../library/book.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
+import { keepCover, keptCovers } from '../library/sharper-cover.ts'
 import { isSeries } from '../library/series.ts'
 import type { Profile, SettingsStore } from '../library/settings-store.ts'
 import { isTopic } from '../library/topics.ts'
+import { keepSeriesName, keptSeriesNames } from './translate-series.ts'
 
 const FORMAT = 'readium-backup'
 /**
@@ -21,7 +23,10 @@ export class BackupError extends Error {
 export type Goals = Record<string, number>
 
 /** What makes the library the reader's own, left out when there is none. */
-export type Personal = { collections?: Collection[]; profile?: Profile; readDays?: string[] }
+/** The choices that stop Readium from changing something on its own: series named and covers chosen by hand. */
+export type Kept = { seriesNames?: string[]; covers?: string[] }
+
+export type Personal = { collections?: Collection[]; profile?: Profile; readDays?: string[]; kept?: Kept }
 
 export type Backup = { books: Book[]; goals: Goals } & Personal
 
@@ -33,11 +38,22 @@ export function personalData(settings: SettingsStore): Personal {
   const collections = createCollections(settings).all()
   const profile = settings.profile()
   const readDays = settings.readDays()
+  const seriesNames = keptSeriesNames(settings)
+  const covers = keptCovers(settings)
   return {
     ...(collections.length > 0 && { collections: [...collections] }),
     ...(Object.keys(profile).length > 0 && { profile }),
     ...(readDays.length > 0 && { readDays }),
+    ...((seriesNames.length > 0 || covers.length > 0) && {
+      kept: { ...(seriesNames.length > 0 && { seriesNames }), ...(covers.length > 0 && { covers }) },
+    }),
   }
+}
+
+/** Brings back the choices of a backup. They only ever add a protection, so nothing here is overwritten. */
+export function restoreKept(settings: SettingsStore, { seriesNames = [], covers = [] }: Kept): void {
+  for (const key of seriesNames) keepSeriesName(settings, key)
+  for (const id of covers) keepCover(settings, id)
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -199,6 +215,17 @@ function toProfile(raw: unknown): Profile {
   return { ...(name !== undefined && { name }), ...(photo !== undefined && { photo }) }
 }
 
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => isString(s) && s !== '')
+
+function toKept(raw: unknown): Kept {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new BackupError('The kept choices are invalid')
+  const { seriesNames, covers } = raw as Json
+  if (!(seriesNames === undefined || isStrings(seriesNames)) || !(covers === undefined || isStrings(covers))) {
+    throw new BackupError('The kept choices are invalid')
+  }
+  return { ...(seriesNames !== undefined && { seriesNames }), ...(covers !== undefined && { covers }) }
+}
+
 function toReadDays(raw: unknown): string[] {
   if (!Array.isArray(raw) || !raw.every((day) => isString(day) && /^\d{4}-\d{2}-\d{2}$/.test(day))) {
     throw new BackupError('The days read are invalid')
@@ -217,7 +244,7 @@ export function parseBackup(text: string): Backup {
   if (typeof doc !== 'object' || doc === null || (doc as Json).format !== FORMAT) {
     throw new BackupError('The file is not a Readium backup')
   }
-  const { version, books, goals, collections, profile, readDays } = doc as Json
+  const { version, books, goals, collections, profile, readDays, kept } = doc as Json
   if (!SUPPORTED.includes(version as number)) throw new BackupError(`Unsupported backup version ${String(version)}`)
   if (!Array.isArray(books)) throw new BackupError('The backup has no book list')
   return {
@@ -226,5 +253,6 @@ export function parseBackup(text: string): Backup {
     ...(collections !== undefined && { collections: toCollections(collections) }),
     ...(profile !== undefined && { profile: toProfile(profile) }),
     ...(readDays !== undefined && { readDays: toReadDays(readDays) }),
+    ...(kept !== undefined && { kept: toKept(kept) }),
   }
 }

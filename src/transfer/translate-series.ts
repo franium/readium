@@ -9,7 +9,16 @@ const STALE_MS = 90 * 24 * 60 * 60 * 1000
 /** `kept` is a name the reader chose by hand: it is never changed again. */
 type Answer = { at: number; names: SeriesNames | null; kept?: true }
 
-const answerKey = (seriesKey: string) => `series:name:${seriesKey}`
+const SERIES_NAME_PREFIX = 'series:name:'
+const answerKey = (seriesKey: string) => `${SERIES_NAME_PREFIX}${seriesKey}`
+
+/** The series the reader named by hand, by their Open Library key. */
+export function keptSeriesNames(settings: Pick<SettingsStore, 'keysWithPrefix' | 'text'>): string[] {
+  return settings.keysWithPrefix(SERIES_NAME_PREFIX).filter((key) => {
+    const text = settings.text(answerKey(key))
+    return text !== null && (JSON.parse(text) as Answer).kept === true
+  })
+}
 
 /** Remembers that the reader named a series, whatever the name. */
 export function keepSeriesName(settings: Pick<SettingsStore, 'setText'>, seriesKey: string) {

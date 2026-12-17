@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { createLibraryStore } from '../library/library-store.ts'
-import { keepSeriesName, translateSeries } from './translate-series.ts'
+import { keepSeriesName, keptSeriesNames, translateSeries } from './translate-series.ts'
 
 const port = { loadAll: async () => [], save: async () => {}, saveMany: async () => {}, remove: async () => {} }
 const info = (id: string) => ({ id, title: id, authors: [], coverUrl: null, publishedYear: null, pageCount: null, description: null })
@@ -57,5 +57,17 @@ describe('translateSeries', () => {
     assert.equal(asked.length, 2)
     await run(NAMES, 100 * 24 * 60 * 60 * 1000)
     assert.deepEqual(series(), ['La saga', 'La saga'])
+  })
+})
+
+describe('keptSeriesNames', () => {
+  it('lists only the series named by hand', async () => {
+    const { settings, run } = setup()
+    await run()
+    const kept = setup()
+    keepSeriesName(kept.settings, 'OL9L')
+    const keys = (s: typeof settings) => ({ ...s, keysWithPrefix: (prefix: string) => ['series:name:OL9L'].filter((k) => s.text(k) !== null).map((k) => k.slice(prefix.length)) })
+    assert.deepEqual(keptSeriesNames(keys(settings)), [])
+    assert.deepEqual(keptSeriesNames(keys(kept.settings)), ['OL9L'])
   })
 })
