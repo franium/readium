@@ -1,6 +1,7 @@
 // The Material 3 date picker (src/ui/pickDate.ts) crashes the app unless the native theme inherits
-// from Material 3; Expo's template uses AppCompat. The calendar gets Readium's own colors, which
-// mirror src/ui/palette.ts: keep both in sync.
+// from Material 3; Expo's template uses AppCompat. The calendar and the clock of the reminder
+// (src/library/reading-notifications.ts) get Readium's own colors, which mirror src/ui/palette.ts:
+// keep both in sync.
 const {
   withAndroidColors,
   withAndroidColorsNight,
@@ -10,6 +11,7 @@ const {
 
 const APP_THEME = 'Theme.Material3.DayNight.NoActionBar';
 const CALENDAR_THEME = 'ThemeOverlay.Readium.MaterialCalendar';
+const CLOCK_THEME = 'ThemeOverlay.Readium.MaterialTimePicker';
 
 // Material color role -> [color resource, light, dark]
 const COLORS = {
@@ -22,8 +24,24 @@ const COLORS = {
   colorOutlineVariant: ['calendar_outline_variant', '#D9D2C4', '#424844'],
 };
 
+// The clock paints more than the calendar: its dial, the chosen hour or minute, and the number under the hand.
+const CLOCK_COLORS = {
+  ...COLORS,
+  colorPrimaryContainer: ['clock_primary_container', '#DCE6DC', '#233D31'],
+  colorOnPrimaryContainer: ['clock_on_primary_container', '#14291F', '#E4E2DD'],
+  colorSurface: ['clock_surface', '#FBF9F4', '#131411'],
+  colorOnBackground: ['clock_on_background', '#292B27', '#E4E2DD'],
+  colorSurfaceContainerHighest: ['clock_dial', '#E0D9CA', '#353531'],
+};
+
+// Attribute of the app's theme -> [its overlay, the one it extends, colors]
+const OVERLAYS = {
+  materialCalendarTheme: [CALENDAR_THEME, 'ThemeOverlay.Material3.MaterialCalendar', COLORS],
+  materialTimePickerTheme: [CLOCK_THEME, 'ThemeOverlay.Material3.MaterialTimePicker', CLOCK_COLORS],
+};
+
 function assignColors(xml, index) {
-  return Object.values(COLORS).reduce(
+  return Object.values(CLOCK_COLORS).reduce(
     (result, color) => AndroidConfig.Colors.assignColorValue(result, { name: color[0], value: color[index] }),
     xml,
   );
@@ -37,15 +55,16 @@ function applyMaterial3(xml) {
   }
   appTheme.$.parent = APP_THEME;
   appTheme.item = [
-    ...(appTheme.item ?? []).filter((item) => item.$.name !== 'materialCalendarTheme'),
-    { $: { name: 'materialCalendarTheme' }, _: `@style/${CALENDAR_THEME}` },
+    ...(appTheme.item ?? []).filter((item) => !(item.$.name in OVERLAYS)),
+    ...Object.entries(OVERLAYS).map(([name, [overlay]]) => ({ $: { name }, _: `@style/${overlay}` })),
   ];
+  const names = Object.values(OVERLAYS).map(([overlay]) => overlay);
   xml.resources.style = [
-    ...styles.filter((style) => style.$.name !== CALENDAR_THEME),
-    {
-      $: { name: CALENDAR_THEME, parent: 'ThemeOverlay.Material3.MaterialCalendar' },
-      item: Object.entries(COLORS).map(([role, [name]]) => ({ $: { name: role }, _: `@color/${name}` })),
-    },
+    ...styles.filter((style) => !names.includes(style.$.name)),
+    ...Object.values(OVERLAYS).map(([name, parent, colors]) => ({
+      $: { name, parent },
+      item: Object.entries(colors).map(([role, [color]]) => ({ $: { name: role }, _: `@color/${color}` })),
+    })),
   ];
   return xml;
 }
