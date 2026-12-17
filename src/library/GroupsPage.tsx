@@ -8,6 +8,7 @@ import { EmptyState } from '@/ui/EmptyState'
 import { FieldDialog } from '@/ui/FieldDialog'
 import { enterFromSide } from '@/ui/motion'
 import { PageNavigationBar } from '@/ui/NavigationBar'
+import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
 import type { Book } from './book'
@@ -15,7 +16,7 @@ import { BookGroupRow } from './BookGroupRow'
 import { CollectionNameDialog } from './CollectionNameDialog'
 import { groupSummary } from './group'
 import { useBooks, useCollectionList } from './LibraryProvider'
-import { SERIES_NAME_MAX, seriesGroups, seriesId } from './series'
+import { isFollowed, SERIES_NAME_MAX, seriesGroups, seriesId } from './series'
 
 export type GroupsView = 'series' | 'collections'
 
@@ -66,6 +67,14 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
     })
   }, [view, series, books, collections])
 
+  // Two lists in one: a heading is a row too. With only one kind of series there is nothing to part.
+  const rows = useMemo((): (Group | { heading: string })[] => {
+    const followed = groups.filter(isFollowed)
+    const waiting = groups.filter((group) => !isFollowed(group))
+    if (view !== 'series' || followed.length === 0 || waiting.length === 0) return groups
+    return [{ heading: 'Tus series' }, ...followed, { heading: 'Sagas por empezar' }, ...waiting]
+  }, [view, groups])
+
   const open = (id: string) =>
     router.push(view === 'series' ? { pathname: '/series/[id]', params: { id } } : { pathname: '/collection/[id]', params: { id } })
 
@@ -102,13 +111,20 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
         style={styles.flex}
       >
         <Animated.FlatList
-          data={groups}
-          keyExtractor={(group) => group.id}
+          data={rows}
+          keyExtractor={(row) => ('heading' in row ? `heading:${row.heading}` : row.id)}
           onScroll={onScroll}
           scrollEventThrottle={16}
           contentContainerStyle={styles.list}
           ListEmptyComponent={<EmptyState icon={icon} title={emptyTitle} body={emptyBody} />}
           renderItem={({ item }) => {
+            if ('heading' in item) {
+              return (
+                <Text variant="titleLarge" accessibilityRole="header" style={styles.heading}>
+                  {item.heading}
+                </Text>
+              )
+            }
             const { detail, read, total } = groupSummary(item.books)
             return (
               <BookGroupRow
@@ -153,5 +169,6 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   create: { paddingLeft: spacing.md, paddingRight: spacing.lg },
+  heading: { paddingHorizontal: spacing.gutter, paddingTop: spacing.lg, paddingBottom: spacing.md },
   list: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
 })

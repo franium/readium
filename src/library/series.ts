@@ -92,6 +92,12 @@ export function seriesGroups(books: readonly Book[]): SeriesGroup[] {
   return [...groups.values()].sort((a, b) => byName.compare(a.name, b.name))
 }
 
+/**
+ * Whether the reader follows the series: more than one book of it, or one already opened. The rest
+ * were found on their own, from a single book waiting on "Por leer".
+ */
+export const isFollowed = ({ books }: { books: readonly Book[] }): boolean => books.length > 1 || books.some((b) => b.shelf !== 'want' || b.pastReads.length > 0)
+
 export type SeriesProgress = {
   id: string
   name: string
