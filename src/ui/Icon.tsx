@@ -55,6 +55,7 @@ export type IconName =
   | 'contrast'
   | 'description'
   | 'notifications'
+  | 'share'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {

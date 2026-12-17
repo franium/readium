@@ -22,6 +22,7 @@ import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
 import { OverlayProvider } from '@/ui/Overlay'
 import { SnackbarProvider } from '@/ui/Snackbar'
 import { useTheme } from '@/ui/theme'
+import { HomeWidget } from '@/widgets/HomeWidget'
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
@@ -72,6 +73,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
       <ClassifyLibrary />
       <DriveAutoBackup />
       <ReadingReminder />
+      <HomeWidget />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -94,6 +96,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="series-books" />
         <Stack.Screen name="history" />
         <Stack.Screen name="year/[year]" />
+        <Stack.Screen name="quotes" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="edit-book" />
         <Stack.Screen name="backup" />

@@ -38,7 +38,10 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - Quotes of each book, with their page, apart from the private notes.
-- Summary of a year, from Inicio and the history.
+- Every quote together, searchable, from Perfil.
+- When the book in hand will be finished, at the pace of the last two weeks.
+- Home screen widget: the book in hand, its page, the streak while it holds, and a way to note the page.
+- Summary of a year, from Inicio and the history, which can be shared as a picture.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
 - Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal, reading history and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.

@@ -39,7 +39,7 @@ import { MAX_BAR_TEXT_SCALE, radius, SCROLLED_UNDER, spacing, typescale, useThem
 const SHELF_STEPS: readonly Shelf[] = ['want', 'reading', 'read']
 
 export default function BookScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, note } = useLocalSearchParams<{ id: string; note?: string }>()
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -190,7 +190,14 @@ export default function BookScreen() {
             />
           </View>
 
-          <ReadingSection info={info} saved={saved} />
+          {/* The widget asks for the page; the key lets it ask again on a book already open. */}
+          <ReadingSection
+            key={note ?? 'idle'}
+            info={info}
+            saved={saved}
+            noting={note === '1'}
+            onNoted={note ? () => router.setParams({ note: undefined }) : undefined}
+          />
 
           <View style={styles.rating}>
             <Text variant="titleSmall" color={theme.onSurfaceVariant}>

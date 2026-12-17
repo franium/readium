@@ -13,6 +13,7 @@ The interface is in Spanish.
 | **Library** | Shelves for reading, to read, read and unfinished. Ratings, dates, current page, re-reads and private notes. |
 | **Organisation** | Series and topics found automatically and editable by hand, plus your own collections. |
 | **Home** | What you are reading, the next volume of a saga you follow, and your yearly goal. |
+| **Widget** | The book in your hands, your streak and a shortcut to note the page, on the Android home screen. |
 | **Adding books** | Search by title, author or ISBN, scan a barcode, or import from Goodreads. |
 | **Backups** | Export to a file, or copy automatically to your own Google Drive. Restoring never deletes a book. |
 

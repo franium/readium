@@ -50,6 +50,7 @@ function ProfileContent() {
   const settings = useSettings()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
+  const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
   const hardcover = useHardcoverConnected()
   const [appearance, setAppearance] = useAppearance()
   const [choosingTheme, setChoosingTheme] = useState(false)
@@ -71,6 +72,12 @@ function ProfileContent() {
           label="Historial de lectura"
           detail="Los libros que has terminado"
           onPress={() => router.push('/history')}
+        />
+        <Row
+          icon="edit_note"
+          label="Citas"
+          detail={quotes === 0 ? 'Los pasajes que quieras recordar' : quotes === 1 ? '1 cita guardada' : `${quotes} citas guardadas`}
+          onPress={() => router.push('/quotes')}
         />
         <ReminderRow />
         <Row

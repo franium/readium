@@ -86,6 +86,29 @@
           "icon": "./assets/notification-icon.png",
           "color": "#315345"
         }
+      ],
+      "./plugins/with-widget-refresh",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "ReadingWidget",
+              "displayName": "Leyendo ahora",
+              "description": "Tu libro, la racha y un acceso para anotar la página.",
+              "ios": null,
+              "android": {
+                "minWidth": 220,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/ReadingWidget.tsx"
+              }
+            }
+          ]
+        }
       ]
     ],
     "scheme": "readium",

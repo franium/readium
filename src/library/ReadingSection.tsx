@@ -10,8 +10,10 @@ import { Section } from '@/ui/Section'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
+import { useNow } from '@/ui/useNow'
 import { formatFinishDate, formatReadingDate, lastStartDate, pageCounter, readingProgress, type Book, type BookInfo } from './book'
 import { useFinishBook } from './FinishCelebration'
+import { forecastLine } from './pace'
 import { PageSheet } from './PageProgress'
 import { useLibrary } from './LibraryProvider'
 
@@ -19,12 +21,24 @@ import { useLibrary } from './LibraryProvider'
  * The reading card: how far the book is, one primary action for the next step, and the dates
  * (today by default) editable through the native date dialog.
  */
-export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | undefined }) {
+export function ReadingSection({
+  info,
+  saved,
+  noting = false,
+  onNoted,
+}: {
+  info: BookInfo
+  saved: Book | undefined
+  /** Opens straight on the page sheet, for the widget. */
+  noting?: boolean
+  onNoted?: () => void
+}) {
   const theme = useTheme()
   const library = useLibrary()
   const showSnackbar = useSnackbar()
   const finishBook = useFinishBook()
-  const [editingPage, setEditingPage] = useState(false)
+  const [editingPage, setEditingPage] = useState(noting)
+  const now = useNow()
 
   const startReading = () => {
     haptic.confirm()
@@ -121,9 +135,15 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
   }
 
   const started = saved.startedAt === null ? null : formatReadingDate(saved.startedAt)
+  const forecast = forecastLine(saved, now)
   return (
     <View>
       <ReadingCard book={saved}>
+        {forecast ? (
+          <Text variant="bodyMedium" color={theme.onPrimaryContainer} style={styles.history}>
+            {forecast}
+          </Text>
+        ) : null}
         <View style={styles.pair}>
           <Button label="Anotar página" variant="tonal" onPress={() => setEditingPage(true)} style={styles.action} />
           <Button label="Lo terminé" onPress={() => finishBook(info.id)} style={styles.action} />
@@ -139,7 +159,15 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
         />
         <Button label="Dejar de leerlo" variant="text" onPress={leave} />
       </View>
-      {editingPage ? <PageSheet book={saved} onClose={() => setEditingPage(false)} /> : null}
+      {editingPage ? (
+        <PageSheet
+          book={saved}
+          onClose={() => {
+            setEditingPage(false)
+            onNoted?.()
+          }}
+        />
+      ) : null}
     </View>
   )
 }

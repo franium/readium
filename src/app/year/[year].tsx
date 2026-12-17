@@ -1,13 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { BookRow } from '@/library/BookRow'
 import { useBooks, useReadDays } from '@/library/LibraryProvider'
 import { yearSummary, type YearSummary } from '@/library/year'
+import { YearShareSheet } from '@/library/YearShare'
 import { EmptyState } from '@/ui/EmptyState'
 import { Figure } from '@/ui/Figure'
 import { Icon } from '@/ui/Icon'
+import { IconButton } from '@/ui/IconButton'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { ratingText, tenths } from '@/ui/rating'
 import { Section } from '@/ui/Section'
@@ -37,6 +39,7 @@ export default function YearScreen() {
   const summary = useMemo(() => yearSummary(books, readDays, year), [books, readDays, year])
   const { finished, pages, averageRating, favourites } = summary
   const facts = factsOf(summary)
+  const [sharing, setSharing] = useState(false)
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
@@ -45,6 +48,7 @@ export default function YearScreen() {
         title={`Tu ${params.year}`}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         scrollY={scrollY}
+        trailing={finished > 0 ? <IconButton icon="share" variant="soft" accessibilityLabel="Compartir como imagen" onPress={() => setSharing(true)} /> : undefined}
       />
       {finished === 0 ? (
         <View style={styles.flex}>
@@ -115,6 +119,7 @@ export default function YearScreen() {
         </Animated.ScrollView>
       )}
       <PageNavigationBar active="profile" />
+      {sharing ? <YearShareSheet year={year} summary={summary} onClose={() => setSharing(false)} /> : null}
     </View>
   )
 }

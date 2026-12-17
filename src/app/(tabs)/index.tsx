@@ -9,6 +9,7 @@ import { GoalDialog } from '@/library/GoalDialog'
 import { useBackupTimes, useBooks, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
 import { NextInSeries } from '@/library/NextInSeries'
 import { dayKey, monthLead, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
+import { forecastLine } from '@/library/pace'
 import { BookProgress, PageSheet } from '@/library/PageProgress'
 import { WeekStrip } from '@/library/WeekStrip'
 import { backupReminderDue } from '@/transfer/backup'
@@ -270,6 +271,8 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
   const { coverRef, open: openBook } = useOpenBook()
   const open = () => openBook(book)
   const [editingPage, setEditingPage] = useState(false)
+  const now = useNow()
+  const forecast = mode === 'reading' ? forecastLine(book, now) : null
 
   return (
     <Animated.View entering={enterUp()} style={[styles.feature, { backgroundColor: theme.primaryContainer }]}>
@@ -295,6 +298,11 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
             {authorsLine(book.authors)}
           </Text>
           {mode === 'reading' ? <BookProgress book={book} color={theme.onPrimaryContainer} trackColor={theme.inset} /> : null}
+          {forecast ? (
+            <Text variant="bodySmall" color={theme.onPrimaryContainer} style={styles.muted}>
+              {forecast}
+            </Text>
+          ) : null}
         </View>
       </PressableScale>
       {mode === 'reading' ? (

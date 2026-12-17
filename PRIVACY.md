@@ -25,6 +25,10 @@ Readium es una app para llevar tu registro de lecturas. Está hecha para que tus
 
 Si activas el recordatorio en *Perfil → Recordatorio*, el aviso se programa en tu teléfono, sin pasar por ningún servidor. Puedes quitarlo cuando quieras.
 
+## Widget
+
+Si pones el widget en tu pantalla de inicio, el libro que lees, su portada, tu página y tu racha se ven ahí, a la vista de quien mire tu teléfono. Nada de eso sale de él.
+
 ## Cámara
 
 La cámara solo se usa para leer el código de barras (ISBN) de un libro. Las imágenes se procesan en el teléfono y no se guardan ni se envían.
