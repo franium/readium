@@ -1,12 +1,12 @@
 import { useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
-import Animated, { useReducedMotion, type EntryExitAnimationFunction } from 'react-native-reanimated'
-import { withSpring } from 'react-native-reanimated'
+import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { Icon, type IconName } from './Icon'
+import { popupEnter, popupExit, reflow } from './motion'
 import { useOverlay } from './Overlay'
 import { PressableScale } from './PressableScale'
 import { Text } from './Text'
-import { motion, radius, spacing, useTheme } from './theme'
+import { radius, spacing, useTheme } from './theme'
 
 /** `chip` replaces the label on the closed chip, where "Todos" alone would not say of what. */
 type Option<T extends string> = { value: T; label: string; chip?: string }
@@ -22,18 +22,6 @@ type Props<T extends string> = {
 
 const MENU_WIDTH = 232
 const ITEM_HEIGHT = 48
-
-/** M3 Expressive menu grows out of its anchor: vertical scale with the spatial spring, fade without bounce. */
-const menuEnter: EntryExitAnimationFunction = () => {
-  'worklet'
-  return {
-    initialValues: { opacity: 0, transform: [{ scaleY: 0.6 }, { translateY: -8 }] },
-    animations: {
-      opacity: withSpring(1, motion.defaultEffects),
-      transform: [{ scaleY: withSpring(1, motion.defaultSpatial) }, { translateY: withSpring(0, motion.defaultSpatial) }],
-    },
-  }
-}
 
 /**
  * A dropdown chip that opens an M3 menu anchored under it; for a single choice that
@@ -62,6 +50,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
           options={options}
           top={y + height + spacing.xs}
           left={left}
+          originX={x - left}
           onClose={close}
           onChange={onChange}
         />,
@@ -70,7 +59,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
     })
 
   return (
-    <View ref={anchor} collapsable={false} style={styles.anchor}>
+    <Animated.View ref={anchor} layout={reflow} collapsable={false} style={styles.anchor}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? ''}`}
@@ -87,7 +76,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
         </Text>
         <Icon name="arrow_drop_down" size={18} color={theme.onSecondaryContainer} />
       </PressableScale>
-    </View>
+    </Animated.View>
   )
 }
 
@@ -97,9 +86,10 @@ function MenuSurface<T extends string>({
   options,
   top,
   left,
+  originX,
   onClose,
   onChange,
-}: Props<T> & { top: number; left: number; onClose: () => void }) {
+}: Props<T> & { top: number; left: number; /** Where the chip starts, from the menu's left edge. */ originX: number; onClose: () => void }) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
   const window = useWindowDimensions()
@@ -107,10 +97,11 @@ function MenuSurface<T extends string>({
     <>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Cerrar menú" />
       <Animated.View
-        entering={reduceMotion ? undefined : menuEnter}
+        entering={reduceMotion ? undefined : popupEnter}
+        exiting={reduceMotion ? undefined : popupExit}
         accessibilityRole="menu"
         accessibilityLabel={label}
-        style={[styles.menu, { top, left, maxHeight: window.height - top - spacing.xxl, backgroundColor: theme.surfaceContainer }]}
+        style={[styles.menu, { top, left, transformOrigin: [originX, 0, 0], maxHeight: window.height - top - spacing.xxl, backgroundColor: theme.surfaceContainer }]}
       >
         <ScrollView>
         {options.map((option) => {
@@ -158,7 +149,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.xs,
     gap: 2,
-    transformOrigin: 'top',
     boxShadow: '0px 4px 12px rgba(0, 0, 0, 0.18)',
   },
   item: {

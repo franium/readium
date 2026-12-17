@@ -1,5 +1,7 @@
 import { StyleSheet } from 'react-native'
+import Animated from 'react-native-reanimated'
 import { Icon } from './Icon'
+import { popIn, reflow } from './motion'
 import { PressableScale } from './PressableScale'
 import { Text } from './Text'
 import { radius, spacing, useTheme } from './theme'
@@ -22,6 +24,7 @@ export function FilterChip({ label, selected, onPress, role = 'radio' }: Props) 
       accessibilityLabel={label}
       onPress={onPress}
       haptic
+      layout={reflow}
       // 32dp tall by spec; the touch target still reaches 48dp.
       hitSlop={8}
       rippleColor={theme.ripple}
@@ -32,7 +35,11 @@ export function FilterChip({ label, selected, onPress, role = 'radio' }: Props) 
           : { borderColor: theme.outlineVariant },
       ]}
     >
-      {selected ? <Icon name="check" size={18} color={theme.onSecondaryContainer} /> : null}
+      {selected ? (
+        <Animated.View entering={popIn}>
+          <Icon name="check" size={18} color={theme.onSecondaryContainer} />
+        </Animated.View>
+      ) : null}
       <Text variant="labelLarge" color={selected ? theme.onSecondaryContainer : theme.onSurfaceVariant}>
         {label}
       </Text>

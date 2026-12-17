@@ -16,7 +16,7 @@ type Props = {
   accessibilityHint?: string
 }
 
-/** M3 Expressive button: full-pill shape, 48dp minimum target, spring squish on press. */
+/** M3 Expressive button: full-pill shape, 48dp minimum target, squares while pressed. */
 export function Button({ label, onPress, variant = 'filled', icon, size = 'medium', style, accessibilityHint }: Props) {
   const theme = useTheme()
   const palette = {
@@ -33,6 +33,8 @@ export function Button({ label, onPress, variant = 'filled', icon, size = 'mediu
       accessibilityHint={accessibilityHint}
       onPress={onPress}
       haptic
+      pressedScale={1}
+      pressedRadius={large ? radius.lg : radius.md}
       rippleColor={palette.ripple}
       style={[
         styles.base,

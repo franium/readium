@@ -1,8 +1,7 @@
 import { useRef, useState, type ComponentRef } from 'react'
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
 import { Button } from './Button'
-import { enterUp } from './motion'
+import { Dialog, dialogActions, type Leave } from './Dialog'
 import { Text } from './Text'
 import { fontFamily, radius, spacing, typescale, useTheme } from './theme'
 
@@ -31,41 +30,27 @@ export function FieldDialog({ title, supporting, initial, validate, onSubmit, on
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const submit = () => {
+  const submit = (leave: Leave) => {
     const problem = validate?.(text) ?? null
     if (problem) {
       setError(problem)
       return
     }
-    onSubmit(text)
+    leave(() => onSubmit(text))
   }
 
   return (
-    <Modal
-      transparent
-      visible
-      animationType="fade"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onDismiss}
+    <Dialog
+      title={title}
+      supporting={supporting}
+      onDismiss={onDismiss}
       // autoFocus runs before the dialog window has focus, and then Android keeps the keyboard closed.
       onShow={() => {
         setTimeout(() => input.current?.focus(), KEYBOARD_DELAY_MS)
       }}
     >
-      <KeyboardAvoidingView behavior="padding" style={[styles.scrim, { backgroundColor: theme.scrim }]}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar" onPress={onDismiss} />
-        <Animated.View
-          entering={enterUp()}
-          accessibilityViewIsModal
-          style={[styles.dialog, { backgroundColor: theme.surfaceContainerHigh }]}
-        >
-          <Text variant="headlineSmall">{title}</Text>
-          {supporting ? (
-            <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-              {supporting}
-            </Text>
-          ) : null}
+      {(leave) => (
+        <>
           <TextInput
             ref={input}
             value={text}
@@ -76,9 +61,10 @@ export function FieldDialog({ title, supporting, initial, validate, onSubmit, on
             {...inputProps}
             selectTextOnFocus
             returnKeyType="done"
-            onSubmitEditing={submit}
+            onSubmitEditing={() => submit(leave)}
             accessibilityLabel={title}
-            selectionColor={theme.primary}
+            // See-through: the selected text keeps its own colour on top.
+            selectionColor={`${theme.primary}55`}
             cursorColor={theme.primary}
             style={[
               styles.input,
@@ -91,22 +77,20 @@ export function FieldDialog({ title, supporting, initial, validate, onSubmit, on
               {error}
             </Text>
           ) : null}
-          <View style={styles.actions}>
+          <View style={dialogActions}>
             {secondary ? (
-              <Button label={secondary.label} variant="text" onPress={secondary.onPress} style={styles.secondary} />
+              <Button label={secondary.label} variant="text" onPress={() => leave(secondary.onPress)} style={styles.secondary} />
             ) : null}
-            <Button label="Cancelar" variant="text" onPress={onDismiss} />
-            <Button label={submitLabel} variant="text" onPress={submit} />
+            <Button label="Cancelar" variant="text" onPress={() => leave(onDismiss)} />
+            <Button label={submitLabel} variant="text" onPress={() => submit(leave)} />
           </View>
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </Modal>
+        </>
+      )}
+    </Dialog>
   )
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, justifyContent: 'center', padding: spacing.xl },
-  dialog: { borderRadius: radius.xl, padding: spacing.xl, gap: spacing.lg },
   input: {
     borderWidth: 2,
     borderRadius: radius.xs,
@@ -114,6 +98,5 @@ const styles = StyleSheet.create({
     minHeight: 56,
     fontVariant: ['tabular-nums'],
   },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
   secondary: { marginRight: 'auto' },
 })

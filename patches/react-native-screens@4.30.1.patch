@@ -1,0 +1,17 @@
+diff --git a/android/src/main/res/v33/anim-v33/rns_default_exit_out.xml b/android/src/main/res/v33/anim-v33/rns_default_exit_out.xml
+index ba4d84d6cdfda875f9b7b002f4e3806624e95a75..efb5cdb478cfedd1918d2e50235fcd682902179a 100644
+--- a/android/src/main/res/v33/anim-v33/rns_default_exit_out.xml
++++ b/android/src/main/res/v33/anim-v33/rns_default_exit_out.xml
+@@ -9,9 +9,9 @@
+         android:fillEnabled="true"
+         android:fillBefore="true"
+         android:fillAfter="true"
+-        android:interpolator="@android:interpolator/linear"
+-        android:startOffset="35"
+-        android:duration="83" />
++        android:interpolator="@android:interpolator/fast_out_extra_slow_in"
++        android:startOffset="0"
++        android:duration="200" />
+ 
+     <translate
+         android:fromXDelta="0"

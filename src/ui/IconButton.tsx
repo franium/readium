@@ -26,7 +26,8 @@ export function IconButton({ icon, accessibilityLabel, onPress, variant = 'stand
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       haptic
-      pressedScale={0.88}
+      pressedScale={1}
+      pressedRadius={radius.md}
       rippleColor={palette.ripple}
       style={[styles.button, { backgroundColor: palette.bg }]}
     >
