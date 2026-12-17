@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, StyleSheet, TextInput, View, type TextInputProps 
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { findDuplicate, SHELF_LABEL } from '@/library/book'
+import { CoverSearchSheet } from '@/library/CoverSearch'
 import { formOf, readDetails, TITLE_MAX, type DetailsErrors, type DetailsForm } from '@/library/details'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { pickCover } from '@/library/pick-photo'
@@ -34,6 +35,8 @@ export default function EditBookScreen() {
   const [form, setForm] = useState<DetailsForm>(() => formOf(book, { title, isbn }))
   const [cover, setCover] = useState(book?.coverUrl ?? null)
   const [errors, setErrors] = useState<DetailsErrors>({})
+  /** What to look covers up by: the form as it was when asked. */
+  const [searching, setSearching] = useState<{ title: string; authors: string[] } | null>(null)
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'))
 
@@ -52,6 +55,12 @@ export default function EditBookScreen() {
       if (__DEV__) console.warn('Cover failed:', error)
       showSnackbar('No se pudo usar esa foto. Prueba con otra.')
     }
+  }
+
+  const searchCover = () => {
+    const wanted = form.title.trim()
+    if (wanted === '') return setErrors((before) => ({ ...before, title: 'Escribe el título para buscar su portada.' }))
+    setSearching({ title: wanted, authors: form.authors.split(',').map((name) => name.trim()).filter(Boolean) })
   }
 
   const save = () => {
@@ -90,7 +99,10 @@ export default function EditBookScreen() {
         >
           <View style={styles.cover}>
             <Cover uri={cover} title={form.title.trim() || 'Sin título'} width={128} />
-            <Button label={cover ? 'Cambiar portada' : 'Elegir portada'} variant="tonal" icon="add_a_photo" onPress={chooseCover} />
+            <View style={styles.coverActions}>
+              <Button label="Buscar portada" variant="tonal" icon="search" onPress={searchCover} style={styles.coverAction} />
+              <Button label="De tu galería" variant="tonal" icon="add_a_photo" onPress={chooseCover} style={styles.coverAction} />
+            </View>
           </View>
           <Field label="Título" error={errors.title}>
             {(style) => (
@@ -130,6 +142,17 @@ export default function EditBookScreen() {
           </Field>
         </Animated.ScrollView>
       </KeyboardAvoidingView>
+      {searching ? (
+        <CoverSearchSheet
+          {...searching}
+          current={cover}
+          onPick={(url) => {
+            setCover(url)
+            setSearching(null)
+          }}
+          onClose={() => setSearching(null)}
+        />
+      ) : null}
     </View>
   )
 }
@@ -167,6 +190,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.lg, gap: spacing.xl },
   cover: { alignItems: 'center', gap: spacing.lg },
+  // Side by side while both labels fit on one line; otherwise one below the other.
+  coverActions: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch', gap: spacing.sm },
+  coverAction: { flexGrow: 1, paddingHorizontal: spacing.md },
   // One under the other with large text.
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   field: { flexGrow: 1, flexBasis: 130, gap: spacing.sm },

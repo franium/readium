@@ -51,7 +51,7 @@ const combine = (docs: readonly Doc[]): CatalogFacts => {
 }
 
 /** Every title a work goes by; some editions carry two, "Criaturas luminosas / Remarkably Bright Creatures". */
-const titlesOf = (doc: Doc): string[] =>
+export const titlesOf = (doc: Doc): string[] =>
   [doc.title, ...(doc.editions?.docs ?? []).map((e) => e.title)].flatMap((title) => (title ? [title, ...title.split(' / ')] : []))
 
 /**
@@ -72,7 +72,7 @@ export async function fetchCatalogFacts(
   return combine([...byIsbn, ...docs.filter((doc) => titlesOf(doc).some((t) => normalizeKey(t) === wanted))])
 }
 
-type Edition = { title?: string; languages?: { key?: string }[]; covers?: number[]; isbn_13?: string[]; number_of_pages?: number }
+export type Edition = { title?: string; languages?: { key?: string }[]; covers?: number[]; isbn_13?: string[]; number_of_pages?: number }
 
 /** The work as a book, in its Spanish edition when there is one. */
 async function inSpanish(doc: Doc, getJson: GetJson): Promise<BookInfo | null> {
