@@ -38,6 +38,8 @@ Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, pro
 | T8 | S11 | inline | in progress — assets replaced, native build and device check pending |
 | T9 | S12-S15 | inline | in progress — code and tests done (313 pass), native build and device check pending |
 
+Commits (2026-12-17, local, not pushed): 39c977a T1-T7 · 718ca3b T8 · 7d99581 T9.
+
 ## Log
 
 - L1 (2026-12-17): the user pasted a full UI/UX proposal and asked for an opinion; the reply proposed four phases (1: "Identidad: colores, fuentes, logotipo y selector de tema").
