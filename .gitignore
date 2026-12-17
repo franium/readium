@@ -17,6 +17,12 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+*.keystore
+
+# service credentials
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
 
 # Metro
 .metro-health-check*
@@ -30,8 +36,10 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# env files hold real keys; only a template without values may be committed
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
