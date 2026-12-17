@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
 import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
 import { GoalDialog } from '@/library/GoalDialog'
+import { bookCount } from '@/library/group'
 import { useAppearance, useBooks, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
 import { useHardcoverConnected } from '@/search/hardcover-auth'
 import { pickReminderTime, requestReminderPermission } from '@/library/reading-notifications'
@@ -238,7 +239,7 @@ function Reader({ books }: { books: Book[] }) {
         </Text>
         {since ? (
           <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-            Guardando lecturas desde {since}
+            {bookCount(books.length)} desde {since}
           </Text>
         ) : null}
       </View>
