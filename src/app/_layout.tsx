@@ -13,7 +13,6 @@ import { FinishProvider } from '@/library/FinishCelebration'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
 import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
-import { HardcoverProgressSync } from '@/transfer/HardcoverProgressSync'
 import { OverlayProvider } from '@/ui/Overlay'
 import { SnackbarProvider } from '@/ui/Snackbar'
 import { useTheme } from '@/ui/theme'
@@ -66,7 +65,6 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <ClassifyLibrary />
       <DriveAutoBackup />
-      <HardcoverProgressSync />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -90,7 +88,6 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="backup" />
         <Stack.Screen name="goodreads-import" />
         <Stack.Screen name="hardcover" />
-        <Stack.Screen name="hardcover-import" />
         <Stack.Screen name="mark-read" />
         <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
       </Stack>

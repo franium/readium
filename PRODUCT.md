@@ -38,7 +38,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
 - Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.
 - Theme: follows the system, or fixed to light or dark in Perfil.
-- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional read-only Hardcover connection: community ratings, and reading progress for books already on the reading shelf (moves forward only; this is how Readest progress arrives), plus an on-demand import where the user picks which of its Reading and Read books to add (Hardcover cannot tell which came from Readest); saved books are never touched. Two-way sync is out of scope until there is a real multi-device need.
+- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional Hardcover connection, only for its community ratings: Readium does not read the user's Hardcover library or progress. Two-way sync is out of scope until there is a real multi-device need.
 
 ## Brand Commitments
 

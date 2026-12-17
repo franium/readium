@@ -1,8 +1,5 @@
-/**
- * What Readium keeps of a Hardcover sign-in. `expiresAt` is the access token's expiry in ms since the epoch;
- * `scope` lists the granted scopes, space separated (missing in sessions saved before it was recorded).
- */
-export type HardcoverTokenSet = { accessToken: string; refreshToken: string; expiresAt: number; scope?: string }
+/** What Readium keeps of a Hardcover sign-in. `expiresAt` is the access token's expiry in ms since the epoch. */
+export type HardcoverTokenSet = { accessToken: string; refreshToken: string; expiresAt: number }
 
 /** Hardcover no longer accepts the stored refresh token (revoked, expired or reused): the user must connect again. */
 export class HardcoverSignedOutError extends Error {
@@ -31,8 +28,7 @@ function parse(value: string | null): HardcoverTokenSet | null {
     const valid =
       typeof tokens.accessToken === 'string' &&
       typeof tokens.refreshToken === 'string' &&
-      typeof tokens.expiresAt === 'number' &&
-      (tokens.scope === undefined || typeof tokens.scope === 'string')
+      typeof tokens.expiresAt === 'number'
     return valid ? (tokens as HardcoverTokenSet) : null
   } catch {
     return null
@@ -63,8 +59,6 @@ export function createHardcoverSession({ store, refresh, now }: Deps) {
     let next: HardcoverTokenSet
     try {
       next = await refresh(tokens.refreshToken)
-      // A refresh without scopes keeps the ones of the previous token.
-      if (next.scope === undefined && tokens.scope !== undefined) next = { ...next, scope: tokens.scope }
     } catch (error) {
       if (!(error instanceof HardcoverSignedOutError)) throw error
       if (started !== generation) return null
@@ -92,11 +86,6 @@ export function createHardcoverSession({ store, refresh, now }: Deps) {
 
     async isConnected(): Promise<boolean> {
       return (await read()) !== null
-    },
-
-    /** The scopes Hardcover granted to this session; empty when unknown. */
-    async grantedScopes(): Promise<string[]> {
-      return (await read())?.scope?.split(' ').filter(Boolean) ?? []
     },
 
     /** Stores the tokens of a completed sign-in; resolves the session it replaced, so it can be revoked. */

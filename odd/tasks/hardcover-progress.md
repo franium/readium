@@ -1,3 +1,5 @@
+Superseded on 2026-12-17: removed at the user's request. Hardcover is only used for community ratings (see editorial-identity.md, L22).
+
 Objective: bring reading progress from Hardcover (where Readest pushes it) into Readium, read-only.
 Branch: feat/hardcover-progress · Delivery: ask-on-risk · Test runner: `pnpm test` (node --test), plus `pnpm typecheck` and `pnpm lint`.
 

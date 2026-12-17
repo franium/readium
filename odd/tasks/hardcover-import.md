@@ -1,3 +1,5 @@
+Superseded on 2026-12-17: removed at the user's request. Hardcover is only used for community ratings (see editorial-identity.md, L22).
+
 Objective: a button that adds to Readium the books Readest syncs to Hardcover (reading and read) that Readium does not have yet.
 Branch: feat/hardcover-import · Delivery: ask-on-risk · Test runner: `pnpm test` (node --test), plus `pnpm typecheck` and `pnpm lint`.
 

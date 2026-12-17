@@ -13,7 +13,7 @@ The interface is in Spanish.
 | **Library** | Shelves for reading, to read, read and unfinished. Ratings, dates, current page, re-reads and private notes. |
 | **Organisation** | Series and topics found automatically and editable by hand, plus your own collections. |
 | **Home** | What you are reading, the next volume of a saga you follow, and your yearly goal. |
-| **Adding books** | Search by title, author or ISBN, scan a barcode, or import from Goodreads or Hardcover. |
+| **Adding books** | Search by title, author or ISBN, scan a barcode, or import from Goodreads. |
 | **Backups** | Export to a file, or copy automatically to your own Google Drive. Restoring never deletes a book. |
 
 [PRIVACY.md](PRIVACY.md) (in Spanish) lists exactly what leaves the phone and when.

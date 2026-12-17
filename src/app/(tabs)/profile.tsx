@@ -8,7 +8,7 @@ import { Avatar } from '@/library/Avatar'
 import { formatReadingDate, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useAppearance, useBooks, useCollectionList, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
-import { useHardcoverStatus } from '@/search/hardcover-auth'
+import { useHardcoverConnected } from '@/search/hardcover-auth'
 import { driveStatus } from '@/transfer/drive-backup'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
@@ -46,7 +46,7 @@ function ProfileContent() {
   const settings = useSettings()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
-  const hardcover = useHardcoverStatus()
+  const hardcover = useHardcoverConnected()
   const collections = useCollectionList()
   const [appearance, setAppearance] = useAppearance()
 
@@ -82,9 +82,9 @@ function ProfileContent() {
           onPress={() => router.push('/collections')}
         />
         <Row
-          icon="sync"
+          icon="star"
           label="Hardcover"
-          detail={hardcover?.connected ? 'Conectado' : 'Valoraciones y progreso de Readest'}
+          detail={hardcover ? 'Conectado' : 'Valoraciones de otros lectores'}
           onPress={() => router.push('/hardcover')}
           last
         />

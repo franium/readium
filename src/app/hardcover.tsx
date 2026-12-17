@@ -1,23 +1,18 @@
-import { useRouter } from 'expo-router'
-import { View } from 'react-native'
-import { connectHardcover, disconnectHardcover, useHardcoverStatus } from '@/search/hardcover-auth'
+import { connectHardcover, disconnectHardcover, useHardcoverConnected } from '@/search/hardcover-auth'
 import { cardStyles, Section, TransferPage, useTransferTask } from '@/transfer/TransferPage'
 import { Button } from '@/ui/Button'
 
-/** The optional Hardcover connection: community ratings and the progress Readest sends there. */
+/** The optional Hardcover connection, only for the ratings of its community. */
 export default function HardcoverScreen() {
-  const router = useRouter()
-  const hardcover = useHardcoverStatus()
+  const connected = useHardcoverConnected()
   const { busy, report, run, scroll } = useTransferTask<'hardcover'>()
 
-  const connectHardcoverAccount = () =>
+  const connect = () =>
     run('hardcover', async () =>
-      (await connectHardcover())
-        ? 'Hardcover conectado. Verás sus valoraciones, y el progreso de lo que leas en Readest u otra app que sincronice con Hardcover.'
-        : null,
+      (await connectHardcover()) ? 'Hardcover conectado. Verás sus valoraciones en las fichas de los libros.' : null,
     )
 
-  const disconnectHardcoverAccount = () =>
+  const disconnect = () =>
     run('hardcover', async () => {
       await disconnectHardcover()
       return 'Hardcover desconectado.'
@@ -27,25 +22,16 @@ export default function HardcoverScreen() {
     <TransferPage title="Hardcover" report={report} scroll={scroll}>
       <Section
         body={
-          !hardcover?.connected
-            ? 'Conecta tu cuenta de Hardcover para ver las valoraciones de su comunidad y traer el progreso de lo que lees en Readest u otra app que sincronice con Hardcover. Readium solo lee: nunca cambia nada en tu cuenta.'
-            : hardcover.readsProgress
-              ? 'Conectado. Las fichas con ISBN muestran su valoración, y los libros que tienes en Leyendo avanzan solos hasta la página que llevas en Hardcover. Nunca retroceden. También puedes elegir qué libros de Readest añadir: aparecen los que lees o has leído en Hardcover y que aún no tienes.'
-              : 'Conectado solo para valoraciones. Vuelve a conectar para permitir que Readium lea tu progreso de lectura en Hardcover.'
+          connected
+            ? 'Conectado. Las fichas de los libros muestran la valoración de la comunidad de Hardcover.'
+            : 'Conecta tu cuenta de Hardcover para ver la valoración de su comunidad en las fichas de los libros. Readium no lee tu biblioteca ni cambia nada en tu cuenta.'
         }
-        busy={busy === 'hardcover' || hardcover === null}
+        busy={busy === 'hardcover' || connected === null}
       >
-        {hardcover?.connected ? (
-          <View style={cardStyles.stack}>
-            {hardcover.readsProgress ? (
-              <Button label="Elegir libros de Readest" variant="tonal" icon="add" onPress={() => router.push('/hardcover-import')} />
-            ) : (
-              <Button label="Volver a conectar" variant="tonal" icon="star" onPress={connectHardcoverAccount} />
-            )}
-            <Button label="Desconectar" variant="text" onPress={disconnectHardcoverAccount} style={cardStyles.alignStart} />
-          </View>
+        {connected ? (
+          <Button label="Desconectar" variant="text" onPress={disconnect} style={cardStyles.alignStart} />
         ) : (
-          <Button label="Conectar Hardcover" variant="tonal" icon="star" onPress={connectHardcoverAccount} />
+          <Button label="Conectar Hardcover" variant="tonal" icon="star" onPress={connect} />
         )}
       </Section>
     </TransferPage>

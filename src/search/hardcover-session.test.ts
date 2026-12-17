@@ -192,27 +192,11 @@ describe('createHardcoverSession', () => {
     assert.deepEqual(used, ['hc_rt_1', 'hc_rt_2'])
   })
 
-  it('remembers the granted scopes, keeping them across refreshes that do not repeat them', async () => {
-    const memory = memoryStore()
-    let clock = 0
-    const session = createHardcoverSession({
-      store: memory.store,
-      refresh: async () => ({ accessToken: 'hc_at_2', refreshToken: 'hc_rt_2', expiresAt: clock + 200 * HOUR }),
-      now: () => clock,
-    })
-    assert.deepEqual(await session.grantedScopes(), [])
-    await session.save({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: HOUR, scope: 'read:catalog:data read:library' })
-    clock = 2 * HOUR
-    assert.equal(await session.accessToken(), 'hc_at_2')
-    assert.deepEqual(await session.grantedScopes(), ['read:catalog:data', 'read:library'])
-    assert.equal(JSON.parse(memory.value ?? '').scope, 'read:catalog:data read:library')
-  })
-
-  it('treats a session saved before scopes were recorded as having none', async () => {
-    const memory = memoryStore(saved({ accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 24 * HOUR }))
+  it('still reads a session saved with its scopes by an earlier version', async () => {
+    const old = { accessToken: 'hc_at_1', refreshToken: 'hc_rt_1', expiresAt: 24 * HOUR, scope: 'read:library' }
+    const memory = memoryStore(JSON.stringify(old))
     const session = createHardcoverSession({ store: memory.store, refresh: async () => assert.fail('no refresh'), now: () => 0 })
-    assert.equal(await session.isConnected(), true)
-    assert.deepEqual(await session.grantedScopes(), [])
+    assert.equal(await session.accessToken(), 'hc_at_1')
   })
 
   it('hands back the session a new sign-in replaces, so it can be revoked', async () => {
