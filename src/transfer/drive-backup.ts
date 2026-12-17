@@ -4,7 +4,7 @@ import { personalData, serializeBackup, type Goals, type Personal } from './back
 import type { DriveClient } from './drive.ts'
 
 /** Minimum time between automatic Drive uploads. */
-export const DRIVE_BACKUP_INTERVAL = 6 * 60 * 60 * 1000
+export const DRIVE_BACKUP_INTERVAL = 30 * 60 * 1000
 
 export const DRIVE_KEYS = {
   /** Email of the connected Google account; absent when Drive is not connected. */

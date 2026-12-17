@@ -187,7 +187,7 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
         {connected
           ? [
               failed && status.lastBackupAt ? `Última copia guardada: ${formatReadingDate(status.lastBackupAt)}.` : null,
-              'Al salir de la app, si cambiaste algo, la copia se actualiza sola.',
+              'Al salir de la app, si cambiaste algo, la copia se actualiza sola, como mucho cada media hora.',
             ]
               .filter(Boolean)
               .join(' ')
