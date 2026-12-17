@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { interpolateColor, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
+import Animated, { type SharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { IconButton } from './IconButton'
 import { Text } from './Text'
-import { MAX_BAR_TEXT_SCALE, SCROLLED_UNDER, spacing, TOP_BAR_HEIGHT, useTheme } from './theme'
+import { MAX_BAR_TEXT_SCALE, spacing, TOP_BAR_HEIGHT, useTheme } from './theme'
 
 type Props = {
   title: string
@@ -22,9 +22,8 @@ type Props = {
 export function TopBar({ title, onBack, scrollY, trailing, prominent = false, below }: Props) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const bar = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(scrollY.get(), [0, SCROLLED_UNDER], [theme.surface, theme.surfaceContainer]),
-  }))
+  // The colour of the page all the way, scrolled or not: a bar that tints reads as a jump, more so at night.
+  const bar = { backgroundColor: theme.surface }
   return (
     <Animated.View style={[{ paddingTop: insets.top }, bar]}>
       <View style={[styles.row, prominent && styles.prominent]}>

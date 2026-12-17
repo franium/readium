@@ -1,16 +1,14 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native'
 import Animated, {
-  interpolateColor,
   useAnimatedScrollHandler,
-  useAnimatedStyle,
   useSharedValue,
   withSpring,
   type SharedValue,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from './Text'
-import { MAX_BAR_TEXT_SCALE, motion, SCROLLED_UNDER, spacing, TOP_BAR_HEIGHT, useTheme } from './theme'
+import { MAX_BAR_TEXT_SCALE, motion, spacing, TOP_BAR_HEIGHT, useTheme } from './theme'
 
 type ScreenScroll = {
   /** Space the header covers: scroll content pads by it and pulls itself up by it. */
@@ -59,9 +57,8 @@ export function Screen({ title, children, trailing, below }: Props) {
     [headerHeight, onScroll, reset, scrollY],
   )
 
-  const bar = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(scrollY.get(), [0, SCROLLED_UNDER], [theme.surface, theme.surfaceContainer]),
-  }))
+  // The colour of the page all the way, scrolled or not: a bar that tints reads as a jump, more so at night.
+  const bar = { backgroundColor: theme.surface }
 
   const onBelowLayout = (event: LayoutChangeEvent) => {
     const height = Math.round(event.nativeEvent.layout.height)
