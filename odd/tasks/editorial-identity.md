@@ -16,6 +16,7 @@ Branch: `main` (user preference, ask before committing) · Runner: `pnpm test`, 
 - S8, left out because nothing in Readium backs them: sign out, notifications, language, reading preferences, personal collections, a photo, terms of use, and the five-tab bar (S5 stands).
 - S9 — Collections: named groups across shelves, one book in several; created from Biblioteca, Perfil or a book; grid of covers inside. Kept in the settings store as `collection:<id>` records, so no schema change.
 - S10 — Profile photo: "el usuario pueda poner su foto de perfil aunque se guarde en local y en la copia de seguridad". 384px JPEG in the settings store; backups carry photo, name and collections as optional fields of v2. A restore fills only what is missing and never deletes.
+- S11 — App icon: the "r." of the wordmark (Playfair Display Bold, cream, terracotta #CE927D period on forest green) replaces the open book in the launcher, themed icon, splash and favicon.
 
 Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, progress history.
 
@@ -30,6 +31,7 @@ Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, pro
 | T5 | S5 (revised) | inline | done — RED → GREEN for the figures; device: search from both buttons, keyboard up, Back returns |
 | T6 | S8 | inline | done — RED → GREEN; seen on device, light and dark |
 | T7 | S9, S10 | inline | in progress — code and tests done, native build running |
+| T8 | S11 | inline | in progress — assets replaced, native build and device check pending |
 
 ## Log
 
@@ -41,3 +43,4 @@ Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, pro
 - L6 (2026-12-17): "Podriamos poner en vez del icono del engranaje la lupa de buscar y que el tab de buscar fuese Perfil? Asi mantenemos solo 3 tabs abajo y ganamos Perfil (ahora irian los ajustes)". The reply added the "+" on Biblioteca and the reading figures on Perfil; user: "Si".
 - L7 (2026-12-17): the user pasted a Perfil brief ("Diseñar una pantalla de perfil elegante y minimalista…": personal profile, reading summary, yearly goal, "Mi experiencia", "Personalización", "Datos y privacidad"; "Evitar demasiadas tarjetas").
 - L8 (2026-12-17): "Crea el .env con las exclusiones adecuadas. Vamos ahora por colecciones y estaria bien que el usuario pueda poner su foto de perfil aunque se guarde en local y en la copia de seguridad". The first part was read as the `.gitignore`: `.env` already exists and holds real values.
+- L9 (2026-12-17): asked "Le has puesto un logo a la app?"; shown the book and the "r." side by side, the user chose the "r." ("Si").
