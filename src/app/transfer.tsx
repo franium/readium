@@ -1,13 +1,13 @@
 import { useRouter } from 'expo-router'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatReadingDate } from '@/library/book'
 import { useBackupTimes, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { BackupError, backupFileName, parseBackup, serializeBackup } from '@/transfer/backup'
 import { createDriveClient, DriveError } from '@/transfer/drive'
-import { DRIVE_KEYS, driveStatus, runDriveBackup } from '@/transfer/drive-backup'
+import { DRIVE_KEYS, driveStatus, runDriveBackup, type DriveStatus } from '@/transfer/drive-backup'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
 import { EpubError, epubBook, readEpubMetadata } from '@/transfer/epub'
 import { pickFiles, pickTextFile, shareTextFile } from '@/transfer/files'
@@ -17,6 +17,7 @@ import { connectGoogleDrive, disconnectGoogleDrive, DriveNotConnectedError, goog
 import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
 import { Button } from '@/ui/Button'
 import { haptic } from '@/ui/haptics'
+import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { enterUp } from '@/ui/motion'
@@ -46,6 +47,7 @@ export default function TransferScreen() {
   const backupTimes = useBackupTimes()
   const showSnackbar = useSnackbar()
   const [busy, setBusy] = useState<Busy>(null)
+  const scroll = useRef<ScrollViewInstance>(null)
   const [report, setReport] = useState<string | null>(null)
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
@@ -58,6 +60,8 @@ export default function TransferScreen() {
       if (message) {
         haptic.confirm()
         setReport(message)
+        // The report opens at the top: the import buttons sit further down.
+        scroll.current?.scrollTo({ y: 0, animated: true })
       }
     } catch (error) {
       if (__DEV__) console.warn(`Transfer (${kind}) failed:`, error)
@@ -234,7 +238,7 @@ export default function TransferScreen() {
           Ajustes
         </Text>
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
+      <ScrollView ref={scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
         {report ? (
           <Animated.View entering={enterUp()} style={[styles.report, { backgroundColor: theme.primaryContainer }]}>
             <Text variant="bodyLarge" color={theme.onPrimaryContainer} accessibilityLiveRegion="polite">
@@ -243,50 +247,8 @@ export default function TransferScreen() {
           </Animated.View>
         ) : null}
 
-        <Section
-          title="Desde Goodreads"
-          body="En la web de Goodreads entra en My Books → Import and export → Export Library. Descarga el archivo CSV y elígelo aquí. Se importan tus estantes, puntuaciones y fechas de lectura."
-          busy={busy === 'goodreads'}
-        >
-          <Button label="Elegir archivo CSV" icon="add" onPress={importGoodreads} />
-        </Section>
-
-        <Section
-          title="Desde archivos EPUB"
-          body="Elige los archivos EPUB de los libros que tienes en Readest u otro lector (por ejemplo, en Descargas). Se añaden a Por leer con el título y el autor que trae cada archivo. El archivo no se copia: Readium solo lee su ficha."
-          busy={busy === 'epub'}
-        >
-          <Button label="Elegir archivos EPUB" icon="add" onPress={importEpubFiles} />
-        </Section>
-
-        <Section
-          title="Copia de seguridad"
-          body={`Tus libros viven en este teléfono. Android incluye Readium en la copia automática de Google si la tienes activada, pero una copia propia en Drive o en tus archivos te protege también al cambiar de móvil. Al restaurar se añaden los libros que falten y se conserva la versión más reciente de cada uno.${
-            backupTimes.lastExportAt ? `\n\nÚltima copia exportada: ${formatReadingDate(backupTimes.lastExportAt)}.` : ''
-          }`}
-          busy={busy === 'export' || busy === 'restore'}
-        >
-          <View style={styles.buttons}>
-            <Button label="Exportar copia" variant="tonal" icon="bookmark" onPress={exportBackup} style={styles.flex} />
-            <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={styles.flex} />
-          </View>
-        </Section>
-
-        <Section
-          title="Google Drive"
-          body={
-            drive.account
-              ? [
-                  `Conectado como ${drive.account}. Al salir de la app, si cambiaste algo, la copia se actualiza sola en una carpeta privada de Readium.`,
-                  drive.lastBackupAt ? `Última copia en Drive: ${formatReadingDate(drive.lastBackupAt)}.` : null,
-                  drive.lastError ? 'La última copia automática no se pudo guardar. Se volverá a intentar.' : null,
-                ]
-                  .filter(Boolean)
-                  .join('\n\n')
-              : 'Guarda tu biblioteca en tu cuenta de Google de forma automática. Readium solo usa una carpeta privada suya: no ve el resto de tu Drive.'
-          }
-          busy={busy === 'drive'}
-        >
+        <GroupTitle first>Copia de seguridad</GroupTitle>
+        <DriveCard status={drive} busy={busy === 'drive'}>
           {drive.account ? (
             <View style={styles.stack}>
               <View style={styles.buttons}>
@@ -296,10 +258,24 @@ export default function TransferScreen() {
               <Button label="Desconectar" variant="text" onPress={disconnectDrive} style={styles.alignStart} />
             </View>
           ) : (
-            <Button label="Conectar Google Drive" icon="cloud_upload" onPress={connectDrive} />
+            <Button label="Conectar Google Drive" icon="cloud_upload" size="large" onPress={connectDrive} />
           )}
+        </DriveCard>
+
+        <Section
+          title="Copia en un archivo"
+          body={`Guarda una copia donde tú elijas. Al restaurar se añaden los libros que falten y se conserva la versión más reciente de cada uno.${
+            backupTimes.lastExportAt && backupTimes.lastExportAt !== drive.lastBackupAt ? `\n\nÚltima copia: ${formatReadingDate(backupTimes.lastExportAt)}.` : ''
+          }`}
+          busy={busy === 'export' || busy === 'restore'}
+        >
+          <View style={styles.buttons}>
+            <Button label="Exportar" variant="tonal" icon="bookmark" onPress={exportBackup} style={styles.flex} />
+            <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={styles.flex} />
+          </View>
         </Section>
 
+        <GroupTitle>Cuentas conectadas</GroupTitle>
         <Section
           title="Hardcover"
           body={
@@ -314,17 +290,96 @@ export default function TransferScreen() {
           {hardcover?.connected ? (
             <View style={styles.stack}>
               {hardcover.readsProgress ? (
-                <Button label="Elegir libros de Readest" icon="add" onPress={() => router.push('/hardcover-import')} />
+                <Button label="Elegir libros de Readest" variant="tonal" icon="add" onPress={() => router.push('/hardcover-import')} />
               ) : (
-                <Button label="Volver a conectar" icon="star" onPress={connectHardcoverAccount} />
+                <Button label="Volver a conectar" variant="tonal" icon="star" onPress={connectHardcoverAccount} />
               )}
               <Button label="Desconectar" variant="text" onPress={disconnectHardcoverAccount} style={styles.alignStart} />
             </View>
           ) : (
-            <Button label="Conectar Hardcover" icon="star" onPress={connectHardcoverAccount} />
+            <Button label="Conectar Hardcover" variant="tonal" icon="star" onPress={connectHardcoverAccount} />
           )}
         </Section>
+
+        <GroupTitle>Añadir libros</GroupTitle>
+        <Section
+          title="Desde Goodreads"
+          body="En la web de Goodreads entra en My Books → Import and export → Export Library. Descarga el archivo CSV y elígelo aquí. Se importan tus estantes, puntuaciones y fechas de lectura."
+          busy={busy === 'goodreads'}
+        >
+          <Button label="Elegir archivo CSV" variant="tonal" icon="add" onPress={importGoodreads} />
+        </Section>
+
+        <Section
+          title="Desde archivos EPUB"
+          body="Elige los archivos EPUB de los libros que tienes en Readest u otro lector (por ejemplo, en Descargas). Se añaden a Por leer con el título y el autor que trae cada archivo. El archivo no se copia: Readium solo lee su ficha."
+          busy={busy === 'epub'}
+        >
+          <Button label="Elegir archivos EPUB" variant="tonal" icon="add" onPress={importEpubFiles} />
+        </Section>
       </ScrollView>
+    </View>
+  )
+}
+
+/** M3 settings category: names the cards below it. */
+function GroupTitle({ children, first = false }: { children: string; first?: boolean }) {
+  const theme = useTheme()
+  return (
+    <Text
+      variant="titleSmall"
+      color={theme.primary}
+      accessibilityRole="header"
+      style={[styles.groupTitle, !first && styles.groupGap]}
+    >
+      {children}
+    </Text>
+  )
+}
+
+/**
+ * The backup that protects the library, first on the page. It asks for attention only while the
+ * library is unprotected; once connected it settles into a quiet status.
+ */
+function DriveCard({ status, busy, children }: { status: DriveStatus; busy: boolean; children: ReactNode }) {
+  const theme = useTheme()
+  const connected = status.account !== null
+  const failed = connected && status.lastError !== null
+  const color = connected ? theme.onSurfaceVariant : theme.onPrimaryContainer
+  return (
+    <View style={[styles.section, { backgroundColor: connected ? theme.surfaceContainerLow : theme.primaryContainer }]}>
+      <View style={styles.driveHeader}>
+        <Icon
+          name={failed ? 'error' : connected ? 'check_circle' : 'cloud_off'}
+          size={32}
+          color={failed ? theme.error : connected ? theme.primary : theme.onPrimaryContainer}
+        />
+        <View style={styles.flex}>
+          <Text variant="titleLarge" color={connected ? theme.onSurface : theme.onPrimaryContainer}>
+            {connected ? 'Google Drive' : 'Protege tu biblioteca'}
+          </Text>
+          {connected ? (
+            <Text variant="bodyMedium" color={failed ? theme.error : theme.onSurfaceVariant}>
+              {failed
+                ? 'La última copia no se pudo guardar. Se volverá a intentar.'
+                : status.lastBackupAt
+                  ? `Última copia: ${formatReadingDate(status.lastBackupAt)}`
+                  : 'Aún no hay ninguna copia'}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <Text variant="bodyMedium" color={color}>
+        {connected
+          ? [
+              failed && status.lastBackupAt ? `Última copia guardada: ${formatReadingDate(status.lastBackupAt)}.` : null,
+              `Conectado como ${status.account}. Al salir de la app, si cambiaste algo, la copia se actualiza sola.`,
+            ]
+              .filter(Boolean)
+              .join(' ')
+          : 'Tus libros viven en este teléfono. Conecta Google Drive y se copiarán solos: si lo pierdes o cambias de móvil, los recuperas. Readium usa una carpeta privada y no ve el resto de tu Drive.'}
+      </Text>
+      <View style={styles.action}>{busy ? <LoadingIndicator size={40} label="Procesando" /> : children}</View>
     </View>
   )
 }
@@ -354,6 +409,9 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
   report: { borderRadius: radius.card, padding: spacing.lg, marginBottom: spacing.sm },
   section: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  groupTitle: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
+  groupGap: { paddingTop: spacing.lg },
+  driveHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   action: { marginTop: spacing.sm, minHeight: 56, justifyContent: 'center', alignItems: 'stretch' },
   buttons: { flexDirection: 'row', gap: spacing.sm },
   stack: { gap: spacing.xs },
