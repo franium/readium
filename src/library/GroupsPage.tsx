@@ -72,7 +72,7 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
     const followed = groups.filter(isFollowed)
     const waiting = groups.filter((group) => !isFollowed(group))
     if (view !== 'series' || followed.length === 0 || waiting.length === 0) return groups
-    return [{ heading: 'Tus series' }, ...followed, { heading: 'Sagas por empezar' }, ...waiting]
+    return [{ heading: 'Las que sigues' }, ...followed, { heading: 'Por empezar' }, ...waiting]
   }, [view, groups])
 
   const open = (id: string) =>
