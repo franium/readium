@@ -119,6 +119,7 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
         style={styles.flex}
       >
         <Animated.FlatList
+          showsVerticalScrollIndicator={false}
           data={rows}
           keyExtractor={(row) => ('heading' in row ? `heading:${row.heading}` : row.id)}
           onScroll={onScroll}

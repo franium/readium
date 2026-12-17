@@ -105,6 +105,7 @@ function Results({ results, query }: { results: BookInfo[]; query: string }) {
   return (
     <Animated.View entering={fadeIn()} style={styles.flex}>
       <Animated.FlatList
+        showsVerticalScrollIndicator={false}
         data={results}
         onScroll={onScroll}
         scrollEventThrottle={16}

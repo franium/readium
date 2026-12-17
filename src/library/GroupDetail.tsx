@@ -55,6 +55,7 @@ export function GroupDetail({ kind, name, books, onBack, onAdd, suggestions, act
         trailing={<Button label="Añadir libro" icon="add" variant="text" size="small" onPress={onAdd} style={[styles.add, { backgroundColor: theme.surfaceContainerLow }]} />}
       />
       <Animated.FlatList
+        showsVerticalScrollIndicator={false}
         data={books}
         keyExtractor={(book) => book.id}
         onScroll={onScroll}

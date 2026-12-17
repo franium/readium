@@ -53,6 +53,7 @@ export default function EditProfileScreen() {
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <TopBar title="Editar perfil" onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} scrollY={scrollY} />
       <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"

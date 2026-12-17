@@ -62,6 +62,7 @@ export default function MarkReadScreen() {
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <TopBar title={`Leídos en ${year}`} onBack={() => router.back()} scrollY={scrollY} />
       <Animated.FlatList
+        showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
         data={undated}

@@ -35,6 +35,7 @@ export default function QuotesScreen() {
         below={searching || quotes.length > 0 ? <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en tus citas" /> : undefined}
       />
       <Animated.FlatList
+        showsVerticalScrollIndicator={false}
         data={quotes}
         keyExtractor={(item) => item.key}
         onScroll={onScroll}

@@ -67,6 +67,7 @@ export function TransferPage({ title, report, scroll, children }: PageProps) {
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <TopBar title={title} onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} scrollY={scrollY} />
       <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
         ref={scroll}
         onScroll={onScroll}
         scrollEventThrottle={16}

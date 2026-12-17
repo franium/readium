@@ -388,6 +388,7 @@ function ShelfList({
 
   return (
     <Animated.FlatList
+      showsVerticalScrollIndicator={false}
       // A list cannot change its columns in place.
       key={asGrid ? columns : 'list'}
       data={books}

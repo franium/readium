@@ -220,6 +220,7 @@ function Page({ title, goBack, trailing, children }: { title: string; goBack: ()
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <TopBar title={title} onBack={goBack} scrollY={scrollY} trailing={trailing} />
       <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}

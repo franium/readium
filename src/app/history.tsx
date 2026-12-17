@@ -87,6 +87,7 @@ export default function HistoryScreen() {
       />
       <Animated.View key={`${year}:${favourites}`} entering={fadeIn()} style={styles.flex}>
         <Animated.FlatList
+          showsVerticalScrollIndicator={false}
           data={rows}
           keyExtractor={(row) => ('key' in row ? row.key : row.title)}
           onScroll={onScroll}

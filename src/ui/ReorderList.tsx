@@ -69,7 +69,7 @@ export function ReorderList<T extends { id: string }>({
   }, [idsKey, order])
 
   return (
-    <Animated.ScrollView ref={list} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom }}>
+    <Animated.ScrollView showsVerticalScrollIndicator={false} ref={list} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom }}>
       <View style={{ height: items.length * rowHeight }}>
         {items.map((item, index) => (
           <Row

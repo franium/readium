@@ -66,6 +66,7 @@ export function BookPicker({ title, initial = NO_IDS, detail = (book) => SHELF_L
         trailing={add.length + remove.length > 0 ? <Button label="Guardar" variant="text" onPress={save} /> : undefined}
       />
       <Animated.FlatList
+        showsVerticalScrollIndicator={false}
         data={visible}
         keyExtractor={(book) => book.id}
         extraData={selected}

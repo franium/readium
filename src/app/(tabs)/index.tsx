@@ -123,6 +123,7 @@ function HomeScroll({ children }: { children: React.ReactNode }) {
   const { inset, onScroll } = useScreenScroll()
   return (
     <Animated.ScrollView
+      showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}
       style={{ marginTop: -inset }}

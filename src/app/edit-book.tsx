@@ -82,6 +82,7 @@ export default function EditBookScreen() {
       />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <Animated.ScrollView
+          showsVerticalScrollIndicator={false}
           onScroll={onScroll}
           scrollEventThrottle={16}
           keyboardShouldPersistTaps="handled"

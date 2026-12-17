@@ -55,7 +55,7 @@ export default function YearScreen() {
           <EmptyState icon="auto_stories" title={`Ningún libro terminado en ${params.year}`} />
         </View>
       ) : (
-        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.content}>
+        <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.content}>
           <Section highlighted title="Lo que has leído">
             <View style={styles.figures}>
               <Figure centered value={NUMBER_FORMAT.format(finished)} label={finished === 1 ? 'libro' : 'libros'} />

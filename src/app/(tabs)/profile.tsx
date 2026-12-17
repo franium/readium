@@ -58,6 +58,7 @@ function ProfileContent() {
 
   return (
     <Animated.ScrollView
+      showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}
       style={{ marginTop: -inset }}
