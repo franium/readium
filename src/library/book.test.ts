@@ -77,9 +77,11 @@ describe('moveToShelf', () => {
 })
 
 describe('rateBook', () => {
-  it('stores an integer rating from 1 to 5', () => {
+  it('stores a rating in whole or half stars', () => {
     const rated = rateBook(newBook(info, 'read', T0), 4, T1)
     assert.equal(rated.rating, 4)
+    assert.equal(rateBook(rated, 4.5, T1).rating, 4.5)
+    assert.equal(rateBook(rated, 0.5, T1).rating, 0.5)
     assert.equal(rated.updatedAt, T1)
   })
 
@@ -88,9 +90,9 @@ describe('rateBook', () => {
     assert.equal(rateBook(rated, null, T1).rating, null)
   })
 
-  it('rejects ratings outside 1..5 or not integers', () => {
+  it('rejects ratings outside 0.5..5 or not in half steps', () => {
     const book = newBook(info, 'read', T0)
-    for (const bad of [0, 6, 2.5, Number.NaN]) {
+    for (const bad of [0, 5.5, 6, 2.3, Number.NaN]) {
       assert.throws(() => rateBook(book, bad, T1), /rating/i)
     }
   })

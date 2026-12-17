@@ -26,12 +26,10 @@ import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
 import { PressableScale } from '@/ui/PressableScale'
-import { RatingStars } from '@/ui/RatingStars'
+import { RatingInput } from '@/ui/RatingStars'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { MAX_BAR_TEXT_SCALE, radius, SCROLLED_UNDER, spacing, typescale, useTheme } from '@/ui/theme'
-
-const RATING_LABEL = ['', 'No me gustó', 'Estuvo bien', 'Me gustó', 'Me encantó', 'Imprescindible'] as const
 
 export default function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -181,10 +179,7 @@ export default function BookScreen() {
             <Text variant="titleSmall" color={theme.onSurfaceVariant}>
               Tu puntuación
             </Text>
-            <RatingStars value={saved?.rating ?? null} onChange={setRating} size={36} />
-            <Text variant="labelLarge" color={saved?.rating ? theme.primary : theme.onSurfaceVariant}>
-              {saved?.rating ? RATING_LABEL[saved.rating] : 'Toca una estrella para puntuar'}
-            </Text>
+            <RatingInput value={saved?.rating ?? null} onChange={setRating} size={36} />
           </View>
 
           {saved ? (

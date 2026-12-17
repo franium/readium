@@ -15,7 +15,7 @@ import { Cookie } from '@/ui/Cookie'
 import { Cover } from '@/ui/Cover'
 import { DialogFrame } from '@/ui/Dialog'
 import { haptic } from '@/ui/haptics'
-import { RatingStars } from '@/ui/RatingStars'
+import { RatingInput } from '@/ui/RatingStars'
 import { Text } from '@/ui/Text'
 import { motion, radius, spacing, useTheme } from '@/ui/theme'
 import { largeCoverUrl, type Book } from './book'
@@ -78,9 +78,14 @@ function Celebration({ id, onClose, onUndo }: { id: string; onClose: () => void;
           </Text>
           <View style={styles.rating}>
             <Text variant="labelLarge" color={ink}>
-              {book.rating ? 'Tu puntuación' : '¿Qué te pareció?'}
+              ¿Qué te pareció?
             </Text>
-            <RatingStars value={book.rating} onChange={(rating) => library.rate(id, rating)} />
+            <RatingInput
+              value={book.rating}
+              onChange={(rating) => library.rate(id, rating)}
+              color={ink}
+              hintColor={ink}
+            />
           </View>
           <View style={styles.actions}>
             <Button label="Deshacer" variant="text" onPress={() => leave(onUndo)} />

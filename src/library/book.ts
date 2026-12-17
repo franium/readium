@@ -113,13 +113,14 @@ export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
   }
 }
 
+/** Whole or half stars, from half to five. */
 export function isValidRating(rating: number): boolean {
-  return Number.isInteger(rating) && rating >= 1 && rating <= 5
+  return Number.isInteger(rating * 2) && rating >= 0.5 && rating <= 5
 }
 
 export function rateBook(book: Book, rating: number | null, now: number): Book {
   if (rating !== null && !isValidRating(rating)) {
-    throw new RangeError(`Invalid rating ${rating}: expected an integer from 1 to 5`)
+    throw new RangeError(`Invalid rating ${rating}: expected half stars from 0.5 to 5`)
   }
   return { ...book, rating, updatedAt: now }
 }

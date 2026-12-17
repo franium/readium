@@ -20,6 +20,7 @@ import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
+import { decimal, ratingText } from '@/ui/rating'
 import { RatingStars } from '@/ui/RatingStars'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
@@ -235,7 +236,7 @@ function BookRowItem({ book }: { book: Book }) {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${book.title}${book.rating ? `, ${book.rating} de 5` : ''}`}
+      accessibilityLabel={`${book.title}${book.rating ? `, ${ratingText(book.rating)}` : ''}`}
       onPress={() => open(book)}
       style={styles.carouselItem}
     >
@@ -330,7 +331,6 @@ function BackupReminder({ count, now }: { count: number; now: number }) {
 }
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
-const decimal = (value: number) => String(value).replace('.', ',')
 
 /** The month so far. With nothing finished yet it says what there is, instead of a row of zeros. */
 function MonthCard({ summary }: { summary: MonthSummary }) {

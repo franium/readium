@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import { Cover } from '@/ui/Cover'
 import { PressableScale } from '@/ui/PressableScale'
+import { ratingText } from '@/ui/rating'
 import { RatingStars } from '@/ui/RatingStars'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
@@ -18,7 +19,7 @@ type Props = {
 /** A book the reader can tick, for screens that act on several books at once. */
 export function BookCheckRow({ book, checked, onToggle, detail }: Props) {
   const theme = useTheme()
-  const label = [book.title, authorsLine(book.authors), detail, book.rating ? `${book.rating} de 5` : null]
+  const label = [book.title, authorsLine(book.authors), detail, book.rating ? ratingText(book.rating) : null]
   return (
     <PressableScale
       accessibilityRole="checkbox"

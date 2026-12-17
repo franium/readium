@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
 import { PressableScale } from '@/ui/PressableScale'
+import { ratingText } from '@/ui/rating'
 import { RatingStars } from '@/ui/RatingStars'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
@@ -70,7 +71,7 @@ export function GridItem({ book, width, caption, onLongPress, checked, onToggle 
     <PressableScale
       accessibilityRole={choosing ? 'checkbox' : 'button'}
       accessibilityState={choosing ? { checked } : undefined}
-      accessibilityLabel={[book.title, caption, book.rating ? `${book.rating} de 5` : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[book.title, caption, book.rating ? ratingText(book.rating) : null].filter(Boolean).join(', ')}
       onPress={choosing ? onToggle : () => open(book)}
       onLongPress={onLongPress}
       style={[styles.item, { width }]}

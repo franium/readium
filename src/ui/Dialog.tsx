@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { Button } from './Button'
@@ -55,16 +56,19 @@ export function DialogFrame({ onDismiss, onShow, color, children }: FrameProps) 
       onRequestClose={dismiss}
       onShow={onShow}
     >
-      <KeyboardAvoidingView behavior="padding" style={styles.frame}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }, scrimStyle]} />
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar" onPress={dismiss} />
-        <Animated.View
-          accessibilityViewIsModal
-          style={[styles.dialog, { backgroundColor: color ?? theme.surfaceContainerHigh }, dialogStyle]}
-        >
-          {children(leave)}
-        </Animated.View>
-      </KeyboardAvoidingView>
+      {/* A Modal is its own window: gestures inside need their own root. */}
+      <GestureHandlerRootView style={styles.window}>
+        <KeyboardAvoidingView behavior="padding" style={styles.frame}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }, scrimStyle]} />
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar" onPress={dismiss} />
+          <Animated.View
+            accessibilityViewIsModal
+            style={[styles.dialog, { backgroundColor: color ?? theme.surfaceContainerHigh }, dialogStyle]}
+          >
+            {children(leave)}
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   )
 }
@@ -118,6 +122,7 @@ export function ConfirmDialog({
 }
 
 const styles = StyleSheet.create({
+  window: { flex: 1 },
   frame: { flex: 1, justifyContent: 'center', padding: spacing.xl },
   dialog: { borderRadius: radius.xl, padding: spacing.xl, gap: spacing.lg },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
