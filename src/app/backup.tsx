@@ -167,6 +167,12 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
             {connected ? 'Google Drive' : 'Protege tu biblioteca'}
           </Text>
           {connected ? (
+            // On a line of its own: inside a sentence, an address breaks in two.
+            <Text variant="bodyMedium" color={theme.onSurfaceVariant} numberOfLines={1} ellipsizeMode="middle">
+              {status.account}
+            </Text>
+          ) : null}
+          {connected ? (
             <Text variant="bodyMedium" color={failed ? theme.error : theme.onSurfaceVariant}>
               {failed
                 ? 'La última copia no se pudo guardar. Se volverá a intentar.'
@@ -181,7 +187,7 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
         {connected
           ? [
               failed && status.lastBackupAt ? `Última copia guardada: ${formatReadingDate(status.lastBackupAt)}.` : null,
-              `Conectado como ${status.account}. Al salir de la app, si cambiaste algo, la copia se actualiza sola.`,
+              'Al salir de la app, si cambiaste algo, la copia se actualiza sola.',
             ]
               .filter(Boolean)
               .join(' ')
