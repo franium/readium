@@ -5,6 +5,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import {
   BOOK_SORT_LABEL,
+  bookMatch,
   filterBooks,
   SHELF_LABEL,
   MAIN_SHELVES,
@@ -202,13 +203,14 @@ export default function LibraryScreen() {
             chosen={chosen}
             asGrid={asGrid}
             groups={books.length > 0 && !choosing ? <GroupLinks /> : undefined}
+            query={query}
             tools={
               // Nothing to find or sort on an empty shelf, unless a search is what emptied it.
               searching || counts[shelf] > 0 ? (
                 <View style={styles.tools}>
                   <View style={styles.searchRow}>
                     <View style={styles.flex}>
-                      <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
+                      <SearchBar value={query} onChangeText={setQuery} placeholder="Título, autor, notas o citas" />
                     </View>
                     {shelf === 'reading' ? null : (
                       <IconButton
@@ -364,12 +366,27 @@ function SelectionBar({ chosen }: { chosen: readonly string[] }) {
   )
 }
 
+const MATCH_WHERE = { notes: 'En tus notas', quote: 'En una cita', series: 'Serie', loan: 'Prestado a' } as const
+
+/** Where a search found the book, when it was not in its title or authors. */
+function MatchLine({ book, query }: { book: Book; query: string }) {
+  const theme = useTheme()
+  const match = bookMatch(book, query)
+  if (!match || filterBooks([{ ...book, notes: null, quotes: [], series: null, lentTo: undefined }], query).length > 0) return null
+  return (
+    <Text variant="bodySmall" color={theme.primary} numberOfLines={2}>
+      {MATCH_WHERE[match.where]}: {match.text}
+    </Text>
+  )
+}
+
 /** One shelf's books; the search and sort tools scroll away with it to give the list the room. */
 function ShelfList({
   books,
   chosen,
   asGrid,
   groups,
+  query,
   tools,
   empty,
 }: {
@@ -377,6 +394,8 @@ function ShelfList({
   chosen: readonly string[] | null
   asGrid: boolean
   groups: ReactElement | undefined
+  /** What the reader is looking for: a row says where it is when it is not in the title. */
+  query: string
   tools: ReactElement | undefined
   empty: ReactElement
 }) {
@@ -426,7 +445,7 @@ function ShelfList({
         }
         if (asGrid) return <GridItem book={item} width={coverWidth} byline {...choice} />
         if (item.shelf === 'reading') return <ReadingBookCard book={item} highlighted={index === 0} {...choice} />
-        return <BookRow book={item} {...choice} />
+        return <BookRow book={item} meta={<MatchLine book={item} query={query} />} {...choice} />
       }}
     />
   )

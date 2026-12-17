@@ -33,6 +33,11 @@ import {
   setStartedAt,
   type Book,
   type BookInfo,
+  bookMatch,
+  setFormat,
+  setLoan,
+  setNextUp,
+  type Shelf,
 } from './book.ts'
 
 const info: BookInfo = { id: 'v1', title: 'Dune', authors: ['Frank Herbert'], coverUrl: null, publishedYear: 1965, pageCount: 600, description: null }
@@ -707,5 +712,42 @@ describe('formatDateTime', () => {
   it('adds the hour to the day', () => {
     assert.equal(formatDateTime(new Date(2026, 11, 17, 20, 5).getTime()), '17 dic 2026, 20:05')
     assert.equal(formatDateTime(new Date(2026, 11, 17, 0, 5).getTime()), '17 dic 2026, 00:05')
+  })
+})
+
+describe('nextUp, format and loans', () => {
+  const now = new Date(2026, 11, 17, 12).getTime()
+  const make = (id: string, shelf: Shelf, extra: Partial<Book> = {}) => ({ ...newBook({ id, title: id, authors: ['A'], coverUrl: null, publishedYear: null, pageCount: null, description: null }, shelf, 1), ...extra })
+  it('puts the chosen one first on Inicio, the latest choice winning', () => {
+    const books = [make('old', 'want', { addedAt: 1 }), make('b', 'want', { addedAt: 2, nextUp: 5 }), make('c', 'want', { addedAt: 3, nextUp: 9 })]
+    const summary = homeSummary(books, now)
+    assert.equal(summary.next?.id, 'c')
+    assert.deepEqual(summary.waiting.map((b) => b.id), ['old', 'b'])
+    assert.equal(homeSummary([make('x', 'reading', { nextUp: 9 }), books[0] as Book], now).next?.id, 'old')
+  })
+  it('chooses and takes back, and leaves the choice behind when it is started', () => {
+    const chosen = setNextUp(make('a', 'want'), true, 7)
+    assert.equal(chosen.nextUp, 7)
+    assert.equal(setNextUp(chosen, false, 8).nextUp, undefined)
+    assert.equal(moveToShelf(chosen, 'reading', 9).nextUp, undefined)
+    assert.throws(() => setNextUp(make('r', 'read'), true, 7), RangeError)
+  })
+  it('keeps the format and the loan', () => {
+    assert.equal(setFormat(make('a', 'read'), 'audio', 2).format, 'audio')
+    assert.equal(setFormat(setFormat(make('a', 'read'), 'audio', 2), null, 3).format, undefined)
+    assert.deepEqual(setLoan(make('a', 'read'), '  Elena ', 4).lentTo, { name: 'Elena', at: 4 })
+    assert.equal(setLoan(setLoan(make('a', 'read'), 'Elena', 4), null, 5).lentTo, undefined)
+    assert.throws(() => setLoan(make('a', 'read'), ' ', 4), RangeError)
+  })
+  it('finds a book by its notes, quotes, series or loan, and says where', () => {
+    const book = make('a', 'read', { notes: 'Me recordó a un verano en Cádiz con mis primos', quotes: [{ id: 'q', text: 'El miedo mata la mente.', page: 1 }], series: { name: 'Dune', position: 1 }, lentTo: { name: 'Elena', at: 1 } })
+    assert.deepEqual(filterBooks([book], 'cadiz').map((b) => b.id), ['a'])
+    assert.deepEqual(bookMatch(book, 'cádiz'), { where: 'notes', text: 'Me recordó a un verano en Cádiz con mis primos' })
+    assert.equal(bookMatch(book, 'MIEDO')?.where, 'quote')
+    assert.equal(bookMatch(book, 'dune')?.where, 'series')
+    assert.equal(bookMatch(book, 'elena')?.where, 'loan')
+    assert.equal(bookMatch(book, 'a'.repeat(3)), null)
+    const long = make('l', 'read', { notes: `${'palabra '.repeat(20)}la parte que busco y ${'más '.repeat(20)}` })
+    assert.match(bookMatch(long, 'busco')?.text ?? '', /^…la parte que busco.*…$/)
   })
 })

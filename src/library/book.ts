@@ -49,6 +49,12 @@ export type Book = BookInfo & {
   isbn: string | null
   /** Pages read on each day a page was noted, oldest first; absent until the first one. */
   pageLog?: PageNote[]
+  /** When the reader chose it as the next one to read, while it waits on Por leer. */
+  nextUp?: number
+  /** The copy the reader has: on paper, as an ebook or as an audiobook. */
+  format?: BookFormat
+  /** Who has the reader's copy, and since when. */
+  lentTo?: Loan
   /** Passages the reader copied, in the order they were added; absent until the first one. */
   quotes?: Quote[]
   /** When the reader left it unfinished (Dejados). */
@@ -65,6 +71,13 @@ export type PastRead = { startedAt: number | null; finishedAt: number; finishedY
 
 /** One day's reading: the page it began on and the one it reached. */
 export type PageNote = { at: number; from: number; to: number }
+
+export const FORMATS = ['paper', 'ebook', 'audio'] as const
+export type BookFormat = (typeof FORMATS)[number]
+export const FORMAT_LABEL: Record<BookFormat, string> = { paper: 'Papel', ebook: 'Ebook', audio: 'Audiolibro' }
+
+export type Loan = { name: string; at: number }
+export const LOAN_NAME_MAX = 60
 
 /** A passage of the book; `page` is null when the reader did not say. */
 export type Quote = { id: string; text: string; page: number | null }
@@ -100,7 +113,8 @@ export function withBookDefaults(book: Omit<Book, LaterFields> & Partial<Pick<Bo
 
 export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
   if (book.shelf === shelf) return book
-  const { finishedYearOnly, droppedAt: _droppedAt, ...rest } = book
+  // Being the next one only means something while it waits.
+  const { finishedYearOnly, droppedAt: _droppedAt, nextUp: _nextUp, ...rest } = book
   // Picking up a book left unfinished goes on where it was; any other start is a new reading.
   const resumes = shelf === 'reading' && book.shelf === 'dropped'
   // Leaving Leídos (a re-read, or back to Por leer) keeps the finished reading in the history.
@@ -278,7 +292,7 @@ export type HomeSummary = {
   isEmpty: boolean
   /** Books being read, most recently started first. */
   reading: Book[]
-  /** The oldest book waiting on "Por leer". */
+  /** The book the reader chose to read next, else the oldest one waiting on "Por leer". */
   next: Book | null
   /** Books waiting on "Por leer", oldest first, without `next` while Inicio features it. */
   waiting: Book[]
@@ -296,7 +310,10 @@ const HOME_ROW_LIMIT = 10
 export function homeSummary(books: readonly Book[], now: number): HomeSummary {
   const year = new Date(now).getFullYear()
   const reading = books.filter((b) => b.shelf === 'reading').sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
-  const want = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
+  const waitingSince = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
+  // The latest choice wins: another one may be left over from a backup.
+  const chosen = waitingSince.filter((b) => b.nextUp !== undefined).sort((a, b) => (b.nextUp ?? 0) - (a.nextUp ?? 0))[0]
+  const want = chosen ? [chosen, ...waitingSince.filter((b) => b !== chosen)] : waitingSince
   const read = books.filter((b) => b.shelf === 'read').sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
   const inYear = (date: number) => new Date(date).getFullYear() === year
   // Every reading finished this year counts, re-reads included; a book's rating counts once.
@@ -421,6 +438,26 @@ export function pageCounter(book: Pick<Book, 'currentPage' | 'pageCount'>): stri
   return `${page} / ${book.pageCount} pág. · ${Math.round(Math.min(1, page / book.pageCount) * 100)} %`
 }
 
+/** Chooses a waiting book as the next one to read, or (null) takes the choice back. */
+export function setNextUp(book: Book, chosen: boolean, now: number): Book {
+  if (book.shelf !== 'want') throw new RangeError('Only a book waiting on Por leer can be the next one')
+  const { nextUp: _nextUp, ...rest } = book
+  return { ...rest, ...(chosen && { nextUp: now }), updatedAt: now }
+}
+
+export function setFormat(book: Book, format: BookFormat | null, now: number): Book {
+  const { format: _format, ...rest } = book
+  return { ...rest, ...(format && { format }), updatedAt: now }
+}
+
+/** Lends the reader's copy to someone, or (null) has it back. */
+export function setLoan(book: Book, name: string | null, now: number): Book {
+  const { lentTo: _lentTo, ...rest } = book
+  const trimmed = name?.trim() ?? ''
+  if (name !== null && (trimmed === '' || trimmed.length > LOAN_NAME_MAX)) throw new RangeError('Invalid name')
+  return { ...rest, ...(name !== null && { lentTo: { name: trimmed, at: now } }), updatedAt: now }
+}
+
 export const NOTES_MAX_LENGTH = 5000
 
 export function setNotes(book: Book, notes: string, now: number): Book {
@@ -462,11 +499,39 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
 
-/** Books whose title or an author contains the query, ignoring case and accents. */
+/** What a search finds in a book besides its title and authors: a line of the reader's own. */
+export type BookMatch = { where: 'notes' | 'quote' | 'series' | 'loan'; text: string }
+
+const SNIPPET = 60
+
+/** The words around the match, so that it shows on one line. */
+function around(text: string, needle: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  if (flat.length <= SNIPPET) return flat
+  const at = fold(flat).indexOf(needle)
+  // From the start of a word.
+  const start = at <= 20 ? 0 : flat.indexOf(' ', at - 20) + 1
+  const piece = flat.slice(start, start + SNIPPET).trim()
+  return `${start > 0 ? '…' : ''}${piece}${start + SNIPPET < flat.length ? '…' : ''}`
+}
+
+/** Where the query is in the reader's notes, quotes, series or loan, or null. */
+export function bookMatch(book: Book, query: string): BookMatch | null {
+  const needle = fold(query.trim())
+  if (needle === '') return null
+  const has = (text: string | null | undefined) => text !== null && text !== undefined && fold(text).includes(needle)
+  if (book.series && has(book.series.name)) return { where: 'series', text: book.series.name }
+  if (book.lentTo && has(book.lentTo.name)) return { where: 'loan', text: book.lentTo.name }
+  if (has(book.notes)) return { where: 'notes', text: around(book.notes ?? '', needle) }
+  const quote = book.quotes?.find((q) => has(q.text))
+  return quote ? { where: 'quote', text: around(quote.text, needle) } : null
+}
+
+/** Books whose title, authors, notes, quotes, series or loan contain the query, ignoring case and accents. */
 export function filterBooks(books: readonly Book[], query: string): Book[] {
   const needle = fold(query.trim())
   if (needle === '') return [...books]
-  return books.filter((b) => fold(b.title).includes(needle) || b.authors.some((a) => fold(a).includes(needle)))
+  return books.filter((b) => fold(b.title).includes(needle) || b.authors.some((a) => fold(a).includes(needle)) || bookMatch(b, query) !== null)
 }
 
 const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true })

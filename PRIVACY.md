@@ -6,7 +6,7 @@ Readium es una app para llevar tu registro de lecturas. Está hecha para que tus
 
 ## Qué datos guarda y dónde
 
-- **Tu biblioteca** (libros, estantes, puntuaciones, fechas de lectura, página actual, citas, notas privadas y metas anuales), los días que marcas como leídos, tus colecciones, y tu nombre y tu foto, si los pones en Perfil, se guardan solo en tu teléfono, en una base de datos local. También van en las copias de seguridad que tú hagas o actives.
+- **Tu biblioteca** (libros, estantes, puntuaciones, fechas de lectura, página actual, formato, a quién prestas cada libro, citas, notas privadas y metas anuales), los días que marcas como leídos, tus colecciones, y tu nombre y tu foto, si los pones en Perfil, se guardan solo en tu teléfono, en una base de datos local. También van en las copias de seguridad que tú hagas o actives.
 - **Tu foto de perfil y las portadas que pongas tú**: Readium solo ve la foto que elijas, no el resto de tu galería, y guarda una versión reducida.
 - Readium **no tiene cuentas ni servidores propios**. No recogemos, vendemos ni compartimos tus datos con nadie.
 - **Sin publicidad ni analítica**: la app no incluye anuncios ni herramientas de seguimiento.

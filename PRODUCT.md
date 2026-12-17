@@ -38,6 +38,10 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - Quotes of each book, with their page, apart from the private notes.
+- The next book to read, chosen on its page; else the oldest waiting.
+- Each copy's format (paper, ebook, audiobook) and to whom it is lent, with the list of books lent in Perfil.
+- Statistics over the years: books and pages a year, topics, authors, formats, pace.
+- The library search also looks in notes, quotes, series and loans, and says where it found the book.
 - Every quote together, searchable, from Perfil.
 - When the book in hand will be finished, at the pace of the last two weeks.
 - Home screen widget: the book in hand, its page, the streak while it holds, and a way to note the page.

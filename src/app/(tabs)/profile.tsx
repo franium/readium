@@ -6,6 +6,7 @@ import { Linking, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
 import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
+import { lentBooks } from '@/library/loans'
 import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
 import { useAppearance, useBooks, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
@@ -51,6 +52,7 @@ function ProfileContent() {
   const settings = useSettings()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
+  const lent = useMemo(() => lentBooks(books).length, [books])
   const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
   const hardcover = useHardcoverConnected()
   const [appearance, setAppearance] = useAppearance()
@@ -75,6 +77,15 @@ function ProfileContent() {
           detail="Los libros que has terminado"
           onPress={() => router.push('/history')}
         />
+        <Row icon="bar_chart" label="Estadísticas" detail="Cómo lees, año a año" onPress={() => router.push('/stats')} />
+        {lent > 0 ? (
+          <Row
+            icon="book_2"
+            label="Prestados"
+            detail={lent === 1 ? '1 libro fuera de casa' : `${lent} libros fuera de casa`}
+            onPress={() => router.push('/lent')}
+          />
+        ) : null}
         <Row
           icon="edit_note"
           label="Citas"

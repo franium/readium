@@ -97,6 +97,8 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="history" />
         <Stack.Screen name="year/[year]" />
         <Stack.Screen name="quotes" />
+        <Stack.Screen name="stats" />
+        <Stack.Screen name="lent" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="edit-book" />
         <Stack.Screen name="backup" />

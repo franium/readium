@@ -9,11 +9,15 @@ import {
   setCurrentPage,
   setFinishedAt,
   setFinishedYear,
+  setFormat,
+  setLoan,
+  setNextUp,
   setNotes,
   setStartedAt,
   withBookDefaults,
   withMissingDetails,
   type Book,
+  type BookFormat,
   type BookInfo,
   type Quote,
   type Shelf,
@@ -167,6 +171,17 @@ export function createLibraryStore(
       putMany(changes.map(({ after }) => after))
       return changes.map(({ before }) => before)
     },
+    /** Chooses a waiting book as the next one to read; false takes it back. */
+    setNextUp(id: string, chosen: boolean) {
+      update(id, (book) => (chosen === (book.nextUp !== undefined) ? book : setNextUp(book, chosen, clock())))
+    },
+    setFormat(id: string, format: BookFormat | null) {
+      update(id, (book) => ((book.format ?? null) === format ? book : setFormat(book, format, clock())))
+    },
+    /** Lends the reader's copy; null has it back. */
+    setLoan(id: string, name: string | null) {
+      update(id, (book) => (name === null && !book.lentTo ? book : setLoan(book, name, clock())))
+    },
     setCurrentPage(id: string, page: number) {
       update(id, (book) => (book.currentPage === page ? book : setCurrentPage(book, page, clock())))
     },
@@ -261,9 +276,9 @@ export function createLibraryStore(
         if (!current) added += 1
         else if (book.updatedAt > current.updatedAt) updated += 1
         else continue
-        // Imports and older backups know nothing of series, topics, daily pages and quotes: keep the ones here.
-        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog, quotes = current?.quotes } = book
-        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }), ...(quotes && { quotes }) }
+        // Imports and older backups know nothing of series, topics, daily pages, quotes, format or loans: keep the ones here.
+        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog, quotes = current?.quotes, format = current?.format, lentTo = current?.lentTo } = book
+        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }), ...(quotes && { quotes }), ...(format && { format }), ...(lentTo && { lentTo }) }
         next.set(book.id, merged)
         pendingRemovals.delete(book.id)
         changed.push(merged)

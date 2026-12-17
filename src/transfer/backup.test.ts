@@ -243,6 +243,9 @@ describe('everything the reader owns', () => {
     topics: ['scifi'],
     catalogVersion: 1,
     quotes: [{ id: 'q1', text: 'El miedo mata la mente.', page: 12 }],
+    nextUp: 5,
+    format: 'ebook',
+    lentTo: { name: 'Elena', at: 6 },
   }
   it('keeps every field of a book, an edited cover, notes and quotes included', () => {
     assert.deepEqual(parseBackup(serializeBackup([full], NOW)).books, [full])

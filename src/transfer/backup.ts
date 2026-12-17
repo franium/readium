@@ -1,4 +1,4 @@
-import { isValidGoal, isValidRating, SHELVES, type Book, type PageNote, type PastRead, type Quote, type Shelf } from '../library/book.ts'
+import { FORMATS, isValidGoal, isValidRating, SHELVES, type Book, type BookFormat, type Loan, type PageNote, type PastRead, type Quote, type Shelf } from '../library/book.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
 import { keepCover, keptCovers } from '../library/sharper-cover.ts'
 import { isSeries } from '../library/series.ts'
@@ -9,7 +9,7 @@ import { keepSeriesName, keptSeriesNames } from './translate-series.ts'
 const FORMAT = 'readium-backup'
 /**
  * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
- * series, topics, daily pages and quotes came later as optional fields, so the app versions that do not know them still
+ * series, topics, daily pages, quotes, format, loans and the next book came later as optional fields, so the app versions that do not know them still
  * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
@@ -122,6 +122,9 @@ function toBook(raw: unknown, index: number): Book {
   if (!(b.series === undefined || b.series === null || isSeries(b.series))) fail('series')
   if (!(b.topics === undefined || Array.isArray(b.topics))) fail('topics')
   if (!(b.pageLog === undefined || (Array.isArray(b.pageLog) && b.pageLog.every(isPageNote)))) fail('pageLog')
+  if (!(b.nextUp === undefined || isNumber(b.nextUp))) fail('nextUp')
+  if (!(b.format === undefined || (FORMATS as readonly unknown[]).includes(b.format))) fail('format')
+  if (!(b.lentTo === undefined || isLoan(b.lentTo))) fail('lentTo')
   if (!(b.quotes === undefined || (Array.isArray(b.quotes) && b.quotes.every(isQuote)))) fail('quotes')
   const series = b.series as Book['series']
 
@@ -152,6 +155,9 @@ function toBook(raw: unknown, index: number): Book {
     ...(b.pageLog !== undefined && {
       pageLog: (b.pageLog as PageNote[]).map(({ at, from, to }) => ({ at, from, to })),
     }),
+    ...(b.nextUp !== undefined && { nextUp: b.nextUp as number }),
+    ...(b.format !== undefined && { format: b.format as BookFormat }),
+    ...(b.lentTo !== undefined && { lentTo: { name: (b.lentTo as Loan).name, at: (b.lentTo as Loan).at } }),
     ...(b.quotes !== undefined && {
       quotes: (b.quotes as Quote[]).map(({ id, text, page }) => ({ id, text, page })),
     }),
@@ -178,6 +184,12 @@ function isPageNote(v: unknown): v is PageNote {
   if (typeof v !== 'object' || v === null) return false
   const { at, from, to } = v as Json
   return isNumber(at) && isNumber(from) && isNumber(to)
+}
+
+function isLoan(v: unknown): v is Loan {
+  if (typeof v !== 'object' || v === null) return false
+  const { name, at } = v as Json
+  return isString(name) && name.trim() !== '' && isNumber(at)
 }
 
 function isQuote(v: unknown): v is Quote {

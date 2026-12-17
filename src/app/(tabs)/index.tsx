@@ -84,7 +84,7 @@ export default function HomeScreen() {
             <ReadingCarousel books={summary.reading} />
           </Section>
         ) : summary.next ? (
-          <Section title="Tu próxima lectura">
+          <Section title="Tu próxima lectura" action={<ChooseNext />}>
             <FeatureCard book={summary.next} mode="next" />
           </Section>
         ) : null}
@@ -146,6 +146,12 @@ function Section({ title, action, children }: { title: string; action?: React.Re
       {children}
     </View>
   )
+}
+
+/** The next book is the one chosen on its page; without one, the oldest waiting. */
+function ChooseNext() {
+  const router = useRouter()
+  return <Button label="Elegir otra" variant="text" onPress={() => router.navigate({ pathname: '/library', params: { shelf: 'want' } })} />
 }
 
 function SeeAll({ shelf }: { shelf: Shelf }) {

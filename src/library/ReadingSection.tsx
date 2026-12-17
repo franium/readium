@@ -104,6 +104,19 @@ export function ReadingSection({
       <ReadingCard book={saved}>
         {history}
         <Button label="Empezar a leer" icon="menu_book" onPress={startReading} />
+        {saved ? (
+          <Button
+            label={saved.nextUp !== undefined ? 'Es tu próxima lectura' : 'Leerlo a continuación'}
+            accessibilityHint={saved.nextUp !== undefined ? 'Deja de ser tu próxima lectura' : 'Aparecerá en Inicio como tu próxima lectura'}
+            variant="text"
+            icon={saved.nextUp !== undefined ? 'check' : 'flag'}
+            onPress={() => {
+              haptic.tick()
+              library.setNextUp(info.id, saved.nextUp === undefined)
+            }}
+            style={{ backgroundColor: theme.inset }}
+          />
+        ) : null}
       </ReadingCard>
     )
   }
