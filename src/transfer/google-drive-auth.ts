@@ -19,8 +19,8 @@ let configured = false
 function configure() {
   if (configured) return
   // Only the app data folder: Readium never sees the rest of the user's Drive.
-  // Same setup as NutriPets, where Drive sign-in works: pass the project's web client ID.
-  // Without it, sign-in from Play failed with DEVELOPER_ERROR despite the right SHA-1.
+  // DEVELOPER_ERROR (code 10) here usually means a Google Play signing SHA-1 is not registered:
+  // see docs/google-drive-setup.md.
   GoogleSignin.configure({ webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID, scopes: [DRIVE_APPDATA_SCOPE] })
   configured = true
 }

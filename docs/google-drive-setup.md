@@ -9,10 +9,20 @@ The Drive backup signs in with `@react-native-google-signin/google-signin` and s
 3. Create one **OAuth client ID of type Android** per signing certificate, all with package name `com.franium.readium`:
    - **Debug** (local `expo run:android`): SHA-1 from `cd android && ./gradlew signingReport` after `npx expo prebuild`, or from `npx @react-native-google-signin/config-doctor`.
    - **Upload key** (the release keystore used by CI): `keytool -list -v -keystore <release.keystore> -alias <alias>`.
-   - **Play App Signing** (builds installed from Google Play): Play Console → *Test and release* → *App integrity* → *App signing key certificate* → SHA-1.
+   - **Google Play** (builds installed from Play): **three** SHA-1s, see below.
 
-   Use SHA-1, not SHA-256.
-4. Create one **OAuth client ID of type Web application** in the same project (no origins or redirects needed) and set its ID as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: in `.env.local` for local builds and as a repository **variable** for CI. Without it, sign-in failed with `DEVELOPER_ERROR` even with the right SHA-1 (NutriPets passes it too).
+   Each client takes one SHA-1 (not SHA-256), so you end up with several Android clients.
+
+   **The three Google Play keys.** Play signs the app with a different key depending on the phone's Android version. Find them in Play Console → *Test and release* → *App integrity* → app signing:
+
+   | Play Console section | Used on |
+   | --- | --- |
+   | *Previous app signing keys* | Android 16 and lower |
+   | *App signing key* → *Classical key* | Android 17 and higher |
+   | *App signing key* → *Post-quantum key* | Android 17 and higher |
+
+   Do not register only the key marked "In use": sign-in would fail on Android 16 and lower. The previous key has no copy button; download its certificate and run `keytool -printcert -file <certificate>.der` to read the SHA-1.
+4. Create one **OAuth client ID of type Web application** in the same project (no origins or redirects needed) and set its ID as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: in `.env.local` for local builds and as a repository **variable** for CI.
 
 ## Running it
 
@@ -20,8 +30,13 @@ Google Sign-In is native code, so it does not run in Expo Go. Use a development 
 
 ## Troubleshooting
 
-- **`DEVELOPER_ERROR` (code 10) on sign-in**: the web client ID is missing from the build, or the SHA-1 of the build you installed has no Android OAuth client, or the package name does not match. `npx @react-native-google-signin/config-doctor` checks it.
-- **Works locally, fails from Play**: add the Play App Signing SHA-1 (step 3).
+- **`DEVELOPER_ERROR` (code 10) on sign-in**: Google does not recognise the installed app. Check, in this order:
+  1. All three Google Play SHA-1s are registered (step 3). This was the cause in December 2026: the key for Android 16 and lower was missing.
+  2. The Android clients use package `com.franium.readium` and are in the same project as the web client (their IDs start with the same number).
+  3. The installed build includes `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+
+  Changes in Google Cloud need no new build, but can take from minutes to a few hours to apply.
+- **Works locally, fails from Play**: same cause, a Google Play SHA-1 is missing.
 
 ## iOS
 
