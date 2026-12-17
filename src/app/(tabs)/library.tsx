@@ -8,6 +8,7 @@ import {
   filterBooks,
   readingProgress,
   SHELF_LABEL,
+  MAIN_SHELVES,
   SHELVES,
   shelfCounts,
   sortBooks,
@@ -18,6 +19,7 @@ import {
 import { BookRow } from '@/library/BookRow'
 import { pageLabel } from '@/library/PageProgress'
 import { useBooks } from '@/library/LibraryProvider'
+import { TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { haptic } from '@/ui/haptics'
@@ -48,7 +50,14 @@ const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
     title: 'Aún no has terminado ninguno',
     body: 'Los libros que marques como leídos aparecerán aquí con tu puntuación.',
   },
+  dropped: {
+    icon: 'bookmark',
+    title: 'Nada por aquí',
+    body: 'Los libros que dejes a medias esperan aquí, por si un día los retomas.',
+  },
 }
+
+const ALL_TOPICS = 'all'
 
 /** Horizontal travel before the swipe claims the touch, and the distance or speed that changes shelf. */
 const SWIPE_SLOP = 16
@@ -65,8 +74,16 @@ export default function LibraryScreen() {
   const books = useBooks()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<BookSort>('date')
-  const matching = useMemo(() => filterBooks(books, query), [books, query])
-  const searching = query.trim() !== ''
+  const [topic, setTopic] = useState<Topic | typeof ALL_TOPICS>(ALL_TOPICS)
+  const topics = useMemo(() => TOPICS.filter((t) => books.some((b) => b.topics?.includes(t))), [books])
+  // The last book of the chosen topic may have just left it.
+  const activeTopic = topic !== ALL_TOPICS && topics.includes(topic) ? topic : ALL_TOPICS
+  const matching = useMemo(
+    () => filterBooks(books, query).filter((b) => activeTopic === ALL_TOPICS || b.topics?.includes(activeTopic)),
+    [books, query, activeTopic],
+  )
+  const hasSeries = useMemo(() => books.some((b) => b.series), [books])
+  const searching = query.trim() !== '' || activeTopic !== ALL_TOPICS
   // While searching, counts show where the matches are.
   const counts = useMemo(() => shelfCounts(searching ? matching : books), [searching, matching, books])
   const [selected, setSelected] = useState<{ shelf: Shelf; direction: 'forward' | 'back' } | null>(null)
@@ -79,6 +96,8 @@ export default function LibraryScreen() {
   const shelf: Shelf =
     selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : counts.reading > 0 ? 'reading' : 'want')
   const direction = selected?.direction ?? 'forward'
+  // Abandonados takes room only once there is something in it.
+  const shelves = shelf === 'dropped' || books.some((b) => b.shelf === 'dropped') ? SHELVES : MAIN_SHELVES
   const visible = useMemo(
     () =>
       sortBooks(
@@ -106,7 +125,7 @@ export default function LibraryScreen() {
           : event.translationX > SWIPE_DISTANCE || event.velocityX > SWIPE_VELOCITY
             ? -1
             : 0
-      const next = SHELVES[SHELVES.indexOf(shelf) + step]
+      const next = shelves[shelves.indexOf(shelf) + step]
       if (step === 0 || next === undefined) return
       haptic.tick()
       selectShelf(next)
@@ -128,7 +147,7 @@ export default function LibraryScreen() {
             accessibilityLabel="Estante"
             value={shelf}
             onChange={selectShelf}
-            options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], count: counts[value] }))}
+            options={shelves.map((value) => ({ value, label: SHELF_LABEL[value], count: counts[value] }))}
           />
         </View>
       }
@@ -142,15 +161,32 @@ export default function LibraryScreen() {
               searching || counts[shelf] > 0 ? (
                 <View style={styles.tools}>
                   <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
-                  <MenuChip
-                    label="Ordenar por"
-                    value={sort}
-                    onChange={setSort}
-                    options={(Object.keys(BOOK_SORT_LABEL) as BookSort[]).map((value) => ({
-                      value,
-                      label: BOOK_SORT_LABEL[value],
-                    }))}
-                  />
+                  <View style={styles.chips}>
+                    <MenuChip
+                      label="Ordenar por"
+                      value={sort}
+                      onChange={setSort}
+                      options={(Object.keys(BOOK_SORT_LABEL) as BookSort[]).map((value) => ({
+                        value,
+                        label: BOOK_SORT_LABEL[value],
+                      }))}
+                    />
+                    {topics.length > 0 ? (
+                      <MenuChip
+                        label="Tema"
+                        icon="category"
+                        value={activeTopic}
+                        onChange={setTopic}
+                        options={[
+                          { value: ALL_TOPICS, label: 'Todos los temas' },
+                          ...topics.map((value) => ({ value, label: TOPIC_LABEL[value] })),
+                        ]}
+                      />
+                    ) : null}
+                    {hasSeries ? (
+                      <Button label="Series" variant="text" icon="auto_stories" onPress={() => router.push('/series')} />
+                    ) : null}
+                  </View>
                 </View>
               ) : undefined
             }
@@ -159,7 +195,11 @@ export default function LibraryScreen() {
                 <EmptyState
                   icon="search"
                   title="Nada coincide"
-                  body={`No hay libros en ${SHELF_LABEL[shelf]} con “${query.trim()}”. Mira los otros estantes o prueba con otro nombre.`}
+                  body={
+                    query.trim()
+                      ? `No hay libros en ${SHELF_LABEL[shelf]} con “${query.trim()}”. Mira los otros estantes o prueba con otro nombre.`
+                      : `No hay libros de este tema en ${SHELF_LABEL[shelf]}. Mira los otros estantes.`
+                  }
                 />
               ) : (
                 <EmptyState
@@ -218,6 +258,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   group: { paddingBottom: spacing.xs },
   tools: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   list: { paddingBottom: spacing.xxl },
   rowProgress: { marginTop: spacing.sm, maxWidth: 160 },
 })

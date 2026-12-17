@@ -1,0 +1,37 @@
+import type { Book } from '../library/book.ts'
+import type { LibraryStore } from '../library/library-store.ts'
+import type { CatalogFacts } from '../library/series.ts'
+
+/** Books the catalogue has not been asked about, unless the reader already set both fields. */
+export const needsFacts = (book: Book): boolean =>
+  book.cataloguedAt === undefined && (book.series === undefined || book.topics === undefined)
+
+type Options = {
+  fetchFacts: (book: Book) => Promise<CatalogFacts>
+  /** Pause between books: Open Library asks for about one request per second. */
+  delayMs?: number
+  /** Checked before each book, to stop when the app leaves the screen. */
+  active?: () => boolean
+}
+
+/**
+ * Asks for the series and topics of every book still unknown, one at a time, including those added
+ * meanwhile. Stops at the first failure (offline, or the service is busy): the rest wait for the next run.
+ */
+export async function classifyLibrary(
+  library: Pick<LibraryStore, 'getSnapshot' | 'classify'>,
+  { fetchFacts, delayMs = 1500, active = () => true }: Options,
+): Promise<void> {
+  for (;;) {
+    const book = library.getSnapshot().find(needsFacts)
+    if (!book || !active()) return
+    let facts: CatalogFacts
+    try {
+      facts = await fetchFacts(book)
+    } catch {
+      return
+    }
+    library.classify(book.id, facts)
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs))
+  }
+}

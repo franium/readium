@@ -67,6 +67,7 @@ function ProfileContent() {
           detail="Los libros que has terminado"
           onPress={() => router.navigate({ pathname: '/library', params: { shelf: 'read' } })}
         />
+        <Row icon="auto_stories" label="Series" detail="Tus sagas, juntas y en orden" onPress={() => router.push('/series')} />
         <Row
           icon="collections_bookmark"
           label="Colecciones"

@@ -1,8 +1,8 @@
 import { useRef, useState, type ComponentRef } from 'react'
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { useReducedMotion, type EntryExitAnimationFunction } from 'react-native-reanimated'
 import { withSpring } from 'react-native-reanimated'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import { useOverlay } from './Overlay'
 import { PressableScale } from './PressableScale'
 import { Text } from './Text'
@@ -16,9 +16,10 @@ type Props<T extends string> = {
   value: T
   options: readonly Option<T>[]
   onChange: (value: T) => void
+  icon?: IconName
 }
 
-const MENU_WIDTH = 200
+const MENU_WIDTH = 232
 const ITEM_HEIGHT = 48
 
 /** M3 Expressive menu grows out of its anchor: vertical scale with the spatial spring, fade without bounce. */
@@ -37,7 +38,7 @@ const menuEnter: EntryExitAnimationFunction = () => {
  * A dropdown chip that opens an M3 menu anchored under it; for a single choice that
  * would otherwise spend a whole row of chips.
  */
-export function MenuChip<T extends string>({ label, value, options, onChange }: Props<T>) {
+export function MenuChip<T extends string>({ label, value, options, onChange, icon = 'sort' }: Props<T>) {
   const theme = useTheme()
   const overlay = useOverlay()
   const window = useWindowDimensions()
@@ -79,7 +80,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange }: 
         rippleColor={theme.ripple}
         style={[styles.chip, { backgroundColor: theme.secondaryContainer }]}
       >
-        <Icon name="sort" size={18} color={theme.onSecondaryContainer} />
+        <Icon name={icon} size={18} color={theme.onSecondaryContainer} />
         <Text variant="labelLarge" color={theme.onSecondaryContainer}>
           {current?.label}
         </Text>
@@ -100,6 +101,7 @@ function MenuSurface<T extends string>({
 }: Props<T> & { top: number; left: number; onClose: () => void }) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
+  const window = useWindowDimensions()
   return (
     <>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Cerrar menú" />
@@ -107,8 +109,9 @@ function MenuSurface<T extends string>({
         entering={reduceMotion ? undefined : menuEnter}
         accessibilityRole="menu"
         accessibilityLabel={label}
-        style={[styles.menu, { top, left, backgroundColor: theme.surfaceContainer }]}
+        style={[styles.menu, { top, left, maxHeight: window.height - top - spacing.xxl, backgroundColor: theme.surfaceContainer }]}
       >
+        <ScrollView>
         {options.map((option) => {
           const selected = option.value === value
           return (
@@ -131,6 +134,7 @@ function MenuSurface<T extends string>({
             </PressableScale>
           )
         })}
+        </ScrollView>
       </Animated.View>
     </>
   )

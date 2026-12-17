@@ -5,6 +5,7 @@ import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, t
 import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, type Book, type Shelf } from '@/library/book'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useBackupTimes, useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
+import { NextInSeries } from '@/library/NextInSeries'
 import { PageProgress } from '@/library/PageProgress'
 import { backupReminderDue } from '@/transfer/backup'
 import { Button } from '@/ui/Button'
@@ -84,6 +85,10 @@ export default function HomeScreen() {
             <FeatureCard book={summary.next} mode="next" />
           </Section>
         ) : null}
+
+        <NextInSeries books={books} now={now}>
+          {(rows) => <Section title="Sigue la saga">{rows}</Section>}
+        </NextInSeries>
 
         {summary.waiting.length > 0 ? <BookRowSection title="Por leer" shelf="want" books={summary.waiting} /> : null}
 

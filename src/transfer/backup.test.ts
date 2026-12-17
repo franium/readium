@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Book } from '../library/book.ts'
+import { newBook, type Book } from '../library/book.ts'
 import { BackupError, backupFileName, backupReminderDue, parseBackup, serializeBackup } from './backup.ts'
 
 const book: Book = {
@@ -171,6 +171,28 @@ describe('collections and profile in backups', () => {
       { profile: { photo: 'https://example.com/a.jpg' } },
     ]) {
       assert.throws(() => parseBackup(doc(extra)), BackupError, JSON.stringify(extra))
+    }
+  })
+})
+
+describe('series, topics and unfinished books in backups', () => {
+  const info = { id: 'a', title: 'A', authors: [], coverUrl: null, publishedYear: null, pageCount: null, description: null }
+  const full: Book = {
+    ...newBook(info, 'dropped', 5),
+    droppedAt: 6,
+    series: { name: 'Saga', position: 1.5, key: 'K' },
+    topics: ['fantasy'],
+    cataloguedAt: 7,
+  }
+  it('round-trips them, and the reader\'s "none" too', () => {
+    const none: Book = { ...newBook({ ...info, id: 'b' }, 'want', 5), series: null, topics: [] }
+    assert.deepEqual(parseBackup(serializeBackup([full, none], 5)).books, [full, none])
+  })
+  it('drops topics it does not know, and rejects broken values', () => {
+    const withBook = (extra: object) => JSON.stringify({ format: 'readium-backup', version: 2, books: [{ ...full, ...extra }] })
+    assert.deepEqual(parseBackup(withBook({ topics: ['fantasy', 'from-the-future'] })).books[0]?.topics, ['fantasy'])
+    for (const extra of [{ series: 'x' }, { series: { name: '', position: 1 } }, { series: { name: 'x', position: 'y' } }, { topics: 'x' }, { droppedAt: 'x' }]) {
+      assert.throws(() => parseBackup(withBook(extra)), BackupError, JSON.stringify(extra))
     }
   })
 })

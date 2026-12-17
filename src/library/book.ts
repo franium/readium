@@ -1,12 +1,19 @@
-/** Reading shelves: "Leyendo", "Por leer", "Leídos". */
-export type Shelf = 'reading' | 'want' | 'read'
+import type { Series } from './series.ts'
+import type { Topic } from './topics.ts'
 
-export const SHELVES: readonly Shelf[] = ['reading', 'want', 'read']
+/** Reading shelves: "Leyendo", "Por leer", "Leídos" and "Abandonados". */
+export type Shelf = 'reading' | 'want' | 'read' | 'dropped'
+
+export const SHELVES: readonly Shelf[] = ['reading', 'want', 'read', 'dropped']
+
+/** The shelves a book can be saved on. Leaving a book unfinished is offered only while reading it. */
+export const MAIN_SHELVES: readonly Shelf[] = ['reading', 'want', 'read']
 
 export const SHELF_LABEL: Record<Shelf, string> = {
   reading: 'Leyendo',
   want: 'Por leer',
   read: 'Leídos',
+  dropped: 'Abandonados',
 }
 
 /** Catalog data for a book, as search returns it. */
@@ -40,6 +47,14 @@ export type Book = BookInfo & {
   pastReads: PastRead[]
   /** ISBN-13 when known (barcode scan, search result or import), used to spot duplicates. */
   isbn: string | null
+  /** When the reader left it unfinished (Abandonados). */
+  droppedAt?: number
+  /** Absent until known; null when the reader says it has none. */
+  series?: Series | null
+  /** Absent until known; empty when the reader wants none. */
+  topics?: Topic[]
+  /** When a catalogue was last asked for the series and topics. */
+  cataloguedAt?: number
 }
 
 export type PastRead = { startedAt: number | null; finishedAt: number; finishedYearOnly?: true }
@@ -75,7 +90,9 @@ export function withBookDefaults(book: Omit<Book, LaterFields> & Partial<Pick<Bo
 
 export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
   if (book.shelf === shelf) return book
-  const { finishedYearOnly, ...rest } = book
+  const { finishedYearOnly, droppedAt: _droppedAt, ...rest } = book
+  // Picking up a book left unfinished goes on where it was; any other start is a new reading.
+  const resumes = shelf === 'reading' && book.shelf === 'dropped'
   // Leaving Leídos (a re-read, or back to Por leer) keeps the finished reading in the history.
   const archived =
     book.shelf === 'read' && book.finishedAt !== null
@@ -89,9 +106,10 @@ export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
     pastReads: archived,
     shelf,
     updatedAt: now,
-    startedAt: shelf === 'reading' ? now : book.startedAt,
+    startedAt: shelf === 'reading' && !(resumes && book.startedAt !== null) ? now : book.startedAt,
     finishedAt: shelf === 'read' ? now : null,
-    currentPage: shelf === 'reading' ? null : book.currentPage,
+    currentPage: shelf === 'reading' && !resumes ? null : book.currentPage,
+    ...(shelf === 'dropped' && { droppedAt: now }),
   }
 }
 
@@ -187,7 +205,7 @@ export function booksOnShelf(books: readonly Book[], shelf: Shelf): Book[] {
 }
 
 export function shelfCounts(books: readonly Book[]): Record<Shelf, number> {
-  const counts: Record<Shelf, number> = { reading: 0, want: 0, read: 0 }
+  const counts: Record<Shelf, number> = { reading: 0, want: 0, read: 0, dropped: 0 }
   for (const book of books) counts[book.shelf] += 1
   return counts
 }
@@ -282,7 +300,8 @@ export function homeGreeting({ reading, next }: Pick<HomeSummary, 'reading' | 'n
   return `${hello}.\n${left === 1 ? 'Te queda 1 página' : `Te quedan ${left} páginas`}${of}.`
 }
 
-const normalizeKey = (text: string) =>
+/** Text for comparing: no case, accents or punctuation. */
+export const normalizeKey = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
@@ -392,6 +411,7 @@ const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
 function shelfDate(book: Book, shelf: Shelf): number {
   if (shelf === 'read') return book.finishedAt ?? 0
   if (shelf === 'reading') return book.startedAt ?? 0
+  if (shelf === 'dropped') return book.droppedAt ?? book.updatedAt
   return book.addedAt
 }
 

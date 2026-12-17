@@ -10,7 +10,8 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
+import { authorsLine, findDuplicate, MAIN_SHELVES, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, type Book, type BookInfo, type Shelf } from '@/library/book'
+import { BookClassification } from '@/library/BookClassification'
 import { BookCollections } from '@/library/BookCollections'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
@@ -168,7 +169,7 @@ export default function BookScreen() {
               accessibilityLabel="Estante"
               value={saved?.shelf ?? null}
               onChange={setShelf}
-              options={SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], icon: 'check' as const }))}
+              options={MAIN_SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], icon: 'check' as const }))}
             />
           </View>
 
@@ -185,6 +186,12 @@ export default function BookScreen() {
               {saved?.rating ? RATING_LABEL[saved.rating] : 'Toca una estrella para puntuar'}
             </Text>
           </View>
+
+          {saved ? (
+            <Section title="Serie y temas">
+              <BookClassification key={saved.id} book={saved} />
+            </Section>
+          ) : null}
 
           {saved ? (
             <Section title="Colecciones">

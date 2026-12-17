@@ -98,6 +98,8 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
       }
       return books
     },
+    /** Lets the detail screen open a book that came from elsewhere, such as the next one of a series. */
+    remember: (book: BookInfo) => void seen.set(book.id, book),
     /** A book that appeared in a previous search result. */
     remembered: (id: string): BookInfo | undefined => seen.get(id),
   }

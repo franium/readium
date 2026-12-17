@@ -1,11 +1,7 @@
 import { needsDetails, type Book, type BookInfo } from '../library/book.ts'
+import { bareTitle } from '../library/series.ts'
 
 export { needsDetails, withMissingDetails } from '../library/book.ts'
-
-/** Goodreads appends the series to titles: "Dune (Dune, #1)". */
-function baseTitle(title: string): string {
-  return title.replace(/\s*\([^)]*#\s*[\d.]+\)\s*$/, '').trim()
-}
 
 function normalize(text: string): string {
   return text
@@ -19,12 +15,12 @@ function normalize(text: string): string {
 export function lookupQuery(book: Pick<Book, 'title' | 'authors'>): string {
   const author = book.authors[0]
   // Plain words, not intitle:/inauthor:, so the Open Library fallback understands the query too.
-  return author ? `${baseTitle(book.title)} ${author}` : baseTitle(book.title)
+  return author ? `${bareTitle(book.title)} ${author}` : bareTitle(book.title)
 }
 
 /** The result with the same title and an author in common; a near miss is worse than nothing. */
 export function pickMatch(book: Pick<Book, 'title' | 'authors'>, results: readonly BookInfo[]): BookInfo | undefined {
-  const title = normalize(baseTitle(book.title))
+  const title = normalize(bareTitle(book.title))
   const surname = normalize(book.authors[0] ?? '').split(' ').pop() ?? ''
   return results.find((result) => {
     const sameTitle = normalize(result.title) === title

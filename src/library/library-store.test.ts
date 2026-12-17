@@ -317,3 +317,43 @@ describe('markReadInYear', () => {
     assert.deepEqual([...port.rows.values()], original)
   })
 })
+
+describe('series and topics', () => {
+  const info = { id: 'v1', title: 'Dune', authors: ['Frank Herbert'], coverUrl: null, publishedYear: null, pageCount: null, description: null }
+  function setup() {
+    let now = 100
+    const store = createLibraryStore({ loadAll: async () => [], save: async () => {}, saveMany: async () => {}, remove: async () => {} }, () => (now += 1))
+    store.add(info, 'read')
+    store.add({ ...info, id: 'v2', title: 'Dune 2' }, 'want')
+    return store
+  }
+  const facts = { series: { name: 'Dune', position: 1, key: 'K' }, topics: ['scifi' as const] }
+
+  it('classifies without counting as an edit, and later edits win', () => {
+    const store = setup()
+    const before = store.get('v1')?.updatedAt
+    store.classify('v1', facts)
+    assert.deepEqual(store.get('v1')?.series, facts.series)
+    assert.equal(store.get('v1')?.updatedAt, before)
+    store.setTopics('v1', [])
+    store.setSeries('v1', null)
+    store.classify('v1', facts)
+    assert.deepEqual([store.get('v1')?.series, store.get('v1')?.topics], [null, []])
+    assert.ok((store.get('v1')?.updatedAt ?? 0) > (before ?? 0))
+  })
+  it('renames a series in all its books', () => {
+    const store = setup()
+    store.setSeries('v1', { name: 'Dune', position: 1 })
+    store.setSeries('v2', { name: 'DUNE', position: 2 })
+    store.renameSeries('dune', 'Crónicas de Dune')
+    assert.deepEqual(store.getSnapshot().map((b) => [b.series?.name, b.series?.position]), [['Crónicas de Dune', 1], ['Crónicas de Dune', 2]])
+  })
+  it('keeps them when a newer copy from an import or an old backup does not know them', () => {
+    const store = setup()
+    const { ...plain } = store.get('v1')
+    store.classify('v1', facts)
+    store.merge([{ ...(plain as Book), updatedAt: 9999, rating: 5 }])
+    assert.equal(store.get('v1')?.rating, 5)
+    assert.deepEqual([store.get('v1')?.series, store.get('v1')?.topics], [facts.series, facts.topics])
+  })
+})

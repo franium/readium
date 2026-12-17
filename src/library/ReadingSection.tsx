@@ -40,6 +40,20 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
     )
   }
 
+  const leave = () => {
+    haptic.tick()
+    const before = library.move(info.id, 'dropped')
+    showSnackbar(
+      'A Abandonados. No todos los libros son para todos.',
+      before ? { label: 'Deshacer', onPress: () => library.restore(before) } : undefined,
+    )
+  }
+
+  const resume = () => {
+    haptic.confirm()
+    library.move(info.id, 'reading')
+  }
+
   const edit = async (which: 'start' | 'finish') => {
     if (!saved) return
     const now = Date.now()
@@ -82,6 +96,19 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
     )
   }
 
+  if (saved.shelf === 'dropped') {
+    const when = saved.droppedAt ? ` el ${formatReadingDate(saved.droppedAt)}` : ''
+    return (
+      <View style={styles.group}>
+        {history}
+        <Text variant="bodyLarge" style={styles.history}>
+          {`Lo dejaste${when}${saved.currentPage ? `, en la página ${saved.currentPage}` : ''}.`}
+        </Text>
+        <Button label="Retomar la lectura" icon="auto_stories" size="large" onPress={resume} />
+      </View>
+    )
+  }
+
   return (
     <View style={styles.group}>
       {history}
@@ -104,6 +131,7 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
         <>
           <PageProgress book={saved} tone="section" />
           <Button label="Lo terminé" icon="check" size="large" onPress={finishReading} style={styles.finish} />
+          <Button label="Dejar de leerlo" variant="text" onPress={leave} style={styles.reread} />
         </>
       )}
       {saved.shelf === 'read' ? (

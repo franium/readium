@@ -1,11 +1,14 @@
 import { isValidGoal, isValidRating, SHELVES, type Book, type PastRead, type Shelf } from '../library/book.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
+import { isSeries } from '../library/series.ts'
 import type { Profile, SettingsStore } from '../library/settings-store.ts'
+import { isTopic } from '../library/topics.ts'
 
 const FORMAT = 'readium-backup'
 /**
- * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections and the profile
- * came later as optional fields, so the app versions that do not know them still read the books.
+ * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
+ * series and topics came later as optional fields, so the app versions that do not know them still
+ * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
 const SUPPORTED = [1, 2]
@@ -96,6 +99,12 @@ function toBook(raw: unknown, index: number): Book {
   if (!Array.isArray(pastReads) || !pastReads.every(isPastRead)) fail('pastReads')
   if (!(isbn === null || (isString(isbn) && /^\d{13}$/.test(isbn)))) fail('isbn')
 
+  if (!(b.droppedAt === undefined || isNumber(b.droppedAt))) fail('droppedAt')
+  if (!(b.cataloguedAt === undefined || isNumber(b.cataloguedAt))) fail('cataloguedAt')
+  if (!(b.series === undefined || b.series === null || isSeries(b.series))) fail('series')
+  if (!(b.topics === undefined || Array.isArray(b.topics))) fail('topics')
+  const series = b.series as Book['series']
+
   // Rebuild the record so unknown fields never reach storage.
   return {
     id: b.id as string,
@@ -120,6 +129,13 @@ function toBook(raw: unknown, index: number): Book {
       ...(r.finishedYearOnly && { finishedYearOnly: true }),
     })),
     isbn: isbn as string | null,
+    ...(b.droppedAt !== undefined && { droppedAt: b.droppedAt as number }),
+    ...(series !== undefined && {
+      series: series && { name: series.name, position: series.position, ...(series.key && { key: series.key }) },
+    }),
+    // A topic from a newer version of the app is not worth losing the copy for.
+    ...(b.topics !== undefined && { topics: (b.topics as unknown[]).filter(isTopic) }),
+    ...(b.cataloguedAt !== undefined && { cataloguedAt: b.cataloguedAt as number }),
   }
 }
 

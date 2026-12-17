@@ -626,3 +626,20 @@ describe('finished in a year, day unknown', () => {
     assert.equal('finishedYearOnly' in moveToShelf(reread, 'read', now), false)
   })
 })
+
+describe('leaving a book unfinished', () => {
+  const info = { id: 'd', title: 'D', authors: [], coverUrl: null, publishedYear: null, pageCount: 300, description: null }
+  const reading: Book = { ...newBook(info, 'reading', 10), currentPage: 120 }
+
+  it('remembers when and where, and is neither finished nor waiting', () => {
+    const dropped = moveToShelf(reading, 'dropped', 20)
+    assert.deepEqual([dropped.shelf, dropped.droppedAt, dropped.currentPage, dropped.startedAt, dropped.finishedAt], ['dropped', 20, 120, 10, null])
+    const home = homeSummary([dropped], 30)
+    assert.deepEqual([home.reading.length, home.wantCount, home.lastRead.length, home.readThisYear], [0, 0, 0, 0])
+    assert.equal(readerStats([dropped]).finished, 0)
+  })
+  it('picks the reading up where it was', () => {
+    const resumed = moveToShelf(moveToShelf(reading, 'dropped', 20), 'reading', 30)
+    assert.deepEqual([resumed.currentPage, resumed.startedAt, 'droppedAt' in resumed], [120, 10, false])
+  })
+})

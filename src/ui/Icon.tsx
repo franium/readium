@@ -12,6 +12,7 @@ export type IconName =
   | 'person'
   | 'edit'
   | 'add_a_photo'
+  | 'category'
   | 'collections_bookmark'
   | 'history'
   | 'sync'

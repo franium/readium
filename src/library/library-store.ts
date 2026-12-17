@@ -14,6 +14,8 @@ import {
   type BookInfo,
   type Shelf,
 } from './book.ts'
+import { seriesId, withCatalogFacts, type CatalogFacts, type Series } from './series.ts'
+import type { Topic } from './topics.ts'
 
 /** Persistence port: the store never waits on it to update the UI. */
 export type LibraryPort = {
@@ -137,6 +139,29 @@ export function createLibraryStore(
       put(next)
       return true
     },
+    /** Records what a catalogue says about a book, only where nothing is known yet; not a user edit. */
+    classify(id: string, facts: CatalogFacts) {
+      update(id, (book) => withCatalogFacts(book, facts, snapshot, clock()))
+    },
+    /** Sets the series by hand; null says the book has none. */
+    setSeries(id: string, series: Series | null) {
+      update(id, (book) => ({ ...book, series, updatedAt: clock() }))
+    },
+    /** Renames a series in every book that belongs to it. */
+    renameSeries(group: string, name: string) {
+      const now = clock()
+      putMany(
+        snapshot.flatMap((book) =>
+          book.series && seriesId(book.series.name) === group
+            ? [{ ...book, series: { ...book.series, name: name.trim() }, updatedAt: now }]
+            : [],
+        ),
+      )
+    },
+    /** Sets the topics by hand; empty says the book has none. */
+    setTopics(id: string, topics: Topic[]) {
+      update(id, (book) => ({ ...book, topics, updatedAt: clock() }))
+    },
     remove(id: string): Book | undefined {
       const current = books.get(id)
       if (!current) return undefined
@@ -164,9 +189,12 @@ export function createLibraryStore(
         if (!current) added += 1
         else if (book.updatedAt > current.updatedAt) updated += 1
         else continue
-        next.set(book.id, book)
+        // Imports and older backups know nothing of series and topics: keep the ones here.
+        const { series = current?.series, topics = current?.topics } = book
+        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }) }
+        next.set(book.id, merged)
         pendingRemovals.delete(book.id)
-        changed.push(book)
+        changed.push(merged)
       }
       if (changed.length > 0) {
         commit(next)

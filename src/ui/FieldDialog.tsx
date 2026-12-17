@@ -14,6 +14,7 @@ type Props = {
   validate?: (value: string) => string | null
   onSubmit: (value: string) => void
   onDismiss: () => void
+  submitLabel?: string
   /** Optional action on the left, such as clearing the value. */
   secondary?: { label: string; onPress: () => void }
   /** Cleans what is typed, such as dropping anything but digits. */
@@ -24,7 +25,7 @@ type Props = {
 const KEYBOARD_DELAY_MS = 100
 
 /** M3 basic dialog with one field. Mount it only while it is open. */
-export function FieldDialog({ title, supporting, initial, validate, onSubmit, onDismiss, secondary, sanitize, input: inputProps }: Props) {
+export function FieldDialog({ title, supporting, initial, validate, onSubmit, onDismiss, secondary, sanitize, input: inputProps, submitLabel = 'Guardar' }: Props) {
   const theme = useTheme()
   const [text, setText] = useState(initial)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
@@ -95,7 +96,7 @@ export function FieldDialog({ title, supporting, initial, validate, onSubmit, on
               <Button label={secondary.label} variant="text" onPress={secondary.onPress} style={styles.secondary} />
             ) : null}
             <Button label="Cancelar" variant="text" onPress={onDismiss} />
-            <Button label="Guardar" variant="text" onPress={submit} />
+            <Button label={submitLabel} variant="text" onPress={submit} />
           </View>
         </Animated.View>
       </KeyboardAvoidingView>

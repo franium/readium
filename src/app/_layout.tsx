@@ -10,6 +10,7 @@ import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
+import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
 import { HardcoverProgressSync } from '@/transfer/HardcoverProgressSync'
 import { OverlayProvider } from '@/ui/Overlay'
@@ -62,6 +63,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
   return (
     <>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+      <ClassifyLibrary />
       <DriveAutoBackup />
       <HardcoverProgressSync />
       <Stack
@@ -78,6 +80,8 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="collections" />
         <Stack.Screen name="collection/[id]" />
         <Stack.Screen name="collection-books" />
+        <Stack.Screen name="series/index" />
+        <Stack.Screen name="series/[id]" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="backup" />
         <Stack.Screen name="goodreads-import" />
