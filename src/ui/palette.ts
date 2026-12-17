@@ -13,10 +13,17 @@ export type ColorRoles = {
   onPrimaryContainer: string
   secondaryContainer: string
   onSecondaryContainer: string
+  /** Secondary buttons and the track of a progress bar. */
+  tonal: string
+  onTonal: string
+  /** What sits inside a highlighted (`primaryContainer`) card: rows, tracks, quiet buttons. */
+  inset: string
   tertiaryContainer: string
   onTertiaryContainer: string
-  /** Terracotta: the period of the wordmark and the reader's own stars. Too light for text. */
+  /** Terracotta: the period of the wordmark and the reader's own stars; at night, the streak too. */
   accent: string
+  /** Round buttons over the blurred cover. */
+  overImage: string
   surface: string
   surfaceContainerLowest: string
   surfaceContainerLow: string
@@ -38,25 +45,29 @@ export type ColorRoles = {
 
 export const light: ColorRoles = {
   isDark: false,
-  primary: '#315345',
-  onPrimary: '#F6F3EC',
-  primaryContainer: '#D6E0D3',
+  primary: '#0D271C',
+  onPrimary: '#FBF9F4',
+  primaryContainer: '#DCE6DC',
   onPrimaryContainer: '#14291F',
-  secondaryContainer: '#E6D3B8',
+  secondaryContainer: '#EFE2CD',
   onSecondaryContainer: '#3B2A17',
+  tonal: '#EFE2CD',
+  onTonal: '#3B2A17',
+  inset: '#FBF9F4',
   tertiaryContainer: '#F0D8CF',
   onTertiaryContainer: '#45190D',
-  accent: '#A96855',
-  surface: '#F6F3EC',
-  surfaceContainerLowest: '#FFFDF8',
-  surfaceContainerLow: '#EFEAE0',
-  surfaceContainer: '#E9E3D8',
-  surfaceContainerHigh: '#E2DBCE',
-  surfaceContainerHighest: '#DBD3C4',
+  accent: '#A23E18',
+  overImage: '#FFFEFB',
+  surface: '#FBF9F4',
+  surfaceContainerLowest: '#FFFEFB',
+  surfaceContainerLow: '#F4F0E7',
+  surfaceContainer: '#EEE9DE',
+  surfaceContainerHigh: '#E8E2D5',
+  surfaceContainerHighest: '#E0D9CA',
   onSurface: '#292B27',
   onSurfaceVariant: '#5A5A52',
   outline: '#7A786E',
-  outlineVariant: '#CDC5B6',
+  outlineVariant: '#D9D2C4',
   inverseSurface: '#2F332E',
   inverseOnSurface: '#F1EEE5',
   inversePrimary: '#A8C6AE',
@@ -68,30 +79,34 @@ export const light: ColorRoles = {
 
 export const dark: ColorRoles = {
   isDark: true,
-  primary: '#A8C6AE',
-  onPrimary: '#173225',
-  primaryContainer: '#2B4437',
-  onPrimaryContainer: '#D6E6D7',
-  secondaryContainer: '#4A3E2D',
-  onSecondaryContainer: '#F0DFC6',
+  primary: '#B0CDBD',
+  onPrimary: '#1B352A',
+  primaryContainer: '#233D31',
+  onPrimaryContainer: '#E4E2DD',
+  secondaryContainer: '#233D31',
+  onSecondaryContainer: '#B0CDBD',
+  tonal: '#2A2A27',
+  onTonal: '#E4E2DD',
+  inset: '#2A2A27',
   tertiaryContainer: '#553428',
   onTertiaryContainer: '#F7DCD2',
-  accent: '#CE927D',
-  surface: '#151B18',
-  surfaceContainerLowest: '#0F1412',
-  surfaceContainerLow: '#1B231F',
-  surfaceContainer: '#202A24',
-  surfaceContainerHigh: '#2A352E',
-  surfaceContainerHighest: '#344038',
-  onSurface: '#EAE6DC',
-  onSurfaceVariant: '#A9ADA6',
-  outline: '#868C84',
-  outlineVariant: '#3F4A43',
-  inverseSurface: '#EAE6DC',
-  inverseOnSurface: '#2C302C',
-  inversePrimary: '#315345',
+  accent: '#FFB59C',
+  overImage: 'rgba(27, 28, 25, 0.85)',
+  surface: '#131411',
+  surfaceContainerLowest: '#0E0F0C',
+  surfaceContainerLow: '#1B1C19',
+  surfaceContainer: '#1F201D',
+  surfaceContainerHigh: '#2A2A27',
+  surfaceContainerHighest: '#353531',
+  onSurface: '#E4E2DD',
+  onSurfaceVariant: '#C2C8C2',
+  outline: '#8C928C',
+  outlineVariant: 'rgba(66, 72, 68, 0.6)',
+  inverseSurface: '#E4E2DD',
+  inverseOnSurface: '#30312D',
+  inversePrimary: '#0D271C',
   error: '#FFB4AB',
   scrim: 'rgba(0, 0, 0, 0.5)',
-  ripple: 'rgba(234, 230, 220, 0.12)',
+  ripple: 'rgba(228, 226, 221, 0.12)',
   rippleOnColor: 'rgba(0, 0, 0, 0.16)',
 }

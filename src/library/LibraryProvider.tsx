@@ -111,6 +111,13 @@ export function useGoal(year: number): [number | null, (goal: number | null) => 
   return [settings.goal(year), (goal) => settings.setGoal(year, goal)]
 }
 
+/** The days marked as read, and a setter for one of them. */
+export function useReadDays(): [string[], (day: string, read: boolean) => void] {
+  const { settings } = useStores()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  return [settings.readDays(), settings.setDayRead]
+}
+
 export function useLibraryView(): [LibraryView, (view: LibraryView) => void] {
   const { settings } = useStores()
   useSyncExternalStore(settings.subscribe, settings.getVersion)

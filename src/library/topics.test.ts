@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { topicsFromSubjects, type Topic } from './topics.ts'
+import { commonTopics, TOPIC_LABEL, TOPICS, topicsFromSubjects, type Topic } from './topics.ts'
+
+describe('TOPICS', () => {
+  it('lists every topic by its name, accents aside', () => {
+    const labels = TOPICS.map((topic) => TOPIC_LABEL[topic])
+    assert.equal(labels.length, Object.keys(TOPIC_LABEL).length)
+    assert.deepEqual(labels.slice(0, 7), ['Arte', 'Aventuras', 'Biografía y memorias', 'Ciencia', 'Ciencia ficción', 'Clásicos', 'Cómic'])
+  })
+})
+
+describe('commonTopics', () => {
+  it('gives the topics with the most books, ties by name', () => {
+    const books: { topics?: Topic[] }[] = [{ topics: ['scifi', 'fantasy'] }, { topics: ['fantasy'] }, { topics: ['art'] }, {}]
+    assert.deepEqual(commonTopics(books, 2), ['fantasy', 'art'])
+    assert.deepEqual(commonTopics([], 2), [])
+  })
+})
 
 /** Subjects as Open Library returned them in December 2026. */
 const SUBJECTS = JSON.parse(readFileSync(new URL('./topics.fixture.json', import.meta.url), 'utf8')) as Record<string, string[]>

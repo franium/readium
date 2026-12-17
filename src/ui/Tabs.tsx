@@ -94,7 +94,7 @@ export function Tabs<T extends string>({ options, value, onChange, accessibility
                 {option.label}
               </Text>
               {option.count !== undefined ? (
-                <Text variant="labelMedium" color={color} style={styles.count}>
+                <Text variant="figure" color={color}>
                   {option.count}
                 </Text>
               ) : null}
@@ -114,7 +114,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', borderBottomWidth: 1 },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
   label: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
-  count: { fontVariant: ['tabular-nums'] },
   indicator: {
     position: 'absolute',
     left: 0,

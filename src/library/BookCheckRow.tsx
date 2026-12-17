@@ -1,8 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import { Cover } from '@/ui/Cover'
 import { PressableScale } from '@/ui/PressableScale'
-import { ratingText } from '@/ui/rating'
-import { RatingStars } from '@/ui/RatingStars'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 import { Tick } from '@/ui/Tick'
@@ -12,14 +10,14 @@ type Props = {
   book: Book
   checked: boolean
   onToggle: (id: string) => void
-  /** Extra line under the authors, next to the rating. */
+  /** Extra line under the authors. */
   detail?: string
 }
 
 /** A book the reader can tick, for screens that act on several books at once. */
 export function BookCheckRow({ book, checked, onToggle, detail }: Props) {
   const theme = useTheme()
-  const label = [book.title, authorsLine(book.authors), detail, book.rating ? ratingText(book.rating) : null]
+  const label = [book.title, authorsLine(book.authors), detail]
   return (
     <PressableScale
       accessibilityRole="checkbox"
@@ -38,15 +36,10 @@ export function BookCheckRow({ book, checked, onToggle, detail }: Props) {
         <Text variant="bodyMedium" color={theme.onSurfaceVariant} numberOfLines={1}>
           {authorsLine(book.authors)}
         </Text>
-        {detail || book.rating ? (
-          <View style={styles.meta}>
-            {detail ? (
-              <Text variant="bodySmall" color={theme.onSurfaceVariant}>
-                {detail}
-              </Text>
-            ) : null}
-            {book.rating ? <RatingStars value={book.rating} size={14} /> : null}
-          </View>
+        {detail ? (
+          <Text variant="bodySmall" color={theme.onSurfaceVariant}>
+            {detail}
+          </Text>
         ) : null}
       </View>
       <Tick checked={checked} />
@@ -59,10 +52,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.gutter,
     paddingVertical: spacing.sm,
     minHeight: 88,
   },
   text: { flex: 1, gap: 2 },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
 })

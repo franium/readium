@@ -3,8 +3,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
 import { motion, radius, useTheme } from './theme'
 
-const HEIGHT = 8
 const GAP = 4
+const STOP = 4
 
 /**
  * M3 Expressive linear progress (determinate): rounded active indicator, a gap, the track and
@@ -17,6 +17,8 @@ export function ProgressBar({
   trackColor,
   style,
   growIn = false,
+  height = 8,
+  stop = true,
 }: {
   /** 0..1 */
   value: number
@@ -26,9 +28,13 @@ export function ProgressBar({
   style?: StyleProp<ViewStyle>
   /** Grows from empty when it appears, for a figure worth noticing (a yearly goal). */
   growIn?: boolean
+  height?: number
+  /** The dot that marks the end of the track. */
+  stop?: boolean
 }) {
   const theme = useTheme()
   const active = color ?? theme.primary
+  const segment = { height, minWidth: height }
   const progress = useSharedValue(growIn ? 0 : value)
 
   useEffect(() => {
@@ -44,12 +50,12 @@ export function ProgressBar({
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}
-      style={[styles.row, style]}
+      style={[styles.row, { height }, style]}
     >
-      {value > 0 ? <Animated.View style={[styles.segment, activeStyle, { backgroundColor: active }]} /> : null}
+      {value > 0 ? <Animated.View style={[styles.segment, segment, activeStyle, { backgroundColor: active }]} /> : null}
       {value < 1 ? (
-        <Animated.View style={[styles.segment, styles.track, trackStyle, { backgroundColor: trackColor ?? theme.secondaryContainer }]}>
-          <View style={[styles.stop, { backgroundColor: active }]} />
+        <Animated.View style={[styles.segment, styles.track, segment, { paddingRight: (height - STOP) / 2 }, trackStyle, { backgroundColor: trackColor ?? theme.tonal }]}>
+          {stop ? <View style={[styles.stop, { backgroundColor: active }]} /> : null}
         </Animated.View>
       ) : null}
     </View>
@@ -57,8 +63,8 @@ export function ProgressBar({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', height: HEIGHT, gap: GAP },
-  segment: { height: HEIGHT, borderRadius: radius.full, minWidth: HEIGHT },
-  track: { alignItems: 'flex-end', justifyContent: 'center', paddingRight: (HEIGHT - 4) / 2 },
-  stop: { width: 4, height: 4, borderRadius: 2 },
+  row: { flexDirection: 'row', gap: GAP },
+  segment: { borderRadius: radius.full },
+  track: { alignItems: 'flex-end', justifyContent: 'center' },
+  stop: { width: STOP, height: STOP, borderRadius: STOP / 2 },
 })

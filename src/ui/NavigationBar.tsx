@@ -1,6 +1,7 @@
+import { useRouter } from 'expo-router'
 import type { BottomTabBarProps } from 'expo-router/tabs'
-import { useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Keyboard, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from './haptics'
@@ -9,30 +10,25 @@ import { PressableScale } from './PressableScale'
 import { Text } from './Text'
 import { fontFamily, motion, radius, spacing, useTheme } from './theme'
 
-export const TAB_ICONS: Record<string, IconName> = {
-  index: 'home',
-  library: 'book_2',
-  profile: 'person',
-}
+export const TABS = [
+  { name: 'index', title: 'Inicio', icon: 'home', href: '/' },
+  { name: 'library', title: 'Biblioteca', icon: 'book_2', href: '/library' },
+  { name: 'profile', title: 'Perfil', icon: 'person', href: '/profile' },
+] as const satisfies { name: string; title: string; icon: IconName; href: string }[]
 
-/** M3 Expressive navigation bar: the active indicator pill grows out from the icon on a spatial spring. */
-export function NavigationBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
-  const theme = useTheme()
-  const insets = useSafeAreaInsets()
-
+/** The navigation bar of the tabs. */
+export function NavigationBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[styles.bar, { backgroundColor: theme.surfaceContainer, paddingBottom: insets.bottom + spacing.xs }]}
-    >
+    <Bar>
       {state.routes.map((route, index) => {
+        const tab = TABS.find(({ name }) => name === route.name)
+        if (!tab) return null
         const focused = state.index === index
-        const label = descriptors[route.key]?.options.title ?? route.name
         return (
           <Tab
             key={route.key}
-            label={label}
-            icon={TAB_ICONS[route.name] ?? 'home'}
+            label={tab.title}
+            icon={tab.icon}
             focused={focused}
             onPress={() => {
               const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
@@ -44,10 +40,56 @@ export function NavigationBar({ state, descriptors, emitter, navigateToTab }: Bo
           />
         )
       })}
+    </Bar>
+  )
+}
+
+/** The same bar on a page above the tabs: every tab, the active one too, leaves the page for it. */
+export function PageNavigationBar({ active }: { active: (typeof TABS)[number]['name'] }) {
+  const router = useRouter()
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    return () => {
+      shown.remove()
+      hidden.remove()
+    }
+  }, [])
+  // It would sit on top of the keyboard and take the room of the text being written.
+  if (typing) return null
+  return (
+    <Bar>
+      {TABS.map(({ name, title, icon, href }) => (
+        <Tab
+          key={name}
+          label={title}
+          icon={icon}
+          focused={name === active}
+          onPress={() => {
+            haptic.tick()
+            router.dismissTo(href)
+          }}
+        />
+      ))}
+    </Bar>
+  )
+}
+
+function Bar({ children }: { children: ReactNode }) {
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.bar, { backgroundColor: theme.surfaceContainerLow, borderColor: theme.outlineVariant, paddingBottom: insets.bottom + spacing.xs }]}
+    >
+      {children}
     </View>
   )
 }
 
+/** M3 Expressive tab: the active indicator pill grows out from the icon on a spatial spring. */
 function Tab({ label, icon, focused, onPress }: { label: string; icon: IconName; focused: boolean; onPress: () => void }) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
@@ -92,7 +134,7 @@ function Tab({ label, icon, focused, onPress }: { label: string; icon: IconName;
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', paddingTop: spacing.md },
+  bar: { flexDirection: 'row', paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   tab: { flex: 1, alignItems: 'center', gap: spacing.xs, minHeight: 56 },
   iconSlot: { width: 56, height: 32, alignItems: 'center', justifyContent: 'center' },
   indicator: { ...StyleSheet.absoluteFill, borderRadius: radius.full },

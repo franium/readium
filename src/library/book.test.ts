@@ -9,6 +9,7 @@ import {
   sortBooks,
   formatFinishDate,
   formatReadingDate,
+  formatRecentDate,
   lastStartDate,
   goalStatus,
   isValidGoal,
@@ -19,6 +20,7 @@ import {
   plainDescription,
   librarySince,
   readerStats,
+  pageCounter,
   readingProgress,
   setCurrentPage,
   setNotes,
@@ -371,6 +373,28 @@ describe('reading progress', () => {
     assert.throws(() => setCurrentPage(newBook(info, 'want', T0), 10, T1), RangeError)
   })
 
+  it('logs the pages read each day, one entry a day', () => {
+    const day = (d: number, hour: number) => new Date(2026, 11, d, hour).getTime()
+    const started = { ...reading, startedAt: day(1, 9) }
+    const first = setCurrentPage(started, 40, day(1, 10))
+    const sameDay = setCurrentPage(first, 60, day(1, 23))
+    const nextDay = setCurrentPage(sameDay, 100, day(2, 0))
+    assert.deepEqual(nextDay.pageLog, [
+      { at: day(1, 23), from: 0, to: 60 },
+      { at: day(2, 0), from: 60, to: 100 },
+    ])
+  })
+
+  it('a reading started again the same day keeps its own log entry', () => {
+    const at = (hour: number) => new Date(2026, 11, 1, hour).getTime()
+    const read = moveToShelf(setCurrentPage({ ...reading, startedAt: at(1) }, 500, at(2)), 'read', at(3))
+    const again = setCurrentPage(moveToShelf(read, 'reading', at(4)), 10, at(5))
+    assert.deepEqual(again.pageLog, [
+      { at: at(2), from: 0, to: 500 },
+      { at: at(5), from: 0, to: 10 },
+    ])
+  })
+
   it('starting a new reading clears the old page', () => {
     const finished = moveToShelf(setCurrentPage(reading, 600, T1), 'read', T1)
     assert.equal(finished.currentPage, 600)
@@ -435,6 +459,27 @@ describe('filterBooks and sortBooks', () => {
 
   it('sorts by rating, best first and unrated last', () => {
     assert.deepEqual(sortBooks(books, 'rating', 'read').map((b) => b.id), ['b', 'a', 'c'])
+  })
+
+  const volume = (id: string, name: string, position: number | null, extra: Partial<Book>) =>
+    make(id, id, 'X', { series: { name, position }, ...extra })
+  const saga = [
+    volume('s3', 'Saga', 3, { finishedAt: 9, rating: 4 }),
+    make('x', 'x', 'X', { finishedAt: 8, rating: 5 }),
+    volume('s1', 'SAGA', 1, { finishedAt: 7, rating: 4 }),
+    volume('s?', 'Saga', null, { finishedAt: 6, rating: 4 }),
+    make('y', 'y', 'X', { finishedAt: 5, rating: 4 }),
+    volume('s2', 'Saga', 2, { finishedAt: 4, rating: 5 }),
+  ]
+
+  it('keeps a series together and in order, where the first of its books falls', () => {
+    assert.deepEqual(sortBooks(saga, 'date', 'read').map((b) => b.id), ['s1', 's2', 's3', 's?', 'x', 'y'])
+    assert.deepEqual(sortBooks(saga, 'title', 'read').map((b) => b.id), ['s1', 's2', 's3', 's?', 'x', 'y'])
+    assert.deepEqual(sortBooks(saga, 'author', 'read').map((b) => b.id), ['s1', 's2', 's3', 's?', 'x', 'y'])
+  })
+
+  it('by rating, keeps a series in order among its books with the same stars', () => {
+    assert.deepEqual(sortBooks(saga, 'rating', 'read').map((b) => b.id), ['x', 's2', 's1', 's3', 's?', 'y'])
   })
 })
 
@@ -634,5 +679,25 @@ describe('leaving a book unfinished', () => {
   it('picks the reading up where it was', () => {
     const resumed = moveToShelf(moveToShelf(reading, 'dropped', 20), 'reading', 30)
     assert.deepEqual([resumed.currentPage, resumed.startedAt, 'droppedAt' in resumed], [120, 10, false])
+  })
+})
+
+describe('formatRecentDate', () => {
+  it('names the year only when it is another one', () => {
+    const now = Date.UTC(2026, 11, 17, 12)
+    assert.equal(formatRecentDate(Date.UTC(2026, 10, 28, 12), now), '28 nov')
+    assert.equal(formatRecentDate(Date.UTC(2025, 10, 28, 12), now), '28 nov 2025')
+  })
+})
+
+describe('pageCounter', () => {
+  it('says the page, the total and the share of the book', () => {
+    assert.equal(pageCounter({ currentPage: null, pageCount: 760 }), '0 / 760 pág. · 0 %')
+    assert.equal(pageCounter({ currentPage: 190, pageCount: 760 }), '190 / 760 pág. · 25 %')
+    assert.equal(pageCounter({ currentPage: 900, pageCount: 760 }), '900 / 760 pág. · 100 %')
+  })
+  it('says what it can without a page count', () => {
+    assert.equal(pageCounter({ currentPage: 40, pageCount: null }), 'Pág. 40')
+    assert.equal(pageCounter({ currentPage: null, pageCount: null }), null)
   })
 })

@@ -45,6 +45,35 @@ describe('assignSeries', () => {
   })
 })
 
+describe('reorderSeries', () => {
+  const S = (position: number | null): Series => ({ name: 'S', position })
+  it('hands the numbers the series has to its books in the new order, gaps included', () => {
+    const { library, series } = setup({ id: 'a', series: S(1) }, { id: 'b', series: S(3) }, { id: 'c', series: S(5) })
+    library.reorderSeries(['c', 'a', 'b'])
+    assert.deepEqual(series(), [['a', 'S', 3], ['b', 'S', 5], ['c', 'S', 1]])
+  })
+  it('gives books without a number, or with a repeated one, the lowest free numbers', () => {
+    const { library, series } = setup({ id: 'a', series: S(1) }, { id: 'b', series: S(1) }, { id: 'c', series: S(5) }, { id: 'd', series: S(null) })
+    library.reorderSeries(['a', 'd', 'b', 'c'])
+    assert.deepEqual(series(), [['a', 'S', 1], ['b', 'S', 3], ['c', 'S', 5], ['d', 'S', 2]])
+  })
+  it('keeps the key of each book and leaves out those without a series', () => {
+    const { library, series } = setup({ id: 'a', series: { ...S(1), key: 'K' } }, { id: 'b', series: S(2) }, { id: 'c', series: null })
+    library.reorderSeries(['b', 'c', 'a', 'gone'])
+    assert.deepEqual(series(), [['a', 'S', 2], ['b', 'S', 1], ['c', null, null]])
+    assert.equal(library.get('a')?.series?.key, 'K')
+  })
+  it('returns the books as they were, to undo it, and nothing when the order is the same', () => {
+    const { library } = setup({ id: 'a', series: S(1) }, { id: 'b', series: S(2) }, { id: 'c', series: S(3) })
+    const before = library.getSnapshot()
+    assert.deepEqual(library.reorderSeries(['a', 'b', 'c']), [])
+    const changed = library.reorderSeries(['b', 'a', 'c'])
+    assert.deepEqual(changed.map((b) => b.id), ['b', 'a'])
+    library.restoreMany(changed)
+    assert.deepEqual(library.getSnapshot(), before)
+  })
+})
+
 describe('assignTopics', () => {
   it('adds and removes topics without touching the others of each book', () => {
     const { library } = setup({ id: 'a', topics: ['fantasy', 'horror'] }, { id: 'b' }, { id: 'c', topics: ['scifi'] })

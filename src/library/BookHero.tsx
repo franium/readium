@@ -105,17 +105,16 @@ export function BookHero({ info, scrollY }: Props) {
         pointerEvents="none"
         // Android fades each child on its own otherwise, and the image shows through the gradient.
         needsOffscreenAlphaCompositing
-        style={[styles.backdrop, { height: backdropHeight, backgroundColor: theme.primaryContainer }, backdrop]}
+        style={[styles.backdrop, { height: backdropHeight, backgroundColor: uri ? theme.surface : theme.primaryContainer }, backdrop]}
       >
         {uri ? (
-          <Image source={{ uri }} placeholder={{ uri: info.coverUrl ?? undefined }} blurRadius={36} contentFit="cover" style={StyleSheet.absoluteFill} />
+          <Image source={{ uri }} blurRadius={40} contentFit="cover" transition={160} style={[StyleSheet.absoluteFill, styles.tint, { opacity: theme.isDark ? 0.35 : 0.3 }]} />
         ) : null}
         <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 1 1">
           <Defs>
             <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={theme.surface} stopOpacity={0.6} />
-              <Stop offset="0.25" stopColor={theme.surface} stopOpacity={0.35} />
-              <Stop offset="0.55" stopColor={theme.surface} stopOpacity={0.55} />
+              <Stop offset="0" stopColor={theme.surface} stopOpacity={theme.isDark ? 0.3 : 0} />
+              <Stop offset="0.5" stopColor={theme.surface} stopOpacity={theme.isDark ? 0.75 : 0.5} />
               <Stop offset="1" stopColor={theme.surface} stopOpacity={1} />
             </LinearGradient>
           </Defs>
@@ -146,6 +145,8 @@ export function BookHero({ info, scrollY }: Props) {
 const styles = StyleSheet.create({
   root: { alignItems: 'center' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  // Scaled past its edges, where the blur fades out.
+  tint: { transform: [{ scale: 1.25 }] },
   cover: { boxShadow: '0px 12px 32px rgba(41, 43, 39, 0.28)' },
   flier: {
     position: 'absolute',

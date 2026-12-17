@@ -12,11 +12,11 @@ type Props = {
   onScan?: () => void
 }
 
-/** M3 search bar: full-pill container on surfaceContainerHigh, leading search icon, trailing clear. */
+/** M3 search bar: full-pill container, leading search icon, trailing clear. */
 export function SearchBar({ value, onChangeText, placeholder, autoFocus, onScan }: Props) {
   const theme = useTheme()
   return (
-    <View style={[styles.bar, { backgroundColor: theme.surfaceContainerHigh }]}>
+    <View style={[styles.bar, { backgroundColor: theme.isDark ? theme.surfaceContainer : theme.surfaceContainerHigh }]}>
       <Icon name="search" color={theme.onSurfaceVariant} />
       <TextInput
         value={value}

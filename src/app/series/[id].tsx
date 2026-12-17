@@ -1,48 +1,96 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
-import { BookGrid } from '@/library/BookGrid'
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
+import { useCallback, useMemo, useState } from 'react'
+import { BackHandler, StyleSheet, View } from 'react-native'
+import { useSharedValue } from 'react-native-reanimated'
+import { GroupDetail } from '@/library/GroupDetail'
 import { useBooks, useLibrary } from '@/library/LibraryProvider'
-import { SERIES_NAME_MAX, seriesGroups, seriesId, volumeLabel } from '@/library/series'
+import { SERIES_NAME_MAX, seriesGroups, seriesId } from '@/library/series'
+import { SeriesOrder } from '@/library/SeriesOrder'
+import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { FieldDialog } from '@/ui/FieldDialog'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
+import { PageNavigationBar } from '@/ui/NavigationBar'
 import { useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
 
-/** One saga, its volumes in reading order. */
+/** One saga, its volumes in reading order, which can be changed by dragging them. */
 export default function SeriesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const theme = useTheme()
   const scrollY = useSharedValue(0)
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scrollY.set(event.contentOffset.y)
-  })
   const books = useBooks()
   const library = useLibrary()
   const group = useMemo(() => seriesGroups(books).find((g) => g.id === id), [books, id])
   const [renaming, setRenaming] = useState(false)
+  const [ordering, setOrdering] = useState(false)
+  const canOrder = group !== undefined && group.books.length > 1
+  const inOrder = ordering && canOrder
+
+  const showOrder = useCallback(
+    (next: boolean) => {
+      // The list to drag starts at its top.
+      scrollY.set(0)
+      setOrdering(next)
+    },
+    [scrollY],
+  )
+  useFocusEffect(
+    useCallback(() => {
+      if (!inOrder) return
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        showOrder(false)
+        return true
+      })
+      return () => back.remove()
+    }, [inOrder, showOrder]),
+  )
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/series'))
+
+  if (!group) {
+    return (
+      <View style={[styles.flex, { backgroundColor: theme.surface }]}>
+        <TopBar title="" onBack={goBack} scrollY={scrollY} />
+        <View style={styles.flex}>
+          <EmptyState icon="auto_stories" title="Esta serie ya no tiene libros" />
+        </View>
+        <PageNavigationBar active="library" />
+      </View>
+    )
+  }
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
-      <TopBar
-        title={group?.name ?? ''}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/series'))}
-        scrollY={scrollY}
-        trailing={
-          group ? <IconButton icon="edit" accessibilityLabel="Cambiar el nombre" onPress={() => setRenaming(true)} /> : undefined
-        }
-      />
-      <BookGrid
-        books={group?.books ?? []}
-        caption={(book) => (book.series ? volumeLabel(book.series) : null)}
-        onScroll={onScroll}
-        empty={<EmptyState icon="auto_stories" title="Esta serie ya no tiene libros" />}
-      />
-      {renaming && group ? (
+      {inOrder ? (
+        <>
+          <TopBar
+            title={group.name}
+            onBack={() => showOrder(false)}
+            scrollY={scrollY}
+            trailing={<IconButton icon="check" accessibilityLabel="Listo" onPress={() => showOrder(false)} />}
+          />
+          <SeriesOrder books={group.books} scrollY={scrollY} />
+          <PageNavigationBar active="library" />
+        </>
+      ) : (
+        <GroupDetail
+          kind="series"
+          name={group.name}
+          books={group.books}
+          onBack={goBack}
+          onAdd={() => router.push({ pathname: '/series-books', params: { name: group.name } })}
+          actions={
+            <>
+              {canOrder ? <Button label="Cambiar el orden" variant="text" icon="swap_vert" onPress={() => showOrder(true)} /> : null}
+              <Button label="Cambiar el nombre" variant="text" icon="edit" onPress={() => setRenaming(true)} />
+            </>
+          }
+        />
+      )}
+      {renaming ? (
         <FieldDialog
           title="Cambiar el nombre"
           supporting="Se cambia en todos los libros de la serie."

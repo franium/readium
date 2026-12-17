@@ -1,4 +1,4 @@
-import { normalizeKey, type Book } from './book.ts'
+import { compareVolumes, normalizeKey, type Book } from './book.ts'
 import type { Topic } from './topics.ts'
 
 /** The saga a book belongs to and its place in it ("2", or "2.5" for a story in between). */
@@ -56,8 +56,20 @@ export function bareTitle(title: string): string {
 }
 
 /** "n.º 2", or nothing without a position. */
+/** The title without the series in brackets, for where the series is already said next to it. */
+export const titleInSeries = (title: string, series: Series | null | undefined): string =>
+  series && seriesFromTitle(title) ? bareTitle(title) : title
+
 export const volumeLabel = (series: Pick<Series, 'position'>): string | null =>
   series.position === null ? null : `n.º ${String(series.position).replace('.', ',')}`
+
+const CHOICES = 5
+
+/** The volume numbers one tap away: 1 to 5, 6 to 10... whichever five the position falls in. */
+export function positionChoices(position: number | null): number[] {
+  const block = Math.max(0, Math.floor((Math.floor(position ?? 1) - 1) / CHOICES))
+  return Array.from({ length: CHOICES }, (_, index) => block * CHOICES + index + 1)
+}
 
 export type SeriesGroup = { id: string; name: string; key: string | undefined; books: Book[] }
 
@@ -76,11 +88,7 @@ export function seriesGroups(books: readonly Book[]): SeriesGroup[] {
       group.key ??= book.series.key
     }
   }
-  const position = (book: Book) => book.series?.position ?? Infinity
-  for (const group of groups.values()) {
-    // Infinity - Infinity is NaN: two unnumbered volumes go by title.
-    group.books.sort((a, b) => (position(a) === position(b) ? byName.compare(a.title, b.title) : position(a) - position(b)))
-  }
+  for (const group of groups.values()) group.books.sort(compareVolumes)
   return [...groups.values()].sort((a, b) => byName.compare(a.name, b.name))
 }
 
@@ -167,4 +175,35 @@ export function withSeries(library: readonly Book[], ids: readonly string[], nam
       const same = book.series?.name === series.name && book.series.position === series.position && book.series.key === series.key
       return same ? [] : [{ ...book, series }]
     })
+}
+
+/**
+ * The series of a book once its name is corrected, number included. Null when the name is that of
+ * another book's series, or the book has none yet: then the book joins it with `withSeries`.
+ */
+export function respelledSeries(library: readonly Book[], book: Book, name: string): Series | null {
+  const id = seriesId(name)
+  if (!book.series || library.some((b) => b.id !== book.id && b.series && seriesId(b.series.name) === id)) return null
+  const { position, key } = book.series
+  return { name: name.trim(), position, ...(key && seriesId(book.series.name) === id && { key }) }
+}
+
+/**
+ * Numbers the books of a series in the order given and returns the ones that change. The numbers
+ * already in use are dealt out again, so a volume missing from the library keeps its gap; books
+ * without one, or sharing it, add the lowest whole numbers still free.
+ */
+export function withOrder(library: readonly Book[], ids: readonly string[]): Book[] {
+  const byId = new Map(library.map((book) => [book.id, book]))
+  const ordered = ids.flatMap((id) => {
+    const book = byId.get(id)
+    return book?.series ? [{ book, series: book.series }] : []
+  })
+  const numbers = new Set(ordered.flatMap(({ series }) => series.position ?? []))
+  for (let free = 1; numbers.size < ordered.length; free += 1) numbers.add(free)
+  const inOrder = [...numbers].sort((a, b) => a - b)
+  return ordered.flatMap(({ book, series }, index) => {
+    const position = inOrder[index] ?? null
+    return series.position === position ? [] : [{ ...book, series: { ...series, position } }]
+  })
 }

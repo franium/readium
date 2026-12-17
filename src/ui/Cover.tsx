@@ -7,6 +7,8 @@ import { radius, useTheme } from './theme'
 
 type Props = {
   uri?: string | null
+  /** Shown when `uri` fails to load, such as a smaller copy already on the phone. */
+  fallbackUri?: string | null
   title: string
   width: number
   style?: StyleProp<ViewStyle>
@@ -18,13 +20,13 @@ type Props = {
 const TITLE_MIN_WIDTH = 80
 
 /** Book cover at a fixed 2:3 ratio; a tonal title card stands in when there is no image. */
-export function Cover({ uri, title, width, style, ref }: Props) {
+export function Cover({ uri, fallbackUri, title, width, style, ref }: Props) {
   const theme = useTheme()
   const height = Math.round(width * 1.5)
   const corner = width >= 120 ? radius.lg : radius.sm
   // Covers that fail to load (e.g. ISBN covers that do not exist) fall back to the title card.
-  const [failedUri, setFailedUri] = useState<string | null>(null)
-  const showImage = Boolean(uri) && uri !== failedUri
+  const [failed, setFailed] = useState<readonly string[]>([])
+  const shown = [uri, fallbackUri].find((candidate) => candidate && !failed.includes(candidate))
 
   return (
     <View
@@ -39,15 +41,15 @@ export function Cover({ uri, title, width, style, ref }: Props) {
         style,
       ]}
     >
-      {showImage ? (
+      {shown ? (
         <Image
-          source={{ uri: uri ?? undefined }}
-          onError={() => setFailedUri(uri ?? null)}
+          source={{ uri: shown }}
+          onError={() => setFailed((before) => [...before, shown])}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={160}
           cachePolicy="memory-disk"
-          recyclingKey={uri}
+          recyclingKey={shown}
         />
       ) : width < TITLE_MIN_WIDTH ? (
         <Icon name="book_2" color={theme.onPrimaryContainer} style={styles.icon} />

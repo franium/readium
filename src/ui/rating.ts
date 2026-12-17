@@ -16,6 +16,9 @@ export function starFill(rating: number | null, star: number): number {
 /** "4,5" */
 export const decimal = (value: number): string => String(value).replace('.', ',')
 
+/** "5,0": always with its decimal, for figures that line up. */
+export const tenths = (value: number): string => value.toFixed(1).replace('.', ',')
+
 /** "4,5 de 5" */
 export const ratingText = (rating: number): string => `${decimal(rating)} de 5`
 

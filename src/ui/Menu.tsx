@@ -41,7 +41,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
   }
   const open = () =>
     anchor.current?.measureInWindow((x, y, _width, height) => {
-      const left = Math.min(x, window.width - MENU_WIDTH - spacing.lg)
+      const left = Math.min(x, window.width - MENU_WIDTH - spacing.gutter)
       setExpanded(true)
       overlay.show(
         <MenuSurface
@@ -139,9 +139,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    borderRadius: radius.sm,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.md,
+    borderRadius: radius.full,
+    overflow: 'hidden',
   },
   menu: {
     position: 'absolute',

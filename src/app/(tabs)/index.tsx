@@ -2,26 +2,26 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, readingProgress, type Book, type Shelf } from '@/library/book'
+import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, type Book, type Shelf } from '@/library/book'
+import { GridItem, useGridColumns } from '@/library/BookGrid'
 import { useFinishBook } from '@/library/FinishCelebration'
 import { GoalDialog } from '@/library/GoalDialog'
-import { useBackupTimes, useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
+import { useBackupTimes, useBooks, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
 import { NextInSeries } from '@/library/NextInSeries'
-import { monthSummary, type MonthSummary } from '@/library/month'
-import { PageDialog, pageLabel } from '@/library/PageProgress'
+import { dayKey, monthLead, monthSummary, readingWeek, type MonthSummary } from '@/library/month'
+import { BookProgress, PageSheet } from '@/library/PageProgress'
+import { WeekStrip } from '@/library/WeekStrip'
 import { backupReminderDue } from '@/transfer/backup'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
 import { EmptyState } from '@/ui/EmptyState'
-import { Figure } from '@/ui/Figure'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { decimal, ratingText } from '@/ui/rating'
-import { RatingStars } from '@/ui/RatingStars'
+import { decimal } from '@/ui/rating'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
@@ -38,7 +38,11 @@ export default function HomeScreen() {
   const now = useNow()
   const summary = useMemo(() => homeSummary(books, now), [books, now])
   const month = useMemo(() => monthSummary(books, now), [books, now])
-  const search = <IconButton icon="search" accessibilityLabel="Buscar libros nuevos" onPress={() => router.push('/search')} />
+  const search = (
+    <View style={styles.search}>
+      <IconButton icon="search" variant="soft" accessibilityLabel="Buscar libros nuevos" onPress={() => router.push('/search')} />
+    </View>
+  )
 
   if (summary.isEmpty) {
     return (
@@ -64,23 +68,17 @@ export default function HomeScreen() {
   return (
     <Screen title={<Wordmark />} trailing={search}>
       <HomeScroll>
-        <Text variant="headlineSmall" style={styles.greeting}>
+        <Text variant="headlineSmall">
           {homeGreeting(summary, now)}
         </Text>
 
-        {/* A single book needs no title: the greeting above already speaks about it. */}
+        {/* A single book carries its title inside the card. */}
         {current && summary.reading.length === 1 ? (
-          <FeatureCard book={current} mode="reading" />
+          <FeatureCard book={current} mode="reading" eyebrow="Leyendo ahora" />
         ) : current ? (
           <Section
             title="Leyendo ahora"
-            action={
-              <Button
-                label="Ver todos"
-                variant="text"
-                onPress={() => router.navigate({ pathname: '/library', params: { shelf: 'reading' } })}
-              />
-            }
+            action={<SeeAll shelf="reading" />}
           >
             <ReadingCarousel books={summary.reading} />
           </Section>
@@ -91,14 +89,14 @@ export default function HomeScreen() {
         ) : null}
 
         <Animated.View entering={enterUp(80)}>
-          <MonthCard summary={month} />
+          <MonthCard summary={month} now={now} />
         </Animated.View>
 
         <NextInSeries books={books} now={now}>
           {(rows) => <Section title="Sigue la saga">{rows}</Section>}
         </NextInSeries>
 
-        {summary.waiting.length > 0 ? <BookRowSection title="Por leer" shelf="want" books={summary.waiting} /> : null}
+        {summary.waiting.length > 0 ? <WaitingSection books={summary.waiting} /> : null}
 
         <Animated.View entering={enterUp(120)}>
           <YearCard
@@ -127,7 +125,7 @@ function HomeScroll({ children }: { children: React.ReactNode }) {
       onScroll={onScroll}
       scrollEventThrottle={16}
       style={{ marginTop: -inset }}
-      contentContainerStyle={[styles.content, { paddingTop: inset }]}
+      contentContainerStyle={[styles.content, { paddingTop: inset + spacing.gutter }]}
     >
       {children}
     </Animated.ScrollView>
@@ -148,20 +146,37 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   )
 }
 
-/** A shelf's covers in a row that runs off the edge, with the whole shelf one tap away. */
-function BookRowSection({ title, shelf, books }: { title: string; shelf: Shelf; books: Book[] }) {
+function SeeAll({ shelf }: { shelf: Shelf }) {
   const router = useRouter()
   return (
-    <Section
-      title={title}
-      action={
-        <Button
-          label="Ver todos"
-          variant="text"
-          onPress={() => router.navigate({ pathname: '/library', params: { shelf } })}
-        />
-      }
-    >
+    <Button
+      label="Ver todos"
+      variant="text"
+      onPress={() => router.navigate({ pathname: '/library', params: { shelf } })}
+    />
+  )
+}
+
+const WAITING_ROWS = 2
+
+/** The first books waiting on Por leer, as Biblioteca shows them. */
+function WaitingSection({ books }: { books: Book[] }) {
+  const { columns, coverWidth } = useGridColumns()
+  return (
+    <Section title="Por leer" action={<SeeAll shelf="want" />}>
+      <View style={styles.grid}>
+        {books.slice(0, columns * WAITING_ROWS).map((book) => (
+          <GridItem key={book.id} book={book} width={coverWidth} byline />
+        ))}
+      </View>
+    </Section>
+  )
+}
+
+/** A shelf's covers in a row that runs off the edge, with the whole shelf one tap away. */
+function BookRowSection({ title, shelf, books }: { title: string; shelf: Shelf; books: Book[] }) {
+  return (
+    <Section title={title} action={<SeeAll shelf={shelf} />}>
       <FlatList
         horizontal
         data={books}
@@ -183,7 +198,7 @@ const CAROUSEL_PEEK = 40
  */
 function ReadingCarousel({ books }: { books: Book[] }) {
   const { width } = useWindowDimensions()
-  const itemWidth = width - spacing.lg * 2 - CAROUSEL_PEEK
+  const itemWidth = width - spacing.gutter * 2 - CAROUSEL_PEEK
   const step = itemWidth + spacing.md
   const scrollX = useSharedValue(0)
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -236,28 +251,25 @@ function BookRowItem({ book }: { book: Book }) {
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${book.title}${book.rating ? `, ${ratingText(book.rating)}` : ''}`}
+      accessibilityLabel={book.title}
       onPress={() => open(book)}
       style={styles.carouselItem}
     >
-      <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={104} />
-      {book.rating ? <RatingStars value={book.rating} size={14} /> : null}
+      <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} fallbackUri={book.coverUrl} title={book.title} width={104} />
     </PressableScale>
   )
 }
 
-const FEATURE_COVER_WIDTH = 112
+const FEATURE_COVER_WIDTH = 80
 
 /** The one hero moment of Inicio: the book in your hands, or the one waiting next. */
-function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
+function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'next'; eyebrow?: string }) {
   const theme = useTheme()
   const library = useLibrary()
   const finishBook = useFinishBook()
   const { coverRef, open: openBook } = useOpenBook()
   const open = () => openBook(book)
   const [editingPage, setEditingPage] = useState(false)
-  const progress = readingProgress(book)
-  const page = [pageLabel(book), progress === null ? null : `${Math.round(progress * 100)} %`].filter(Boolean).join(' · ')
 
   return (
     <Animated.View entering={enterUp()} style={[styles.feature, { backgroundColor: theme.primaryContainer }]}>
@@ -269,19 +281,20 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
         pressedScale={0.98}
         style={styles.featureMain}
       >
-        <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} title={book.title} width={FEATURE_COVER_WIDTH} style={styles.featureCover} />
+        <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} title={book.title} width={FEATURE_COVER_WIDTH} />
         <View style={styles.featureText}>
+          {eyebrow ? (
+            <Text variant="labelLarge" color={theme.onPrimaryContainer} style={styles.muted}>
+              {eyebrow}
+            </Text>
+          ) : null}
           <Text variant="titleLarge" emphasized color={theme.onPrimaryContainer} numberOfLines={4}>
             {book.title}
           </Text>
           <Text variant="bodyMedium" color={theme.onPrimaryContainer} numberOfLines={2} style={styles.muted}>
             {authorsLine(book.authors)}
           </Text>
-          {mode === 'reading' && book.currentPage !== null ? (
-            <Text variant="labelLarge" color={theme.onPrimaryContainer} style={styles.featurePage}>
-              {page}
-            </Text>
-          ) : null}
+          {mode === 'reading' ? <BookProgress book={book} color={theme.onPrimaryContainer} trackColor={theme.inset} /> : null}
         </View>
       </PressableScale>
       {mode === 'reading' ? (
@@ -296,14 +309,14 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
       ) : (
         <Button
           label="Empezar a leer"
-          icon="auto_stories"
+          icon="menu_book"
           onPress={() => {
             haptic.confirm()
             library.move(book.id, 'reading')
           }}
         />
       )}
-      {editingPage ? <PageDialog book={book} onClose={() => setEditingPage(false)} /> : null}
+      {editingPage ? <PageSheet book={book} onClose={() => setEditingPage(false)} /> : null}
     </Animated.View>
   )
 }
@@ -332,51 +345,39 @@ function BackupReminder({ count, now }: { count: number; now: number }) {
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
 
-/** The month so far. With nothing finished yet it says what there is, instead of a row of zeros. */
-function MonthCard({ summary }: { summary: MonthSummary }) {
+/** The week's streak and the month in a sentence. */
+function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
+  const [readDays, setDayRead] = useReadDays()
   const theme = useTheme()
-  const { month, books, finished, pages, averageRating, started, previousMonth, previous } = summary
-  const notes = [
-    finished === 0 ? 'Todavía no has terminado ningún libro este mes.' : null,
-    started > 0 ? `Has empezado ${plural(started, 'libro', 'libros')}.` : null,
-    previous > 0 ? `En ${previousMonth} leíste ${previous}.` : null,
-  ].filter(Boolean)
+  const { month, pages, previousMonth, previous } = summary
+  const { days, streak } = readingWeek(readDays, now)
   return (
-    <View style={[styles.year, { backgroundColor: theme.surfaceContainerLow }]}>
-      <Text variant="titleLarge" accessibilityRole="header">
-        Tu {month}
-      </Text>
-      {finished > 0 ? (
-        <>
-          <View style={styles.figures}>
-            <Figure value={String(finished)} label={finished === 1 ? 'libro leído' : 'libros leídos'} />
-            {pages > 0 ? <Figure value={NUMBER_FORMAT.format(pages)} label="páginas" /> : null}
-            {averageRating !== null ? <Figure value={decimal(averageRating)} label="de media sobre 5" /> : null}
-          </View>
-          <View style={styles.monthCovers}>
-            {books.slice(0, MONTH_COVERS).map((book) => (
-              <MonthCover key={book.id} book={book} />
-            ))}
-          </View>
-        </>
-      ) : null}
-      {notes.length > 0 ? (
-        <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
-          {notes.join(' ')}
+    <View style={[styles.month, { backgroundColor: theme.surfaceContainerLow }]}>
+      <View style={styles.monthHeader}>
+        <Text variant="titleLarge" accessibilityRole="header">
+          Tu {month}
         </Text>
-      ) : null}
+        {streak > 0 ? (
+          <Text variant="labelLarge" color={theme.accent}>
+            Racha de {plural(streak, 'día', 'días')}
+          </Text>
+        ) : null}
+      </View>
+      <WeekStrip days={days} onToggle={(date, read) => setDayRead(dayKey(date), read)} />
+      <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
+        {monthLead(summary)}
+        {pages > 0 ? (
+          <>
+            {' '}
+            <Text variant="bodyLarge" emphasized color={theme.onSurface}>
+              {NUMBER_FORMAT.format(pages)}
+            </Text>
+            {pages === 1 ? ' página leída.' : ' páginas leídas.'}
+          </>
+        ) : null}
+        {previous > 0 ? ` En ${previousMonth} leíste ${previous}.` : null}
+      </Text>
     </View>
-  )
-}
-
-const MONTH_COVERS = 5
-
-function MonthCover({ book }: { book: Book }) {
-  const { coverRef, open } = useOpenBook()
-  return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={book.title} onPress={() => open(book)}>
-      <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={48} />
-    </PressableScale>
   )
 }
 
@@ -426,14 +427,14 @@ function YearCard({
       {goal !== null && status ? (
         <View style={styles.goal}>
           <View style={styles.goalFigure} accessible accessibilityLabel={`${read} de ${plural(goal, 'libro', 'libros')}`}>
-            <Text variant="displaySmall" emphasized color={theme.primary}>
+            <Text variant="displayMedium" color={theme.primary}>
               {read}
             </Text>
             <Text variant="titleMedium" color={theme.onSurfaceVariant}>
               de {plural(goal, 'libro', 'libros')}
             </Text>
           </View>
-          <ProgressBar value={status.ratio} label={`Meta de ${year}: ${read} de ${goal}`} growIn />
+          <ProgressBar value={status.ratio} label={`Meta de ${year}: ${read} de ${goal}`} height={12} growIn />
           <Text variant="labelLarge" color={theme.primary}>
             {PACE_TEXT[status.pace](status.by)}
           </Text>
@@ -490,9 +491,10 @@ function YearCard({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  greeting: { paddingTop: spacing.xs },
+  // Its circle ends on the cards' edge.
+  search: { marginRight: spacing.md },
   emptyActions: { alignItems: 'center', gap: spacing.sm },
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
+  content: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.xl },
   undated: { gap: spacing.sm },
   textAction: { marginLeft: -spacing.md },
   alignStart: { alignSelf: 'flex-start' },
@@ -500,25 +502,24 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   // The text button's own padding would push its label in from the content edge.
   sectionAction: { marginRight: -spacing.md },
-  feature: { flexGrow: 1, justifyContent: 'space-between', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg },
-  featureMain: { flexDirection: 'row', gap: spacing.lg, alignItems: 'center' },
-  featureCover: { boxShadow: '0px 6px 16px rgba(41, 43, 39, 0.24)' },
+  feature: { flexGrow: 1, justifyContent: 'space-between', borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.gutter },
+  featureMain: { flexDirection: 'row', gap: spacing.lg },
   featureText: { flex: 1, gap: spacing.xs },
   muted: { opacity: 0.8 },
-  featurePage: { paddingTop: spacing.sm, fontVariant: ['tabular-nums'] },
   featureActions: { flexDirection: 'row', gap: spacing.sm },
   featureAction: { flex: 1, paddingHorizontal: spacing.sm },
-  figures: { flexDirection: 'row', gap: spacing.md },
-  monthCovers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  year: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
+  month: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.lg },
+  monthHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.md },
+  year: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.sm },
   yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },
   goalFigure: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   reminder: { borderRadius: radius.card, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
   reminderActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
-  bleed: { marginHorizontal: -spacing.lg },
-  carousel: { paddingHorizontal: spacing.lg, gap: spacing.md },
-  carouselItem: { width: 104, gap: spacing.sm },
-  readingCarousel: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  bleed: { marginHorizontal: -spacing.gutter },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg },
+  carousel: { paddingHorizontal: spacing.gutter, gap: spacing.md },
+  carouselItem: { width: 104 },
+  readingCarousel: { paddingHorizontal: spacing.gutter, gap: spacing.md },
   carouselCard: { height: '100%' },
 })

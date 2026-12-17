@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router/tabs'
 import { useReducedMotion } from 'react-native-reanimated'
 import { StorageBanner } from '@/library/StorageBanner'
-import { NavigationBar } from '@/ui/NavigationBar'
+import { NavigationBar, TABS } from '@/ui/NavigationBar'
 import { FADE_THROUGH_SPEC, forFadeThrough } from '@/ui/tab-transition'
 import { useTheme } from '@/ui/theme'
 
@@ -24,9 +24,9 @@ export default function TabsLayout() {
         ...(reduceMotion ? {} : { transitionSpec: FADE_THROUGH_SPEC, sceneStyleInterpolator: forFadeThrough }),
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
-      <Tabs.Screen name="library" options={{ title: 'Biblioteca' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Perfil' }} />
+      {TABS.map(({ name, title }) => (
+        <Tabs.Screen key={name} name={name} options={{ title }} />
+      ))}
     </Tabs>
   )
 }

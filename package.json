@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/commissioner": "^0.4.1",
+    "@expo-google-fonts/crimson-pro": "^0.4.2",
     "@expo-google-fonts/material-symbols": "^0.4.56",
-    "@expo-google-fonts/playfair-display": "^0.4.2",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-google-signin/google-signin": "^17.0.0",
     "expo": "~58.1.1",

@@ -1,4 +1,4 @@
-import { isValidGoal, isValidRating, SHELVES, type Book, type PastRead, type Shelf } from '../library/book.ts'
+import { isValidGoal, isValidRating, SHELVES, type Book, type PageNote, type PastRead, type Shelf } from '../library/book.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
 import { isSeries } from '../library/series.ts'
 import type { Profile, SettingsStore } from '../library/settings-store.ts'
@@ -7,7 +7,7 @@ import { isTopic } from '../library/topics.ts'
 const FORMAT = 'readium-backup'
 /**
  * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
- * series and topics came later as optional fields, so the app versions that do not know them still
+ * series, topics and daily pages came later as optional fields, so the app versions that do not know them still
  * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
@@ -21,7 +21,7 @@ export class BackupError extends Error {
 export type Goals = Record<string, number>
 
 /** What makes the library the reader's own, left out when there is none. */
-export type Personal = { collections?: Collection[]; profile?: Profile }
+export type Personal = { collections?: Collection[]; profile?: Profile; readDays?: string[] }
 
 export type Backup = { books: Book[]; goals: Goals } & Personal
 
@@ -32,9 +32,11 @@ export function serializeBackup(books: readonly Book[], now: number, goals: Goal
 export function personalData(settings: SettingsStore): Personal {
   const collections = createCollections(settings).all()
   const profile = settings.profile()
+  const readDays = settings.readDays()
   return {
     ...(collections.length > 0 && { collections: [...collections] }),
     ...(Object.keys(profile).length > 0 && { profile }),
+    ...(readDays.length > 0 && { readDays }),
   }
 }
 
@@ -103,6 +105,7 @@ function toBook(raw: unknown, index: number): Book {
   if (!(b.catalogVersion === undefined || isNumber(b.catalogVersion))) fail('catalogVersion')
   if (!(b.series === undefined || b.series === null || isSeries(b.series))) fail('series')
   if (!(b.topics === undefined || Array.isArray(b.topics))) fail('topics')
+  if (!(b.pageLog === undefined || (Array.isArray(b.pageLog) && b.pageLog.every(isPageNote)))) fail('pageLog')
   const series = b.series as Book['series']
 
   // Rebuild the record so unknown fields never reach storage.
@@ -129,6 +132,9 @@ function toBook(raw: unknown, index: number): Book {
       ...(r.finishedYearOnly && { finishedYearOnly: true }),
     })),
     isbn: isbn as string | null,
+    ...(b.pageLog !== undefined && {
+      pageLog: (b.pageLog as PageNote[]).map(({ at, from, to }) => ({ at, from, to })),
+    }),
     ...(b.droppedAt !== undefined && { droppedAt: b.droppedAt as number }),
     ...(series !== undefined && {
       series: series && { name: series.name, position: series.position, ...(series.key && { key: series.key }) },
@@ -146,6 +152,12 @@ function isPastRead(v: unknown): v is PastRead {
   if (typeof v !== 'object' || v === null) return false
   const r = v as Json
   return isNumber(r.finishedAt) && orNull(isNumber)(r.startedAt) && isYearOnly(r.finishedYearOnly)
+}
+
+function isPageNote(v: unknown): v is PageNote {
+  if (typeof v !== 'object' || v === null) return false
+  const { at, from, to } = v as Json
+  return isNumber(at) && isNumber(from) && isNumber(to)
 }
 
 function toGoals(raw: unknown): Goals {
@@ -177,6 +189,13 @@ function toProfile(raw: unknown): Profile {
   return { ...(name !== undefined && { name }), ...(photo !== undefined && { photo }) }
 }
 
+function toReadDays(raw: unknown): string[] {
+  if (!Array.isArray(raw) || !raw.every((day) => isString(day) && /^\d{4}-\d{2}-\d{2}$/.test(day))) {
+    throw new BackupError('The days read are invalid')
+  }
+  return raw as string[]
+}
+
 /** Parses a backup file. Anything invalid rejects the whole file, so nothing partial is restored. */
 export function parseBackup(text: string): Backup {
   let doc: unknown
@@ -188,7 +207,7 @@ export function parseBackup(text: string): Backup {
   if (typeof doc !== 'object' || doc === null || (doc as Json).format !== FORMAT) {
     throw new BackupError('The file is not a Readium backup')
   }
-  const { version, books, goals, collections, profile } = doc as Json
+  const { version, books, goals, collections, profile, readDays } = doc as Json
   if (!SUPPORTED.includes(version as number)) throw new BackupError(`Unsupported backup version ${String(version)}`)
   if (!Array.isArray(books)) throw new BackupError('The backup has no book list')
   return {
@@ -196,5 +215,6 @@ export function parseBackup(text: string): Backup {
     goals: toGoals(goals),
     ...(collections !== undefined && { collections: toCollections(collections) }),
     ...(profile !== undefined && { profile: toProfile(profile) }),
+    ...(readDays !== undefined && { readDays: toReadDays(readDays) }),
   }
 }

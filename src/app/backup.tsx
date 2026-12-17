@@ -45,10 +45,12 @@ export default function BackupScreen() {
     const goals = settings.restoreGoals(backup.goals)
     const collected = collections.merge(backup.collections ?? [])
     const profile = settings.restoreProfile(backup.profile ?? {})
+    const days = settings.restoreReadDays(backup.readDays ?? [])
     return [
       `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}.`,
       goals > 0 ? `${goals === 1 ? 'Se recuperó 1 meta anual' : `Se recuperaron ${goals} metas anuales`}.` : null,
       collected > 0 ? `${collected === 1 ? 'Se recuperó 1 colección' : `Se recuperaron ${collected} colecciones`}.` : null,
+      days > 0 ? `${days === 1 ? 'Se recuperó 1 día de lectura' : `Se recuperaron ${days} días de lectura`}.` : null,
       profile ? 'Tu perfil ha vuelto.' : null,
       'No se borró ningún libro.',
     ]

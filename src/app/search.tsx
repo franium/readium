@@ -133,7 +133,7 @@ function Results({ results }: { results: BookInfo[] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.lg, paddingVertical: spacing.sm },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.gutter, paddingVertical: spacing.sm },
   center: { alignItems: 'center', paddingTop: spacing.xxl * 2 },
   list: { paddingBottom: 120 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },

@@ -21,6 +21,9 @@ export type Appearance = 'auto' | 'light' | 'dark'
 /** How Biblioteca shows its shelves: covers, or rows with author and year. */
 export type LibraryView = 'grid' | 'list'
 
+/** A day the reader said they read on, by its local date ("2026-12-17"). */
+const DAY_READ_PREFIX = 'day-read:'
+
 const APPEARANCE_KEY = 'appearance'
 const LIBRARY_VIEW_KEY = 'library:view'
 const READER_NAME_KEY = 'reader:name'
@@ -72,6 +75,12 @@ export function createSettingsStore(
 
   const readerName = (): string | null => values.get(READER_NAME_KEY) ?? null
   const readerPhoto = (): string | null => values.get(READER_PHOTO_KEY) ?? null
+
+  const daysRead = (): string[] =>
+    [...values.keys()]
+      .filter((key) => key.startsWith(DAY_READ_PREFIX))
+      .map((key) => key.slice(DAY_READ_PREFIX.length))
+      .sort()
 
   /** A blank name forgets it. */
   function setReaderName(name: string) {
@@ -162,6 +171,19 @@ export function createSettingsStore(
       if (useName && name) setReaderName(name)
       if (usePhoto && photo) setReaderPhoto(photo)
       return useName || usePhoto
+    },
+    /** The days marked as read, oldest first. */
+    readDays: (): string[] => daysRead(),
+    setDayRead(day: string, read: boolean) {
+      if (read) setText(DAY_READ_PREFIX + day, day)
+      else clear(DAY_READ_PREFIX + day)
+    },
+    /** Adds the days of a backup to the ones here. Returns how many were new. */
+    restoreReadDays(days: readonly string[]): number {
+      const known = new Set(daysRead())
+      const added = days.filter((day) => !known.has(day))
+      for (const day of added) setText(DAY_READ_PREFIX + day, day)
+      return added.length
     },
     setAppearance: (appearance: Appearance) => setText(APPEARANCE_KEY, appearance),
     /** Removes a stored value of any kind. */

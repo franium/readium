@@ -14,7 +14,7 @@ import {
   type BookInfo,
   type Shelf,
 } from './book.ts'
-import { seriesId, withCatalogFacts, withSeries, type CatalogFacts, type Series } from './series.ts'
+import { seriesId, withCatalogFacts, withOrder, withSeries, type CatalogFacts, type Series } from './series.ts'
 import type { Topic } from './topics.ts'
 
 /** Persistence port: the store never waits on it to update the UI. */
@@ -192,6 +192,8 @@ export function createLibraryStore(
     /** Puts several books in a series. Returns the changed ones as they were, for undo. */
     assignSeries: (ids: readonly string[], name: string, { numbered }: { numbered: boolean }): Book[] =>
       editMany(withSeries(snapshot, ids, name, numbered)),
+    /** Numbers the books of a series in the order given. Returns the changed ones as they were, for undo. */
+    reorderSeries: (ids: readonly string[]): Book[] => editMany(withOrder(snapshot, ids)),
     /** Adds and removes topics of several books. Returns the changed ones as they were, for undo. */
     assignTopics: (ids: readonly string[], { add, remove }: { add: readonly Topic[]; remove: readonly Topic[] }): Book[] =>
       editMany(
@@ -220,9 +222,9 @@ export function createLibraryStore(
         if (!current) added += 1
         else if (book.updatedAt > current.updatedAt) updated += 1
         else continue
-        // Imports and older backups know nothing of series and topics: keep the ones here.
-        const { series = current?.series, topics = current?.topics } = book
-        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }) }
+        // Imports and older backups know nothing of series, topics and daily pages: keep the ones here.
+        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog } = book
+        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }) }
         next.set(book.id, merged)
         pendingRemovals.delete(book.id)
         changed.push(merged)

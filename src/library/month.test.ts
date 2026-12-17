@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { newBook, type Book, type Shelf } from './book.ts'
-import { monthSummary } from './month.ts'
+import { moveToShelf, newBook, setCurrentPage, setStartedAt, type Book, type Shelf } from './book.ts'
+import { dayKey, monthLead, monthSummary, readingWeek } from './month.ts'
 
 const at = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime()
 const book = (id: string, shelf: Shelf, extra: Partial<Book> = {}): Book => ({
@@ -14,7 +14,16 @@ const book = (id: string, shelf: Shelf, extra: Partial<Book> = {}): Book => ({
 describe('monthSummary', () => {
   const now = at(2026, 12, 17)
 
-  it('sums the books finished this month, the latest first', () => {
+  it('keeps a morning note in the reading when its start is set to that same day', () => {
+    const morning = (hour: number) => new Date(2026, 10, 30, hour).getTime()
+    const noted = setCurrentPage(book('a', 'reading', { startedAt: morning(9), pageCount: 300 }), 100, morning(10))
+    // The date dialog gives the day at noon, after the note.
+    const moved = setStartedAt(noted, morning(12), morning(13))
+    const finished = moveToShelf(setCurrentPage(moved, 150, at(2026, 12, 5)), 'read', at(2026, 12, 10))
+    assert.equal(monthSummary([finished], now).pages, 200)
+  })
+
+  it('sums the books finished this month', () => {
     const summary = monthSummary(
       [
         book('a', 'read', { finishedAt: at(2026, 12, 1), rating: 4 }),
@@ -24,18 +33,15 @@ describe('monthSummary', () => {
       ],
       now,
     )
-    assert.deepEqual(summary.books.map((b) => b.id), ['b', 'd', 'a'])
     assert.equal(summary.finished, 3)
     assert.equal(summary.pages, 350)
-    assert.equal(summary.averageRating, 4.5)
     assert.equal(summary.month, 'diciembre')
   })
-  it('counts every reading of a book, but shows the book once', () => {
+  it('counts every reading of a book', () => {
     const pastReads = [{ startedAt: at(2026, 12, 1), finishedAt: at(2026, 12, 3) }]
     const summary = monthSummary([book('a', 'read', { finishedAt: at(2026, 12, 15), startedAt: at(2026, 12, 10), pastReads })], now)
     assert.equal(summary.finished, 2)
     assert.equal(summary.pages, 200)
-    assert.equal(summary.books.length, 1)
     assert.equal(summary.started, 2)
   })
   it('leaves out readings dated only by year', () => {
@@ -62,7 +68,56 @@ describe('monthSummary', () => {
     )
     assert.equal(summary.started, 2)
     assert.equal(summary.finished, 0)
-    assert.equal(summary.averageRating, null)
     assert.deepEqual([summary.previousMonth, summary.previous], ['diciembre', 1])
+  })
+  it('adds the pages of books still being read: those noted this month, or all of one started in it', () => {
+    const noted = setCurrentPage(
+      setCurrentPage(book('a', 'reading', { startedAt: at(2026, 11, 20) }), 30, at(2026, 11, 28)),
+      50,
+      at(2026, 12, 2),
+    )
+    const fresh = book('b', 'reading', { startedAt: at(2026, 12, 3), currentPage: 12 })
+    const unknown = book('c', 'reading', { startedAt: at(2026, 10, 3), currentPage: 80 })
+    assert.equal(monthSummary([noted, fresh, unknown], now).pages, 20 + 12)
+  })
+  it('does not count again the pages noted before the month of a book finished in it', () => {
+    const noted = setCurrentPage(book('a', 'reading', { startedAt: at(2026, 11, 20) }), 30, at(2026, 11, 28))
+    assert.equal(monthSummary([moveToShelf(noted, 'read', at(2026, 12, 4))], now).pages, 70)
+  })
+})
+
+describe('monthLead', () => {
+  const lead = (finished: number, started: number, pages: number) => monthLead({ finished, started, pages }).replaceAll('\u00a0', ' ')
+  it('leads to the page count when there are pages', () => {
+    assert.equal(lead(0, 1, 202), 'Has empezado 1 libro este mes y sumas')
+    assert.equal(lead(4, 0, 894), 'Has terminado 4 libros este mes y sumas')
+    assert.equal(lead(4, 3, 894), 'Has terminado 4 libros y empezado 3 este mes, y sumas')
+    assert.equal(lead(0, 0, 20), 'Este mes sumas')
+  })
+  it('is a whole sentence without pages', () => {
+    assert.equal(lead(0, 2, 0), 'Has empezado 2 libros este mes.')
+    assert.equal(lead(0, 0, 0), 'Todavía no has terminado ningún libro este mes.')
+  })
+})
+
+describe('readingWeek', () => {
+  // Thursday.
+  const now = at(2026, 12, 17)
+  const days = (...list: number[]) => list.map((day) => dayKey(at(2026, 12, day)))
+
+  it('marks the days said to be read, from Monday to Sunday', () => {
+    const week = readingWeek(days(13, 14, 16), now)
+    assert.equal(week.days.map((d) => (d.read ? 'x' : '-')).join(''), 'x-x----')
+    assert.deepEqual(week.days.map((d) => d.when), ['past', 'past', 'past', 'today', 'future', 'future', 'future'])
+  })
+  it('counts the days in a row, across weeks, and waits for today', () => {
+    assert.equal(readingWeek(days(12, 13, 14, 15, 16), now).streak, 5)
+    assert.equal(readingWeek(days(12, 13, 14, 15, 16, 17), now).streak, 6)
+    assert.equal(readingWeek(days(12, 13, 14, 15, 16), at(2026, 12, 18)).streak, 0)
+    assert.equal(readingWeek([], now).streak, 0)
+  })
+  it('names a day by its local date', () => {
+    assert.equal(dayKey(new Date(2026, 0, 5, 0, 1).getTime()), '2026-01-05')
+    assert.equal(dayKey(new Date(2026, 0, 5, 23, 59).getTime()), '2026-01-05')
   })
 })

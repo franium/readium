@@ -10,7 +10,7 @@ import { authorsLine, type BookInfo } from './book'
 
 type Props = {
   book: BookInfo
-  /** Extra line under the authors (rating, shelf). */
+  /** Extra line under the authors (progress, shelf). */
   meta?: ReactNode
   trailing?: ReactNode
   onLongPress?: () => void
@@ -61,8 +61,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.lg,
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.sm,
+    paddingLeft: spacing.gutter,
+    paddingRight: spacing.md,
     paddingVertical: spacing.sm,
     minHeight: 100,
   },

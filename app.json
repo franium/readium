@@ -33,9 +33,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F3EC",
+          "backgroundColor": "#FBF9F4",
           "dark": {
-            "backgroundColor": "#151B18"
+            "backgroundColor": "#131411"
           },
           "image": "./assets/splash-icon.png",
           "imageWidth": 160
@@ -63,19 +63,19 @@
           "photosPermission": "Readium usa la foto que elijas solo para tu perfil.",
           "microphonePermission": false,
           "colors": {
-            "cropToolbarColor": "#E9E3D8",
+            "cropToolbarColor": "#EEE9DE",
             "cropToolbarIconColor": "#292B27",
-            "cropToolbarActionTextColor": "#315345",
+            "cropToolbarActionTextColor": "#0D271C",
             "cropBackButtonIconColor": "#292B27",
-            "cropBackgroundColor": "#F6F3EC"
+            "cropBackgroundColor": "#FBF9F4"
           },
           "dark": {
             "colors": {
-              "cropToolbarColor": "#202A24",
-              "cropToolbarIconColor": "#EAE6DC",
-              "cropToolbarActionTextColor": "#A8C6AE",
-              "cropBackButtonIconColor": "#EAE6DC",
-              "cropBackgroundColor": "#151B18"
+              "cropToolbarColor": "#1F201D",
+              "cropToolbarIconColor": "#E4E2DD",
+              "cropToolbarActionTextColor": "#B0CDBD",
+              "cropBackButtonIconColor": "#E4E2DD",
+              "cropBackgroundColor": "#131411"
             }
           }
         }

@@ -51,7 +51,7 @@ export function StorageBanner() {
 
 const styles = StyleSheet.create({
   banner: {
-    marginHorizontal: spacing.lg,
+    marginHorizontal: spacing.gutter,
     marginBottom: spacing.sm,
     borderRadius: radius.card,
     paddingHorizontal: spacing.lg,

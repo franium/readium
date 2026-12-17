@@ -174,3 +174,24 @@ describe('goals in backups', () => {
     assert.deepEqual(store.profile(), { name: 'Ana' })
   })
 })
+
+describe('days read', () => {
+  it('marks and unmarks a day, and keeps it after a restart', async () => {
+    const port = fakePort()
+    const store = createSettingsStore(port)
+    store.setDayRead('2026-12-17', true)
+    store.setDayRead('2026-12-16', true)
+    store.setDayRead('2026-12-16', false)
+    await store.flush()
+    const reopened = createSettingsStore(port)
+    await reopened.load()
+    assert.deepEqual(reopened.readDays(), ['2026-12-17'])
+  })
+
+  it('adds the days of a backup to the ones here', () => {
+    const store = createSettingsStore(fakePort())
+    store.setDayRead('2026-12-17', true)
+    assert.equal(store.restoreReadDays(['2026-12-15', '2026-12-17']), 1)
+    assert.deepEqual(store.readDays(), ['2026-12-15', '2026-12-17'])
+  })
+})

@@ -6,7 +6,6 @@ import Animated, { useReducedMotion } from 'react-native-reanimated'
 import {
   BOOK_SORT_LABEL,
   filterBooks,
-  readingProgress,
   SHELF_LABEL,
   MAIN_SHELVES,
   SHELVES,
@@ -18,10 +17,10 @@ import {
 } from '@/library/book'
 import { GridItem, gridRow, useGridColumns } from '@/library/BookGrid'
 import { BookRow } from '@/library/BookRow'
-import { pageLabel } from '@/library/PageProgress'
+import { ReadingBookCard } from '@/library/ReadingBookCard'
 import { useBooks, useLibrary, useLibraryView } from '@/library/LibraryProvider'
 import { librarySelection } from '@/library/selection'
-import { TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
+import { commonTopics, TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/Dialog'
 import { EmptyState } from '@/ui/EmptyState'
@@ -29,8 +28,6 @@ import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import type { IconName } from '@/ui/Icon'
 import { enterFromSide, enterUp, exitDown, fadeIn, reflow } from '@/ui/motion'
-import { ProgressBar } from '@/ui/ProgressBar'
-import { RatingStars } from '@/ui/RatingStars'
 import { IconButton } from '@/ui/IconButton'
 import { MenuChip } from '@/ui/Menu'
 import { Screen, useScreenScroll } from '@/ui/Screen'
@@ -64,6 +61,8 @@ const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
 }
 
 const ALL_TOPICS = 'all'
+/** Topics one tap away; the rest are in the Temas menu. */
+const TOPIC_CHIPS = 4
 
 /** Horizontal travel before the swipe claims the touch, and the distance or speed that changes shelf. */
 const SWIPE_SLOP = 16
@@ -84,13 +83,13 @@ export default function LibraryScreen() {
   const [sort, setSort] = useState<BookSort>('date')
   const [topic, setTopic] = useState<Topic | typeof ALL_TOPICS>(ALL_TOPICS)
   const topics = useMemo(() => TOPICS.filter((t) => books.some((b) => b.topics?.includes(t))), [books])
+  const mainTopics = useMemo(() => commonTopics(books, TOPIC_CHIPS), [books])
   // The last book of the chosen topic may have just left it.
   const activeTopic = topic !== ALL_TOPICS && topics.includes(topic) ? topic : ALL_TOPICS
   const matching = useMemo(
     () => filterBooks(books, query).filter((b) => activeTopic === ALL_TOPICS || b.topics?.includes(activeTopic)),
     [books, query, activeTopic],
   )
-  const hasSeries = useMemo(() => books.some((b) => b.series), [books])
   const searching = query.trim() !== '' || activeTopic !== ALL_TOPICS
   // While searching, counts show where the matches are.
   const counts = useMemo(() => shelfCounts(searching ? matching : books), [searching, matching, books])
@@ -116,7 +115,7 @@ export default function LibraryScreen() {
     [matching, sort, shelf],
   )
   const [view, setView] = useLibraryView()
-  // What is being read is a few books, and how far along each one is matters more than its cover.
+  // What is being read is a few books, each with a card of its own.
   const asGrid = view === 'grid' && shelf !== 'reading'
   const empty = EMPTY[shelf]
   const chosen = useSyncExternalStore(librarySelection.subscribe, librarySelection.get)
@@ -181,7 +180,9 @@ export default function LibraryScreen() {
         ) : (
           <>
             <IconButton icon="collections_bookmark" accessibilityLabel="Colecciones" onPress={() => router.push('/collections')} />
-            <IconButton icon="add" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
+            <View style={styles.add}>
+              <IconButton icon="add" variant="filled" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
+            </View>
           </>
         )
       }
@@ -245,9 +246,16 @@ export default function LibraryScreen() {
                         ]}
                       />
                     ) : null}
-                    {hasSeries ? (
-                      <FilterChip role="button" label="Series" selected={false} onPress={() => router.push('/series')} />
-                    ) : null}
+                    <FilterChip role="button" label="Series" selected={false} onPress={() => router.push('/series')} />
+                    {mainTopics.map((value) => (
+                      <FilterChip
+                        key={value}
+                        role="checkbox"
+                        label={TOPIC_LABEL[value]}
+                        selected={activeTopic === value}
+                        onPress={() => setTopic(activeTopic === value ? ALL_TOPICS : value)}
+                      />
+                    ))}
                     {choosing || visible.length === 0 ? null : (
                       <FilterChip role="button" label="Seleccionar" selected={false} onPress={() => librarySelection.start()} />
                     )}
@@ -353,7 +361,7 @@ function ShelfList({
       contentContainerStyle={[styles.list, { paddingTop: inset }]}
       ListHeaderComponent={tools}
       ListEmptyComponent={empty}
-      renderItem={({ item }) => {
+      renderItem={({ item, index }) => {
         const choice = {
           checked: chosen?.includes(item.id),
           onToggle: () => {
@@ -366,21 +374,9 @@ function ShelfList({
             librarySelection.start(item.id)
           },
         }
-        if (asGrid) return <GridItem book={item} width={coverWidth} {...choice} />
-        const progress = item.shelf === 'reading' ? readingProgress(item) : null
-        return (
-          <BookRow
-            book={item}
-            {...choice}
-            meta={
-              progress !== null ? (
-                <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />
-              ) : item.rating !== null ? (
-                <RatingStars value={item.rating} size={16} />
-              ) : null
-            }
-          />
-        )
+        if (asGrid) return <GridItem book={item} width={coverWidth} byline {...choice} />
+        if (item.shelf === 'reading') return <ReadingBookCard book={item} highlighted={index === 0} {...choice} />
+        return <BookRow book={item} {...choice} />
       }}
     />
   )
@@ -389,16 +385,17 @@ function ShelfList({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  gridRow: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  gridRow: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.lg },
+  // Solid to its edge, unlike the other icon buttons: the edge is what sits on the gutter.
+  add: { marginLeft: spacing.xs, marginRight: spacing.md },
   actions: { flexDirection: 'row', alignItems: 'center' },
-  selectionBar: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  selectionBar: { gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, paddingBottom: spacing.sm },
   selectionActions: { flexDirection: 'row', gap: spacing.sm },
   selectionAction: { flex: 1, paddingHorizontal: spacing.sm },
   group: { paddingBottom: spacing.xs },
-  tools: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  tools: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter, paddingBottom: spacing.sm },
   // Runs off the edges, with room for the chips' 48dp touch targets.
-  chipRow: { marginHorizontal: -spacing.lg, marginVertical: -spacing.sm },
-  chips: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  chipRow: { marginHorizontal: -spacing.gutter, marginVertical: -spacing.sm },
+  chips: { alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.gutter, paddingVertical: spacing.sm },
   list: { paddingBottom: spacing.xxl },
-  rowProgress: { marginTop: spacing.sm, maxWidth: 160 },
 })

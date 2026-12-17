@@ -13,13 +13,13 @@ const CALENDAR_THEME = 'ThemeOverlay.Readium.MaterialCalendar';
 
 // Material color role -> [color resource, light, dark]
 const COLORS = {
-  colorPrimary: ['calendar_primary', '#315345', '#A8C6AE'],
-  colorOnPrimary: ['calendar_on_primary', '#F6F3EC', '#173225'],
-  colorSurfaceContainerHigh: ['calendar_surface', '#E2DBCE', '#2A352E'],
-  colorOnSurface: ['calendar_on_surface', '#292B27', '#EAE6DC'],
-  colorOnSurfaceVariant: ['calendar_on_surface_variant', '#5A5A52', '#A9ADA6'],
-  colorOutline: ['calendar_outline', '#7A786E', '#868C84'],
-  colorOutlineVariant: ['calendar_outline_variant', '#CDC5B6', '#3F4A43'],
+  colorPrimary: ['calendar_primary', '#0D271C', '#B0CDBD'],
+  colorOnPrimary: ['calendar_on_primary', '#FBF9F4', '#1B352A'],
+  colorSurfaceContainerHigh: ['calendar_surface', '#E8E2D5', '#2A2A27'],
+  colorOnSurface: ['calendar_on_surface', '#292B27', '#E4E2DD'],
+  colorOnSurfaceVariant: ['calendar_on_surface_variant', '#5A5A52', '#C2C8C2'],
+  colorOutline: ['calendar_outline', '#7A786E', '#8C928C'],
+  colorOutlineVariant: ['calendar_outline_variant', '#D9D2C4', '#424844'],
 };
 
 function assignColors(xml, index) {

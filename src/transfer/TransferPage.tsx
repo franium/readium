@@ -112,7 +112,7 @@ export const cardStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.xl },
+  content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, gap: spacing.xl },
   report: { borderRadius: radius.card, padding: spacing.lg },
   group: { gap: 2, borderRadius: radius.card, overflow: 'hidden' },
 })

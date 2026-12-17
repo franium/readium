@@ -10,12 +10,13 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { authorsLine, findDuplicate, MAIN_SHELVES, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, type Book, type BookInfo, type Shelf } from '@/library/book'
-import { BookClassification } from '@/library/BookClassification'
-import { BookCollections } from '@/library/BookCollections'
+import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, type Book, type BookInfo, type Shelf } from '@/library/book'
+import { SeriesSection, TopicsSection } from '@/library/BookClassification'
+import { CollectionsSection } from '@/library/BookCollections'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
+import { titleInSeries, volumeLabel } from '@/library/series'
 import { ratingLine } from '@/search/community-rating'
 import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
@@ -25,11 +26,16 @@ import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
+import { PageNavigationBar } from '@/ui/NavigationBar'
 import { PressableScale } from '@/ui/PressableScale'
-import { RatingInput } from '@/ui/RatingStars'
+import { RatingInput } from '@/ui/RatingInput'
+import { Section } from '@/ui/Section'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { MAX_BAR_TEXT_SCALE, radius, SCROLLED_UNDER, spacing, typescale, useTheme } from '@/ui/theme'
+
+/** In the order a book goes through them. */
+const SHELF_STEPS: readonly Shelf[] = ['want', 'reading', 'read']
 
 export default function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -59,7 +65,8 @@ export default function BookScreen() {
     scrollY.set(event.contentOffset.y)
   })
   // The bar turns solid as soon as the cover goes under it, and names the book once the title is gone.
-  const titleGone = HERO_COVER_WIDTH * 1.5 + 56
+  const series = saved?.series
+  const titleGone = HERO_COVER_WIDTH * 1.5 + 56 + (series ? PILL_ROOM : 0)
   const barStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       scrollY.get(),
@@ -74,7 +81,7 @@ export default function BookScreen() {
 
   const topBar = (actions?: ReactNode, title?: string) => (
     <Animated.View style={[styles.topBar, { paddingTop: insets.top, height: insets.top + HERO_BAR }, barStyle]}>
-      <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={goBack} color={theme.onSurface} />
+      <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={goBack} variant="surface" />
       <Animated.View style={[styles.flex, barTitle]} importantForAccessibility="no-hide-descendants">
         {title ? (
           <Text variant="titleLarge" numberOfLines={1} maxFontSizeMultiplier={MAX_BAR_TEXT_SCALE}>
@@ -88,9 +95,12 @@ export default function BookScreen() {
 
   if (!info) {
     return (
-      <View style={[styles.flex, { backgroundColor: theme.surface, paddingTop: insets.top + HERO_BAR }]}>
-        <EmptyState icon="menu_book" title="Libro no encontrado" body="Puede que lo hayas eliminado de tu biblioteca." />
+      <View style={[styles.flex, { backgroundColor: theme.surface }]}>
+        <View style={[styles.flex, { paddingTop: insets.top + HERO_BAR }]}>
+          <EmptyState icon="menu_book" title="Libro no encontrado" body="Puede que lo hayas eliminado de tu biblioteca." />
+        </View>
         {topBar()}
+        <PageNavigationBar active="library" />
       </View>
     )
   }
@@ -119,6 +129,7 @@ export default function BookScreen() {
     showSnackbar('Libro eliminado', { label: 'Deshacer', onPress: () => library.restore(removed) })
   }
 
+  const title = titleInSeries(info.title, series)
   const meta = [info.publishedYear, info.pageCount ? `${info.pageCount} páginas` : null].filter(Boolean).join(' · ')
 
   return (
@@ -126,12 +137,19 @@ export default function BookScreen() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
+        contentContainerStyle={styles.content}
       >
         <BookHero info={info} scrollY={scrollY} />
         <Animated.View entering={enterUp(120)} style={styles.heroText}>
+          {series ? (
+            <View style={[styles.pill, { backgroundColor: theme.secondaryContainer }]}>
+              <Text variant="labelLarge" color={theme.onSecondaryContainer} style={styles.centerText}>
+                {[series.name, volumeLabel(series)].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+          ) : null}
           <Text variant="headlineSmall" emphasized accessibilityRole="header" style={styles.centerText}>
-            {info.title}
+            {title}
           </Text>
           <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.centerText}>
             {authorsLine(info.authors)}
@@ -167,13 +185,11 @@ export default function BookScreen() {
               accessibilityLabel="Estante"
               value={saved?.shelf ?? null}
               onChange={setShelf}
-              options={MAIN_SHELVES.map((value) => ({ value, label: SHELF_LABEL[value], icon: 'check' as const }))}
+              options={SHELF_STEPS.map((value) => ({ value, label: SHELF_LABEL[value] }))}
             />
           </View>
 
-          <Section title="Lectura">
-            <ReadingSection info={info} saved={saved} />
-          </Section>
+          <ReadingSection info={info} saved={saved} />
 
           <View style={styles.rating}>
             <Text variant="titleSmall" color={theme.onSurfaceVariant}>
@@ -183,21 +199,14 @@ export default function BookScreen() {
           </View>
 
           {saved ? (
-            <Section title="Serie y temas">
-              <BookClassification key={saved.id} book={saved} />
-            </Section>
-          ) : null}
-
-          {saved ? (
-            <Section title="Colecciones">
-              <BookCollections bookId={saved.id} />
-            </Section>
-          ) : null}
-
-          {saved ? (
-            <Section title="Notas privadas">
-              <Notes book={saved} />
-            </Section>
+            <>
+              <SeriesSection key={`series-${saved.id}`} book={saved} />
+              <TopicsSection key={`topics-${saved.id}`} book={saved} />
+              <CollectionsSection bookId={saved.id} />
+              <Section title="Notas privadas">
+                <Notes book={saved} />
+              </Section>
+            </>
           ) : null}
 
           {info.description ? (
@@ -211,21 +220,10 @@ export default function BookScreen() {
         </Animated.View>
       </Animated.ScrollView>
       {topBar(
-        saved ? <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={remove} color={theme.onSurface} /> : null,
-        info.title,
+        saved ? <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={remove} variant="surface" /> : null,
+        title,
       )}
-    </View>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const theme = useTheme()
-  return (
-    <View style={[styles.section, { backgroundColor: theme.surfaceContainerLow }]}>
-      <Text variant="titleSmall" color={theme.onSurfaceVariant}>
-        {title}
-      </Text>
-      {children}
+      <PageNavigationBar active="library" />
     </View>
   )
 }
@@ -254,10 +252,13 @@ function Notes({ book }: { book: Book }) {
       selectionColor={theme.primary}
       cursorColor={theme.primary}
       textAlignVertical="top"
-      style={[styles.notes, typescale.bodyLarge, { color: theme.onSurface, backgroundColor: theme.surfaceContainer }]}
+      style={[styles.notes, typescale.bodyLarge, { color: theme.onSurface, backgroundColor: theme.surfaceContainerLowest, borderColor: theme.outlineVariant }]}
     />
   )
 }
+
+/** What the series pill adds above the title on one line: itself and the gap. */
+const PILL_ROOM = 32 + spacing.sm
 
 const COLLAPSED_LINES = 6
 
@@ -290,7 +291,8 @@ function Description({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  notes: { minHeight: 112, borderRadius: radius.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
+  content: { paddingBottom: spacing.xxl },
+  notes: { minHeight: 112, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
   topBar: {
     position: 'absolute',
     top: 0,
@@ -298,14 +300,14 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
   },
   heroText: { alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
+  pill: { minHeight: 32, justifyContent: 'center', borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, marginBottom: spacing.xs },
   centerText: { textAlign: 'center' },
-  sections: { gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.xl },
+  sections: { gap: spacing.lg, paddingHorizontal: spacing.gutter, paddingTop: spacing.xl },
   shelf: { gap: spacing.sm },
-  section: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
   rating: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.sm },
   synopsis: { gap: spacing.sm, paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
   community: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

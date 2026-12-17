@@ -195,4 +195,23 @@ describe('series, topics and unfinished books in backups', () => {
       assert.throws(() => parseBackup(withBook(extra)), BackupError, JSON.stringify(extra))
     }
   })
+  it('keeps the pages read each day, and rejects a broken log', () => {
+    const pageLog = [{ at: 2, from: 0, to: 40 }]
+    assert.deepEqual(parseBackup(serializeBackup([{ ...book, pageLog }], NOW)).books[0]?.pageLog, pageLog)
+    for (const broken of ['x', [{ at: 2 }], [null]]) {
+      const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [{ ...book, pageLog: broken }] })
+      assert.throws(() => parseBackup(text), BackupError)
+    }
+  })
+})
+
+describe('days read in backups', () => {
+  it('round-trips them, and rejects broken ones', () => {
+    const readDays = ['2026-12-16', '2026-12-17']
+    assert.deepEqual(parseBackup(serializeBackup([], NOW, {}, { readDays })).readDays, readDays)
+    for (const broken of ['x', [3], ['17/12/2026']]) {
+      const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [], readDays: broken })
+      assert.throws(() => parseBackup(text), BackupError)
+    }
+  })
 })

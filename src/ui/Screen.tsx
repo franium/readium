@@ -106,14 +106,15 @@ const styles = StyleSheet.create({
   bar: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   title: {
     position: 'absolute',
-    left: spacing.lg,
+    left: spacing.gutter,
     right: spacing.xxl * 3,
     height: TOP_BAR_HEIGHT,
     justifyContent: 'center',
   },
   actions: {
     position: 'absolute',
-    right: spacing.xs,
+    // An icon button's own padding: its icon lands on the gutter.
+    right: spacing.gutter - spacing.md,
     height: TOP_BAR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',

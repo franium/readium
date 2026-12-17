@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native'
+import { useColorScheme, type TextStyle } from 'react-native'
 import { dark, light, type ColorRoles } from './palette'
 
 /**
@@ -25,6 +25,8 @@ export const spacing = {
   sm: 8,
   md: 12,
   lg: 16,
+  /** The side margin of every screen, and the space above its content. */
+  gutter: 20,
   xl: 24,
   xxl: 32,
 } as const
@@ -37,26 +39,30 @@ export const SCROLLED_UNDER = 12
 export const MAX_BAR_TEXT_SCALE = 1.5
 
 /**
- * Manrope does the work (text, navigation, buttons, figures); Playfair Display speaks in titles,
- * and only from 22sp up, where its thin strokes hold. Android needs one family per weight.
+ * Commissioner does the work (text, navigation, buttons); Crimson Pro speaks in titles and figures.
+ * Figures cannot be in Commissioner: it has no tabular numerals. Android needs one family per weight.
  */
 export const fontFamily = {
-  regular: 'Manrope_400Regular',
-  medium: 'Manrope_500Medium',
-  semiBold: 'Manrope_600SemiBold',
-  bold: 'Manrope_700Bold',
-  title: 'PlayfairDisplay_600SemiBold',
-  titleBold: 'PlayfairDisplay_700Bold',
+  regular: 'Commissioner_400Regular',
+  medium: 'Commissioner_500Medium',
+  semiBold: 'Commissioner_600SemiBold',
+  bold: 'Commissioner_700Bold',
+  title: 'CrimsonPro_600SemiBold',
+  titleBold: 'CrimsonPro_700Bold',
 } as const
+
+/** Digits of one width, so a figure does not shift when it changes. For the Crimson Pro roles. */
+export const tabular: TextStyle = { fontVariant: ['lining-nums', 'tabular-nums'] }
 
 /** M3 type roles (sp; React Native text follows the system font size by default). */
 export const typescale = {
-  /** Figures, so it stays in Manrope. */
-  displaySmall: { fontFamily: fontFamily.regular, fontSize: 36, lineHeight: 44 },
-  // Playfair is 1.33em tall: a tighter line clips accents on Android.
-  headlineMedium: { fontFamily: fontFamily.title, fontSize: 28, lineHeight: 38 },
-  headlineSmall: { fontFamily: fontFamily.title, fontSize: 24, lineHeight: 32 },
-  titleLarge: { fontFamily: fontFamily.title, fontSize: 22, lineHeight: 30 },
+  // Crimson Pro is small on its body: each role is a step above its M3 size to look the same.
+  displayMedium: { ...tabular, fontFamily: fontFamily.titleBold, fontSize: 52, lineHeight: 58 },
+  headlineMedium: { fontFamily: fontFamily.title, fontSize: 32, lineHeight: 38 },
+  headlineSmall: { fontFamily: fontFamily.title, fontSize: 28, lineHeight: 33 },
+  titleLarge: { fontFamily: fontFamily.title, fontSize: 24, lineHeight: 30 },
+  /** Figures inside a line or a label; larger ones take a headline role. */
+  figure: { ...tabular, fontFamily: fontFamily.title, fontSize: 17, lineHeight: 22 },
   titleMedium: { fontFamily: fontFamily.semiBold, fontSize: 16, lineHeight: 24 },
   titleSmall: { fontFamily: fontFamily.semiBold, fontSize: 14, lineHeight: 20 },
   bodyLarge: { fontFamily: fontFamily.regular, fontSize: 16, lineHeight: 24 },

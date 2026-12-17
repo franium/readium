@@ -32,11 +32,11 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Save books to a personal library.
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
-- Series and topics, found on their own in Open Library and corrected by hand; the next volume of a saga is suggested on Inicio.
+- Series and topics, found on their own in Open Library and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
-- Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.
+- Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal, reading history and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.
 - Theme: follows the system, or fixed to light or dark in Perfil.
 - Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional Hardcover connection, only for its community ratings: Readium does not read the user's Hardcover library or progress. Two-way sync is out of scope until there is a real multi-device need.
 
@@ -44,9 +44,9 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 
 - Name: Readium.
 - Identity: "Editorial Contemporánea", a premium literary diary rather than a productivity dashboard. Replaces the earlier blue Material 3 Expressive look (user decision, 2026-12-17); Material 3 roles, components and motion stay underneath.
-- Logotype: `readium.` in lowercase Playfair Display, with a terracotta period. The only other use of terracotta is the reader's own stars.
+- Logotype: `readium.` in lowercase Crimson Pro, with a terracotta period. The only other uses of terracotta are the reader's own stars and the reading streak.
 - Colors: "Paper & Ink" (light) and "Midnight Library" (dark), in `src/ui/palette.ts`.
-- Type: Playfair Display for titles from 22sp up; Manrope for everything else, figures included.
+- Type: Crimson Pro for titles and figures; Commissioner for text and controls. Figures use tabular numerals, which Commissioner does not have.
 - Sibling reference for the design-system approach: `../nutripets-mobile` (own M3 tokens and motion springs, not a component library).
 - UI copy in Spanish (the user's language).
 

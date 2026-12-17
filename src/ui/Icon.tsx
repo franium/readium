@@ -15,6 +15,7 @@ export type IconName =
   | 'category'
   | 'collections_bookmark'
   | 'history'
+  | 'replay'
   | 'sync'
   | 'shield'
   | 'info'
@@ -49,6 +50,10 @@ export type IconName =
   | 'save'
   | 'grid_view'
   | 'view_list'
+  | 'swap_vert'
+  | 'drag_handle'
+  | 'contrast'
+  | 'description'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {

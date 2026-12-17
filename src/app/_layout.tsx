@@ -1,6 +1,11 @@
-import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope'
+// One weight at a time: the packages' index would bundle every weight they have.
+import { Commissioner_400Regular } from '@expo-google-fonts/commissioner/400Regular'
+import { Commissioner_500Medium } from '@expo-google-fonts/commissioner/500Medium'
+import { Commissioner_600SemiBold } from '@expo-google-fonts/commissioner/600SemiBold'
+import { Commissioner_700Bold } from '@expo-google-fonts/commissioner/700Bold'
+import { CrimsonPro_600SemiBold } from '@expo-google-fonts/crimson-pro/600SemiBold'
+import { CrimsonPro_700Bold } from '@expo-google-fonts/crimson-pro/700Bold'
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular'
-import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router/stack'
 import * as SplashScreen from 'expo-splash-screen'
@@ -21,12 +26,12 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
-    PlayfairDisplay_600SemiBold,
-    PlayfairDisplay_700Bold,
+    Commissioner_400Regular,
+    Commissioner_500Medium,
+    Commissioner_600SemiBold,
+    Commissioner_700Bold,
+    CrimsonPro_600SemiBold,
+    CrimsonPro_700Bold,
     MaterialSymbols_400Regular,
   })
 
@@ -84,6 +89,8 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="assign" />
         <Stack.Screen name="series/index" />
         <Stack.Screen name="series/[id]" />
+        <Stack.Screen name="series-books" />
+        <Stack.Screen name="history" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="backup" />
         <Stack.Screen name="goodreads-import" />

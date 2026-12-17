@@ -352,6 +352,12 @@ describe('series and topics', () => {
     const store = setup()
     const { ...plain } = store.get('v1')
     store.classify('v1', facts)
+    store.add({ ...info, id: 'v3', title: 'Dune 3' }, 'reading')
+    store.setCurrentPage('v3', 20)
+    const { pageLog, ...unlogged } = store.get('v3') as Book
+    store.merge([{ ...unlogged, updatedAt: 9999 }])
+    assert.equal(pageLog?.length, 1)
+    assert.deepEqual(store.get('v3')?.pageLog, pageLog)
     store.merge([{ ...(plain as Book), updatedAt: 9999, rating: 5 }])
     assert.equal(store.get('v1')?.rating, 5)
     assert.deepEqual([store.get('v1')?.series, store.get('v1')?.topics], [facts.series, facts.topics])

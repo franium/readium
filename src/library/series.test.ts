@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { newBook, type Book } from './book.ts'
-import { bareTitle, CATALOG_VERSION, seriesFromTitle, seriesGroups, seriesId, seriesProgress, withCatalogFacts, type Series } from './series.ts'
+import { bareTitle, CATALOG_VERSION, positionChoices, respelledSeries, seriesFromTitle, seriesGroups, seriesId, seriesProgress, withCatalogFacts, type Series } from './series.ts'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 11, 17, 12).getTime()
@@ -12,6 +12,16 @@ function book(id: string, series: Series | null | undefined, extra: Partial<Book
 }
 const vol = (position: number | null, name = 'Saga', key?: string): Series => ({ name, position, ...(key && { key }) })
 const read = { shelf: 'read', finishedAt: NOW - DAY } as const
+
+describe('positionChoices', () => {
+  it('offers the first five volumes, also with no number yet', () => {
+    for (const position of [null, 0, 1, 2.5, 5]) assert.deepEqual(positionChoices(position), [1, 2, 3, 4, 5])
+  })
+  it('offers the five around a later volume, the same ones for each of them', () => {
+    for (const position of [6, 7.5, 10]) assert.deepEqual(positionChoices(position), [6, 7, 8, 9, 10])
+    assert.deepEqual(positionChoices(11), [11, 12, 13, 14, 15])
+  })
+})
 
 describe('seriesFromTitle', () => {
   it('reads the series Goodreads appends', () => {
@@ -42,6 +52,27 @@ describe('seriesGroups', () => {
   it('groups by name ignoring case and accents, in reading order, unnumbered last', () => {
     const groups = seriesGroups([book('c', vol(null)), book('b', vol(2, 'SAGÁ')), book('a', vol(1)), book('z', null), book('y', undefined)])
     assert.deepEqual(groups.map((g) => [g.id, g.books.map((b) => b.id)]), [['saga', ['a', 'b', 'c']]])
+  })
+})
+
+describe('respelledSeries', () => {
+  const inSeries = (id: string, series: Series | null): Book => ({
+    ...newBook({ id, title: id, authors: [], coverUrl: null, publishedYear: null, pageCount: null, description: null }, 'want', 1),
+    series,
+  })
+  const poter = inSeries('1', { name: 'Harry Poter', position: 3, key: 'OL1S' })
+
+  it('keeps the number when the name is corrected', () => {
+    assert.deepEqual(respelledSeries([poter], poter, ' Harry Potter '), { name: 'Harry Potter', position: 3 })
+  })
+  it('keeps the catalogue key when only the case changes', () => {
+    assert.deepEqual(respelledSeries([poter], poter, 'harry poter'), { name: 'harry poter', position: 3, key: 'OL1S' })
+  })
+  it('leaves joining the series of another book, or a first one, to the library', () => {
+    const other = inSeries('2', { name: 'Harry Potter', position: 1 })
+    assert.equal(respelledSeries([poter, other], poter, 'Harry Potter'), null)
+    const loose = inSeries('3', null)
+    assert.equal(respelledSeries([loose], loose, 'Harry Potter'), null)
   })
 })
 

@@ -7,7 +7,8 @@ type Props = {
   icon: IconName
   accessibilityLabel: string
   onPress: () => void
-  variant?: 'standard' | 'tonal' | 'filled'
+  /** `surface` stands on its own over an image; `soft` is a quiet circle on the page. */
+  variant?: 'standard' | 'soft' | 'tonal' | 'filled' | 'surface'
   filled?: boolean
   color?: string
 }
@@ -17,8 +18,10 @@ export function IconButton({ icon, accessibilityLabel, onPress, variant = 'stand
   const theme = useTheme()
   const palette = {
     standard: { bg: 'transparent', fg: theme.onSurfaceVariant, ripple: theme.ripple },
-    tonal: { bg: theme.secondaryContainer, fg: theme.onSecondaryContainer, ripple: theme.ripple },
+    soft: { bg: theme.surfaceContainerLow, fg: theme.onSurface, ripple: theme.ripple },
+    tonal: { bg: theme.tonal, fg: theme.onTonal, ripple: theme.ripple },
     filled: { bg: theme.primary, fg: theme.onPrimary, ripple: theme.rippleOnColor },
+    surface: { bg: theme.overImage, fg: theme.onSurface, ripple: theme.ripple },
   }[variant]
   return (
     <PressableScale

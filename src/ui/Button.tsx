@@ -11,17 +11,20 @@ type Props = {
   onPress: () => void
   variant?: Variant
   icon?: IconName
-  size?: 'medium' | 'large'
+  /** `small` is 40dp tall, with the touch target still at 48. */
+  size?: 'small' | 'medium' | 'large'
   style?: StyleProp<ViewStyle>
+  /** What a screen reader says, when the label alone does not tell. */
+  accessibilityLabel?: string
   accessibilityHint?: string
 }
 
 /** M3 Expressive button: full-pill shape, 48dp minimum target, squares while pressed. */
-export function Button({ label, onPress, variant = 'filled', icon, size = 'medium', style, accessibilityHint }: Props) {
+export function Button({ label, onPress, variant = 'filled', icon, size = 'medium', style, accessibilityLabel, accessibilityHint }: Props) {
   const theme = useTheme()
   const palette = {
     filled: { bg: theme.primary, fg: theme.onPrimary, border: 'transparent', ripple: theme.rippleOnColor },
-    tonal: { bg: theme.secondaryContainer, fg: theme.onSecondaryContainer, border: 'transparent', ripple: theme.ripple },
+    tonal: { bg: theme.tonal, fg: theme.onTonal, border: 'transparent', ripple: theme.ripple },
     outlined: { bg: 'transparent', fg: theme.onSurfaceVariant, border: theme.outlineVariant, ripple: theme.ripple },
     text: { bg: 'transparent', fg: theme.primary, border: 'transparent', ripple: theme.ripple },
   }[variant]
@@ -30,14 +33,17 @@ export function Button({ label, onPress, variant = 'filled', icon, size = 'mediu
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
+      hitSlop={size === 'small' ? { top: 4, bottom: 4 } : undefined}
       haptic
       pressedScale={1}
       pressedRadius={large ? radius.lg : radius.md}
       rippleColor={palette.ripple}
       style={[
         styles.base,
+        size === 'small' && styles.small,
         large && styles.large,
         { backgroundColor: palette.bg, borderColor: palette.border },
         variant === 'text' && styles.textVariant,
@@ -46,7 +52,7 @@ export function Button({ label, onPress, variant = 'filled', icon, size = 'mediu
     >
       <View style={styles.content}>
         {icon ? <Icon name={icon} size={large ? 24 : 20} color={palette.fg} /> : null}
-        <Text variant={large ? 'titleMedium' : 'labelLarge'} color={palette.fg}>
+        <Text variant={large ? 'titleMedium' : 'labelLarge'} color={palette.fg} style={styles.label}>
           {label}
         </Text>
       </View>
@@ -63,7 +69,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  small: { minHeight: 40 },
   large: { minHeight: 56, paddingHorizontal: 28 },
   textVariant: { paddingHorizontal: spacing.md },
+  // A long label, such as a book's title, wraps inside the pill.
+  label: { flexShrink: 1, textAlign: 'center' },
   content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
 })

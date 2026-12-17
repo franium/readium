@@ -2,9 +2,10 @@ import { useEffect, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 import { Button } from './Button'
-import { DIALOG_ENTER, DIALOG_EXIT, DIALOG_FROM_Y, DIALOG_TO_Y } from './motion'
+import { DIALOG_ENTER, DIALOG_EXIT, DIALOG_FROM_Y, DIALOG_TO_Y, SHEET_Y } from './motion'
 import { Text } from './Text'
 import { radius, spacing, useTheme } from './theme'
 
@@ -16,15 +17,19 @@ type FrameProps = {
   onShow?: () => void
   /** The container colour, when it is not the usual one. */
   color?: string
+  /** `sheet` rises from the bottom edge, within the thumb's reach; for a quick entry. */
+  placement?: 'center' | 'sheet'
   children: (leave: Leave) => ReactNode
 }
 
 /** The window, scrim, surface and motion of every dialog. Mount it only while it is open. */
-export function DialogFrame({ onDismiss, onShow, color, children }: FrameProps) {
+export function DialogFrame({ onDismiss, onShow, color, placement = 'center', children }: FrameProps) {
   const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  const sheet = placement === 'sheet'
   const reduceMotion = useReducedMotion()
   const opacity = useSharedValue(reduceMotion ? 1 : 0)
-  const translateY = useSharedValue(reduceMotion ? 0 : DIALOG_FROM_Y)
+  const translateY = useSharedValue(reduceMotion ? 0 : sheet ? SHEET_Y : DIALOG_FROM_Y)
   useEffect(() => {
     opacity.set(withTiming(1, DIALOG_ENTER))
     translateY.set(withTiming(0, DIALOG_ENTER))
@@ -37,7 +42,7 @@ export function DialogFrame({ onDismiss, onShow, color, children }: FrameProps) 
     if (leaving.get()) return
     leaving.set(true)
     if (reduceMotion) return then()
-    translateY.set(withTiming(DIALOG_TO_Y, DIALOG_EXIT))
+    translateY.set(withTiming(sheet ? SHEET_Y : DIALOG_TO_Y, DIALOG_EXIT))
     opacity.set(
       withTiming(0, DIALOG_EXIT, () => {
         scheduleOnRN(then)
@@ -58,12 +63,17 @@ export function DialogFrame({ onDismiss, onShow, color, children }: FrameProps) 
     >
       {/* A Modal is its own window: gestures inside need their own root. */}
       <GestureHandlerRootView style={styles.window}>
-        <KeyboardAvoidingView behavior="padding" style={styles.frame}>
+        <KeyboardAvoidingView behavior="padding" style={[styles.frame, sheet && styles.sheetFrame]}>
           <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }, scrimStyle]} />
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar" onPress={dismiss} />
           <Animated.View
             accessibilityViewIsModal
-            style={[styles.dialog, { backgroundColor: color ?? theme.surfaceContainerHigh }, dialogStyle]}
+            style={[
+              styles.dialog,
+              { backgroundColor: color ?? theme.surfaceContainerHigh },
+              sheet && [styles.sheet, { paddingBottom: insets.bottom + spacing.gutter }],
+              dialogStyle,
+            ]}
           >
             {children(leave)}
           </Animated.View>
@@ -125,6 +135,8 @@ const styles = StyleSheet.create({
   window: { flex: 1 },
   frame: { flex: 1, justifyContent: 'center', padding: spacing.xl },
   dialog: { borderRadius: radius.xl, padding: spacing.xl, gap: spacing.lg },
+  sheetFrame: { justifyContent: 'flex-end', padding: 0 },
+  sheet: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingHorizontal: spacing.gutter },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
 })
 

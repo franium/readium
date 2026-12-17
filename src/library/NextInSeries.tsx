@@ -112,5 +112,5 @@ export function NextInSeries({ books, now, children }: { books: Book[]; now: num
 
 const styles = StyleSheet.create({
   // The rows bring their own side padding.
-  rows: { marginHorizontal: -spacing.lg },
+  rows: { marginHorizontal: -spacing.gutter },
 })

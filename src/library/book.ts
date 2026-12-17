@@ -47,6 +47,8 @@ export type Book = BookInfo & {
   pastReads: PastRead[]
   /** ISBN-13 when known (barcode scan, search result or import), used to spot duplicates. */
   isbn: string | null
+  /** Pages read on each day a page was noted, oldest first; absent until the first one. */
+  pageLog?: PageNote[]
   /** When the reader left it unfinished (Dejados). */
   droppedAt?: number
   /** Absent until known; null when the reader says it has none. */
@@ -58,6 +60,9 @@ export type Book = BookInfo & {
 }
 
 export type PastRead = { startedAt: number | null; finishedAt: number; finishedYearOnly?: true }
+
+/** One day's reading: the page it began on and the one it reached. */
+export type PageNote = { at: number; from: number; to: number }
 
 export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
   return {
@@ -130,7 +135,10 @@ function assertNotFuture(date: number, now: number) {
 }
 
 /** Changes when the reading started; it cannot be after the finish date. */
-export function setStartedAt(book: Book, startedAt: number, now: number): Book {
+export function setStartedAt(book: Book, day: number, now: number): Book {
+  // The day comes at noon: a page noted that morning still belongs to this reading.
+  const firstNote = book.pageLog?.find(({ at }) => at >= (book.startedAt ?? 0) && isSameDay(at, day))
+  const startedAt = Math.min(day, firstNote?.at ?? day)
   assertNotFuture(startedAt, now)
   const finishedAt =
     book.finishedYearOnly && book.finishedAt !== null
@@ -193,6 +201,14 @@ const DATE_FORMAT = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 's
 
 export function formatReadingDate(date: number): string {
   return DATE_FORMAT.format(date).replace('.', '')
+}
+
+const DAY_FORMAT = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' })
+
+/** "12 dic", with the year only when it is not the current one. */
+export function formatRecentDate(date: number, now: number): string {
+  if (new Date(date).getFullYear() !== new Date(now).getFullYear()) return formatReadingDate(date)
+  return DAY_FORMAT.format(date).replace('.', '')
 }
 
 /** A finish date as the reader knows it: the exact day, just the year, or null without one. */
@@ -360,13 +376,29 @@ export function setCurrentPage(book: Book, page: number, now: number): Book {
   if (book.pageCount && page > book.pageCount) {
     throw new RangeError(`Page ${page} is beyond the last page (${book.pageCount})`)
   }
-  return { ...book, currentPage: page, updatedAt: now }
+  const log = book.pageLog ?? []
+  const last = log.at(-1)
+  // Noting the page again on the same day, in the same reading, corrects that day's entry.
+  const continues = last !== undefined && last.at >= (book.startedAt ?? 0) && isSameDay(last.at, now)
+  const pageLog = continues
+    ? [...log.slice(0, -1), { ...last, at: now, to: page }]
+    : [...log, { at: now, from: book.currentPage ?? 0, to: page }]
+  return { ...book, currentPage: page, pageLog, updatedAt: now }
 }
+
+const isSameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
 
 /** Share of the book read, from 0 to 1, or null without a page or page count. */
 export function readingProgress(book: Pick<Book, 'currentPage' | 'pageCount'>): number | null {
   if (book.currentPage === null || !book.pageCount) return null
   return Math.min(1, book.currentPage / book.pageCount)
+}
+
+/** "190 / 760 pág. · 25 %"; null when neither the page nor the total is known. */
+export function pageCounter(book: Pick<Book, 'currentPage' | 'pageCount'>): string | null {
+  const page = book.currentPage ?? 0
+  if (!book.pageCount) return page > 0 ? `Pág. ${page}` : null
+  return `${page} / ${book.pageCount} pág. · ${Math.round(Math.min(1, page / book.pageCount) * 100)} %`
 }
 
 export const NOTES_MAX_LENGTH = 5000
@@ -409,6 +441,17 @@ function shelfDate(book: Book, shelf: Shelf): number {
   return book.addedAt
 }
 
+/** Volumes in reading order; those without a number go last, by title. */
+export function compareVolumes(a: Book, b: Book): number {
+  const [first, second] = [a.series?.position ?? Infinity, b.series?.position ?? Infinity]
+  // Infinity - Infinity is NaN.
+  return first === second ? collator.compare(a.title, b.title) : first - second
+}
+
+/**
+ * The books of a shelf in the order chosen. A series stays together and in reading order, where the
+ * first of its books falls; by rating, only those with the same stars, so the best still go first.
+ */
 export function sortBooks(books: readonly Book[], sort: BookSort, shelf: Shelf): Book[] {
   const byDate = (a: Book, b: Book) => shelfDate(b, shelf) - shelfDate(a, shelf) || b.updatedAt - a.updatedAt
   const compare: Record<BookSort, (a: Book, b: Book) => number> = {
@@ -417,7 +460,14 @@ export function sortBooks(books: readonly Book[], sort: BookSort, shelf: Shelf):
     author: (a, b) => collator.compare(a.authors[0] ?? '', b.authors[0] ?? '') || collator.compare(a.title, b.title),
     rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || byDate(a, b),
   }
-  return [...books].sort(compare[sort])
+  const blocks = new Map<string, Book[]>()
+  for (const book of [...books].sort(compare[sort])) {
+    const key = book.series ? `series:${normalizeKey(book.series.name)}:${sort === 'rating' ? book.rating : ''}` : `book:${book.id}`
+    const block = blocks.get(key)
+    if (block) block.push(book)
+    else blocks.set(key, [book])
+  }
+  return [...blocks.values()].flatMap((block) => block.sort(compareVolumes))
 }
 
 export const GOAL_MAX = 999

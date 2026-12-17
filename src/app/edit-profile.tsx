@@ -98,7 +98,7 @@ export default function EditProfileScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.xl },
+  content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.lg, gap: spacing.xl },
   photo: { alignItems: 'center', gap: spacing.lg },
   photoActions: { flexDirection: 'row', gap: spacing.sm },
   field: { gap: spacing.sm },

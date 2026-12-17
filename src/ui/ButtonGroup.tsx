@@ -1,12 +1,17 @@
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from 'react-native-reanimated'
 import { haptic } from './haptics'
-import { Icon, type IconName } from './Icon'
 import { PressableScale } from './PressableScale'
 import { Text } from './Text'
 import { motion, radius, spacing, useTheme } from './theme'
 
-export type ButtonGroupOption<T extends string> = { value: T; label: string; icon?: IconName; count?: number }
+export type ButtonGroupOption<T extends string> = {
+  value: T
+  label: string
+  /** What a screen reader says, when the label alone does not tell. */
+  accessibilityLabel?: string
+  count?: number
+}
 
 type Props<T extends string> = {
   options: readonly ButtonGroupOption<T>[]
@@ -15,20 +20,16 @@ type Props<T extends string> = {
   accessibilityLabel: string
 }
 
-/**
- * M3 Expressive connected button group (small, 40dp): the selected segment morphs from 8dp
- * inner corners to a full pill on a fast spatial spring and takes the tonal selected colours.
- */
+/** A capsule with a few options: the chosen one sits in a dark pill that springs open. */
 export function ButtonGroup<T extends string>({ options, value, onChange, accessibilityLabel }: Props<T>) {
+  const theme = useTheme()
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} style={styles.row}>
-      {options.map((option, index) => (
+    <View accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel} style={[styles.group, { backgroundColor: theme.surfaceContainerLow }]}>
+      {options.map((option) => (
         <Segment
           key={option.value}
           option={option}
           selected={option.value === value}
-          first={index === 0}
-          last={index === options.length - 1}
           onPress={() => {
             if (option.value !== value) {
               haptic.tick()
@@ -44,60 +45,42 @@ export function ButtonGroup<T extends string>({ options, value, onChange, access
 function Segment<T extends string>({
   option,
   selected,
-  first,
-  last,
   onPress,
 }: {
   option: ButtonGroupOption<T>
   selected: boolean
-  first: boolean
-  last: boolean
   onPress: () => void
 }) {
   const theme = useTheme()
   const progress = useDerivedValue(() => withSpring(selected ? 1 : 0, motion.fastSpatial))
-  // Not radius.full: Android shrinks every corner in proportion when two on a side exceed it.
-  const outer = HEIGHT / 2
-  const inner = radius.sm
-  const shape = useAnimatedStyle(() => {
-    const lerp = (from: number) => from + (outer - from) * progress.value
-    return {
-      borderTopLeftRadius: first ? outer : lerp(inner),
-      borderBottomLeftRadius: first ? outer : lerp(inner),
-      borderTopRightRadius: last ? outer : lerp(inner),
-      borderBottomRightRadius: last ? outer : lerp(inner),
-    }
-  })
-  const fg = selected ? theme.onSecondaryContainer : theme.onSurfaceVariant
+  const pill = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, progress.value)),
+    transform: [{ scaleX: 0.8 + 0.2 * progress.value }],
+  }))
+  const fg = selected ? theme.onPrimary : theme.onSurfaceVariant
 
   return (
-    <Animated.View
-      style={[
-        styles.segment,
-        { backgroundColor: selected ? theme.secondaryContainer : theme.surfaceContainerHigh },
-        shape,
-      ]}
-    >
+    <View style={styles.segment}>
+      <Animated.View style={[styles.pill, { backgroundColor: theme.primary }, pill]} />
       <PressableScale
         accessibilityRole="radio"
         accessibilityState={{ selected }}
-        accessibilityLabel={option.count === undefined ? option.label : `${option.label}, ${option.count}`}
+        accessibilityLabel={option.accessibilityLabel ?? (option.count === undefined ? option.label : `${option.label}, ${option.count}`)}
         onPress={onPress}
         pressedScale={0.94}
         rippleColor={theme.ripple}
         style={styles.pressable}
       >
-        {selected && option.icon ? <Icon name="check" size={18} color={fg} /> : null}
         <Text variant="labelLarge" color={fg} numberOfLines={1}>
           {option.label}
         </Text>
         {option.count !== undefined ? (
-          <Text variant="labelMedium" color={fg} style={styles.count}>
+          <Text variant="figure" color={fg} style={styles.count}>
             {option.count}
           </Text>
         ) : null}
       </PressableScale>
-    </Animated.View>
+    </View>
   )
 }
 
@@ -105,15 +88,18 @@ function Segment<T extends string>({
 const HEIGHT = 48
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 2 },
-  segment: { flex: 1, overflow: 'hidden' },
+  group: { flexDirection: 'row', borderRadius: radius.full },
+  segment: { flex: 1 },
+  pill: { position: 'absolute', top: spacing.xs, right: spacing.xs, bottom: spacing.xs, left: spacing.xs, borderRadius: radius.full },
   pressable: {
     minHeight: HEIGHT,
+    borderRadius: radius.full,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
   },
-  count: { opacity: 0.8, fontVariant: ['tabular-nums'] },
+  count: { opacity: 0.8 },
 })

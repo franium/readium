@@ -1,25 +1,30 @@
+import { useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from '@/ui/Button'
 import { haptic } from '@/ui/haptics'
-import { Icon, type IconName } from '@/ui/Icon'
+import { Icon } from '@/ui/Icon'
 import { pickDate } from '@/ui/pickDate'
 import { PressableScale } from '@/ui/PressableScale'
+import { ProgressBar } from '@/ui/ProgressBar'
+import { Section } from '@/ui/Section'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
-import { formatFinishDate, formatReadingDate, lastStartDate, type Book, type BookInfo } from './book'
+import { formatFinishDate, formatReadingDate, lastStartDate, pageCounter, readingProgress, type Book, type BookInfo } from './book'
 import { useFinishBook } from './FinishCelebration'
-import { PageProgress } from './PageProgress'
+import { PageSheet } from './PageProgress'
 import { useLibrary } from './LibraryProvider'
 
 /**
- * Start/finish of a reading: one primary action for the next step, and the dates
+ * The reading card: how far the book is, one primary action for the next step, and the dates
  * (today by default) editable through the native date dialog.
  */
 export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | undefined }) {
+  const theme = useTheme()
   const library = useLibrary()
   const showSnackbar = useSnackbar()
   const finishBook = useFinishBook()
+  const [editingPage, setEditingPage] = useState(false)
 
   const startReading = () => {
     haptic.confirm()
@@ -82,55 +87,84 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
 
   if (!saved || saved.shelf === 'want') {
     return (
-      <View style={styles.group}>
+      <ReadingCard book={saved}>
         {history}
-        <Button label="Empezar a leer" icon="auto_stories" size="large" onPress={startReading} />
-      </View>
+        <Button label="Empezar a leer" icon="menu_book" onPress={startReading} />
+      </ReadingCard>
     )
   }
 
   if (saved.shelf === 'dropped') {
     const when = saved.droppedAt ? ` el ${formatReadingDate(saved.droppedAt)}` : ''
     return (
-      <View style={styles.group}>
+      <ReadingCard book={saved}>
         {history}
-        <Text variant="bodyLarge" style={styles.history}>
+        <Text variant="bodyLarge" color={theme.onPrimaryContainer} style={styles.history}>
           {`Lo dejaste${when}${saved.currentPage ? `, en la página ${saved.currentPage}` : ''}.`}
         </Text>
-        <Button label="Retomar la lectura" icon="auto_stories" size="large" onPress={resume} />
-      </View>
+        <Button label="Retomar la lectura" icon="menu_book" onPress={resume} />
+      </ReadingCard>
     )
   }
 
+  if (saved.shelf === 'read') {
+    return (
+      <ReadingCard book={{ ...saved, currentPage: saved.pageCount }}>
+        {history}
+        <View style={styles.pair}>
+          <DateTile label="Empezado" value={saved.startedAt === null ? null : formatReadingDate(saved.startedAt)} onPress={() => edit('start')} />
+          <DateTile label="Terminado" value={formatFinishDate(saved)} onPress={() => edit('finish')} />
+        </View>
+        <Button label="Releer este libro" icon="replay" variant="text" onPress={startReading} style={{ backgroundColor: theme.inset }} />
+      </ReadingCard>
+    )
+  }
+
+  const started = saved.startedAt === null ? null : formatReadingDate(saved.startedAt)
   return (
-    <View style={styles.group}>
-      {history}
-      <DateRow
-        icon="edit_calendar"
-        label="Empezado"
-        value={saved.startedAt === null ? null : formatReadingDate(saved.startedAt)}
-        placeholder="Añadir fecha"
-        onPress={() => edit('start')}
-      />
-      {saved.shelf === 'read' ? (
-        <DateRow
-          icon="event_available"
-          label="Terminado"
-          value={formatFinishDate(saved)}
-          placeholder="Añadir fecha"
-          onPress={() => edit('finish')}
+    <View>
+      <ReadingCard book={saved}>
+        <View style={styles.pair}>
+          <Button label="Anotar página" variant="tonal" onPress={() => setEditingPage(true)} style={styles.action} />
+          <Button label="Lo terminé" onPress={() => finishBook(info.id)} style={styles.action} />
+        </View>
+      </ReadingCard>
+      {/* Less used than the two steps of the card, so they stay quiet under it. */}
+      <View style={styles.quiet}>
+        <Button
+          label={started ? `Empezado el ${started}` : 'Añadir fecha de inicio'}
+          accessibilityHint="Abre el calendario para cambiar la fecha"
+          variant="text"
+          onPress={() => edit('start')}
         />
-      ) : (
-        <>
-          <PageProgress book={saved} />
-          <Button label="Lo terminé" icon="check" size="large" onPress={() => finishBook(info.id)} style={styles.finish} />
-          <Button label="Dejar de leerlo" variant="text" onPress={leave} style={styles.reread} />
-        </>
-      )}
-      {saved.shelf === 'read' ? (
-        <Button label="Releer" icon="auto_stories" variant="text" onPress={startReading} style={styles.reread} />
-      ) : null}
+        <Button label="Dejar de leerlo" variant="text" onPress={leave} />
+      </View>
+      {editingPage ? <PageSheet book={saved} onClose={() => setEditingPage(false)} /> : null}
     </View>
+  )
+}
+
+/** The sage card; with a book, the page it is on next to the title and as a bar. */
+function ReadingCard({ book, children }: { book: Book | undefined; children: ReactNode }) {
+  const theme = useTheme()
+  const counter = book ? pageCounter(book) : null
+  return (
+    <Section
+      title="Lectura"
+      highlighted
+      trailing={
+        counter ? (
+          <Text variant="figure" color={theme.onPrimaryContainer}>
+            {counter}
+          </Text>
+        ) : null
+      }
+    >
+      {counter && book?.pageCount ? (
+        <ProgressBar value={readingProgress(book) ?? 0} label={counter} trackColor={theme.inset} stop={false} style={styles.progress} />
+      ) : null}
+      <View style={styles.group}>{children}</View>
+    </Section>
   )
 }
 
@@ -140,27 +174,15 @@ function PastReads({ book }: { book: Book }) {
   const reads = [...book.pastReads].reverse()
   const dates = reads.map(formatFinishDate)
   return (
-    <Text variant="bodyMedium" color={theme.onSurfaceVariant} style={styles.history}>
+    <Text variant="bodyMedium" color={theme.onPrimaryContainer} style={styles.history}>
       {dates.length === 1 ? `También lo leíste: terminado ${reads[0]?.finishedYearOnly ? 'en' : 'el'} ${dates[0]}` : `Lecturas anteriores: ${dates.join(' · ')}`}
     </Text>
   )
 }
 
-function DateRow({
-  icon,
-  label,
-  value,
-  placeholder,
-  onPress,
-}: {
-  icon: IconName
-  label: string
-  value: string | null
-  placeholder: string
-  onPress: () => void
-}) {
+function DateTile({ label, value, onPress }: { label: string; value: string | null; onPress: () => void }) {
   const theme = useTheme()
-  const text = value ?? placeholder
+  const text = value ?? 'Añadir fecha'
   return (
     <PressableScale
       accessibilityRole="button"
@@ -169,34 +191,40 @@ function DateRow({
       onPress={onPress}
       pressedScale={0.98}
       rippleColor={theme.ripple}
-      style={[styles.row, { backgroundColor: theme.surfaceContainer }]}
+      style={[styles.tile, { backgroundColor: theme.inset }]}
     >
-      <Icon name={icon} color={theme.primary} />
-      <Text variant="bodyLarge" numberOfLines={1} style={styles.label}>
-        {label}
-      </Text>
-      {/* The value gives way, never the label: "Empezado" must not break mid-word. */}
-      <Text variant="labelLarge" color={value === null ? theme.onSurfaceVariant : theme.primary} style={styles.value}>
-        {text}
-      </Text>
+      <View style={styles.tileText}>
+        <Text variant="bodySmall" color={theme.onSurfaceVariant}>
+          {label}
+        </Text>
+        <Text variant="labelLarge" color={value === null ? theme.primary : theme.onSurface}>
+          {text}
+        </Text>
+      </View>
+      <Icon name="edit" size={18} />
     </PressableScale>
   )
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 2 },
-  row: {
+  group: { gap: spacing.sm },
+  // Side by side while both fit; one under the other with large text.
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  action: { flexGrow: 1, flexBasis: 130, paddingHorizontal: spacing.md },
+  tile: {
+    flexGrow: 1,
+    flexBasis: 130,
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.xs,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.xl,
     overflow: 'hidden',
   },
-  label: { flexShrink: 0 },
-  value: { flex: 1, textAlign: 'right' },
-  finish: { marginTop: spacing.md },
-  reread: { alignSelf: 'flex-start', marginLeft: -spacing.md, marginTop: spacing.sm },
-  history: { paddingBottom: spacing.sm },
+  tileText: { flex: 1 },
+  quiet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: spacing.xs },
+  progress: { marginBottom: spacing.sm },
+  history: { paddingBottom: spacing.xs },
 })

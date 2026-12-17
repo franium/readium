@@ -107,8 +107,8 @@ export default function MarkReadScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { paddingHorizontal: spacing.lg, gap: spacing.xs, paddingBottom: spacing.xs },
+  header: { paddingHorizontal: spacing.gutter, gap: spacing.xs, paddingBottom: spacing.xs },
   alignStart: { alignSelf: 'flex-start', marginLeft: -spacing.md },
   empty: { padding: spacing.xl, textAlign: 'center' },
-  bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.gutter, paddingTop: spacing.md },
 })

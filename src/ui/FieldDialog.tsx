@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native'
 import { Button } from './Button'
 import { Dialog, dialogActions, type Leave } from './Dialog'
 import { Text } from './Text'
-import { fontFamily, radius, spacing, typescale, useTheme } from './theme'
+import { radius, spacing, tabular, typescale, useTheme } from './theme'
 
 type Props = {
   title: string
@@ -69,7 +69,8 @@ export function FieldDialog({ title, supporting, initial, validate, onSubmit, on
             style={[
               styles.input,
               typescale.headlineSmall,
-              { fontFamily: fontFamily.medium, color: theme.onSurface, borderColor: error ? theme.error : theme.primary },
+              tabular,
+              { color: theme.onSurface, borderColor: error ? theme.error : theme.primary },
             ]}
           />
           {error ? (
@@ -96,7 +97,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.xs,
     paddingHorizontal: spacing.lg,
     minHeight: 56,
-    fontVariant: ['tabular-nums'],
   },
   secondary: { marginRight: 'auto' },
 })

@@ -7,6 +7,7 @@ import type { Book } from '@/library/book'
 import { BookGroupRow } from '@/library/BookGroupRow'
 import { CollectionNameDialog } from '@/library/CollectionNameDialog'
 import type { Collection } from '@/library/collections'
+import { bookCount } from '@/library/group'
 import { useBooks, useCollectionList, useCollections, useLibrary } from '@/library/LibraryProvider'
 import { librarySelection } from '@/library/selection'
 import { SERIES_NAME_MAX, seriesGroups, seriesId } from '@/library/series'
@@ -21,7 +22,6 @@ import { spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
 
 const NO_IDS: readonly string[] = []
-const count = (n: number) => (n === 1 ? '1 libro' : `${n} libros`)
 
 /** Puts the books chosen in Biblioteca in a series, a collection or some topics. */
 export default function AssignScreen() {
@@ -69,7 +69,7 @@ function ToSeries({ chosen, finish, goBack }: Props) {
       { numbered },
     )
     if (before.length === 0) return finish('Ya estaban en esa serie')
-    finish(`${count(before.length)} en ${groups.find((g) => g.id === seriesId(name))?.name ?? name.trim()}`, () => library.restoreMany(before))
+    finish(`${bookCount(before.length)} en ${groups.find((g) => g.id === seriesId(name))?.name ?? name.trim()}`, () => library.restoreMany(before))
   }
 
   return (
@@ -96,7 +96,7 @@ function ToSeries({ chosen, finish, goBack }: Props) {
         <BookGroupRow
           key={group.id}
           name={group.name}
-          detail={count(group.books.length)}
+          detail={bookCount(group.books.length)}
           covers={group.books}
           icon="auto_stories"
           onPress={() => assign(group.name)}
@@ -130,7 +130,7 @@ function ToCollection({ chosen, finish, goBack }: Props) {
     const added = ids.filter((id) => !collection.bookIds.includes(id))
     if (added.length === 0) return finish('Ya estaban en esa colección')
     store.changeBooks(collection.id, { add: added })
-    finish(`${count(added.length)} en ${collection.name}`, () => store.restore(collection))
+    finish(`${bookCount(added.length)} en ${collection.name}`, () => store.restore(collection))
   }
 
   return (
@@ -144,7 +144,7 @@ function ToCollection({ chosen, finish, goBack }: Props) {
           <BookGroupRow
             key={collection.id}
             name={collection.name}
-            detail={count(inside.length)}
+            detail={bookCount(inside.length)}
             covers={inside}
             icon="collections_bookmark"
             onPress={() => assign(collection)}
@@ -155,7 +155,7 @@ function ToCollection({ chosen, finish, goBack }: Props) {
         <CollectionNameDialog
           bookIds={ids}
           onClose={() => setNaming(false)}
-          onDone={({ id, name }) => finish(`${count(ids.length)} en ${name}`, () => store.remove(id))}
+          onDone={({ id, name }) => finish(`${bookCount(ids.length)} en ${name}`, () => store.remove(id))}
         />
       ) : null}
     </Page>
@@ -177,7 +177,7 @@ function ToTopics({ chosen, finish, goBack }: Props) {
       { add: changed.filter((t) => changes[t]), remove: changed.filter((t) => !changes[t]) },
     )
     if (before.length === 0) return finish('Los temas ya estaban así')
-    finish(`Temas cambiados en ${count(before.length)}`, () => library.restoreMany(before))
+    finish(`Temas cambiados en ${bookCount(before.length)}`, () => library.restoreMany(before))
   }
 
   return (
@@ -232,7 +232,7 @@ function Page({ title, goBack, trailing, children }: { title: string; goBack: ()
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.lg },
+  header: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.lg },
   option: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   start: { alignSelf: 'flex-start' },
   // Rows 16dp apart keep each 32dp chip a 48dp target.

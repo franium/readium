@@ -26,7 +26,18 @@ export const TOPIC_LABEL = {
 
 export type Topic = keyof typeof TOPIC_LABEL
 
-export const TOPICS = Object.keys(TOPIC_LABEL) as Topic[]
+const byLabel = new Intl.Collator('es', { sensitivity: 'base' })
+
+/** Every topic, by name, as the lists to choose from show them. */
+export const TOPICS = (Object.keys(TOPIC_LABEL) as Topic[]).sort((a, b) => byLabel.compare(TOPIC_LABEL[a], TOPIC_LABEL[b]))
+
+/** The topics with the most books, most first; ties go by name. */
+export function commonTopics(books: readonly { topics?: Topic[] }[], limit: number): Topic[] {
+  const counts = new Map<Topic, number>()
+  for (const book of books) for (const topic of book.topics ?? []) counts.set(topic, (counts.get(topic) ?? 0) + 1)
+  const countOf = (topic: Topic) => counts.get(topic) ?? 0
+  return TOPICS.filter((topic) => counts.has(topic)).sort((a, b) => countOf(b) - countOf(a)).slice(0, limit)
+}
 
 export const isTopic = (value: unknown): value is Topic => typeof value === 'string' && Object.hasOwn(TOPIC_LABEL, value)
 
@@ -85,7 +96,9 @@ const SECOND_SHARE = 0.4
 export function topicsFromSubjects(subjects: readonly string[]): Topic[] {
   const texts = [...new Set(subjects.map(fold))].filter((text) => !NOISE.test(text))
   const isFiction = texts.filter((text) => FICTION.test(text) && !NOT_FICTION.test(text)).length >= 2
-  const scored = TOPICS.filter((topic) => !(isFiction && NON_FICTION.has(topic)))
+  // In the order of the clues, which settles ties: not the alphabetical one.
+  const scored = (Object.keys(CLUES) as Topic[])
+    .filter((topic) => !(isFiction && NON_FICTION.has(topic)))
     .map((topic) => ({ topic, clues: texts.filter((text) => CLUES[topic].test(text)).length }))
     .filter(({ clues }) => clues >= MIN_CLUES)
     .sort((a, b) => b.clues - a.clues)

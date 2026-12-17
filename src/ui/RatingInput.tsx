@@ -12,30 +12,6 @@ import { motion, spacing, useTheme } from './theme'
 /** Delay between stars when a tap fills several, so the row reads left to right. */
 const CASCADE = 45
 
-/** The reader's own rating, in terracotta: ratings from elsewhere stay green. */
-export function RatingStars({ value, size = 24 }: { value: number | null; size?: number }) {
-  const theme = useTheme()
-  return (
-    <View
-      accessible
-      accessibilityLabel={value ? `${ratingText(value)} estrellas` : 'Sin puntuar'}
-      style={[styles.row, { gap: 2 }]}
-    >
-      {STARS.map((star) => {
-        const fill = starFill(value, star)
-        return (
-          <View key={star}>
-            <Icon name="star" size={size} color={theme.outline} />
-            <View style={[styles.fill, { width: size * fill }]}>
-              <Icon name="star" size={size} filled color={theme.accent} />
-            </View>
-          </View>
-        )
-      })}
-    </View>
-  )
-}
-
 type InputProps = {
   value: number | null
   onChange: (value: number | null) => void
@@ -46,7 +22,8 @@ type InputProps = {
 }
 
 /**
- * Stars to rate with, and the rating in words. Slide for half stars, past the start for none.
+ * The reader's own rating, in terracotta (ratings from elsewhere stay green): stars to rate with,
+ * and the rating in words. Slide for half stars, past the start for none.
  * A tap gives whole stars; on the current rating, it clears it.
  */
 export function RatingInput({ value, onChange, size = 32, color, hintColor }: InputProps) {
@@ -161,7 +138,8 @@ function Star({ star, size, target, fill, cascade }: StarProps) {
   return (
     <View style={[styles.target, { width: target, height: target }]}>
       <Animated.View style={pulse}>
-        <Icon name="star" size={size} color={theme.onSurfaceVariant} />
+        {/* Same colour as the fill: a grey outline would show around a chosen star. */}
+        <Icon name="star" size={size} color={fill > 0 ? theme.accent : theme.onSurfaceVariant} />
         <Animated.View style={[styles.fill, filled]}>
           <Icon name="star" size={size} filled color={theme.accent} />
         </Animated.View>

@@ -11,21 +11,21 @@ import { useAppearance, useBooks, useCollectionList, useGoal, useProfile, useSet
 import { useHardcoverConnected } from '@/search/hardcover-auth'
 import { driveStatus } from '@/transfer/drive-backup'
 import { Button } from '@/ui/Button'
-import { ButtonGroup } from '@/ui/ButtonGroup'
+import { ChoiceDialog } from '@/ui/ChoiceDialog'
 import { Figure } from '@/ui/Figure'
 import { Icon, type IconName } from '@/ui/Icon'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
-import { radius, spacing, useTheme } from '@/ui/theme'
+import { radius, spacing, tabular, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
 
 const REPOSITORY = 'https://github.com/franium/readium'
 const PRIVACY_POLICY = `${REPOSITORY}/blob/main/PRIVACY.md`
 
 const APPEARANCES = [
-  { value: 'auto', label: 'Sistema' },
+  { value: 'auto', label: 'Según el sistema' },
   { value: 'light', label: 'Claro' },
   { value: 'dark', label: 'Oscuro' },
 ] as const
@@ -49,13 +49,14 @@ function ProfileContent() {
   const hardcover = useHardcoverConnected()
   const collections = useCollectionList()
   const [appearance, setAppearance] = useAppearance()
+  const [choosingTheme, setChoosingTheme] = useState(false)
 
   return (
     <Animated.ScrollView
       onScroll={onScroll}
       scrollEventThrottle={16}
       style={{ marginTop: -inset }}
-      contentContainerStyle={[styles.content, { paddingTop: inset + spacing.sm }]}
+      contentContainerStyle={[styles.content, { paddingTop: inset + spacing.gutter }]}
     >
       <Reader books={books} />
       <Figures books={books} />
@@ -66,7 +67,7 @@ function ProfileContent() {
           icon="history"
           label="Historial de lectura"
           detail="Los libros que has terminado"
-          onPress={() => router.navigate({ pathname: '/library', params: { shelf: 'read' } })}
+          onPress={() => router.push('/history')}
         />
         <Row icon="auto_stories" label="Series" detail="Tus sagas, juntas y en orden" onPress={() => router.push('/series')} />
         <Row
@@ -85,15 +86,29 @@ function ProfileContent() {
           icon="star"
           label="Hardcover"
           detail={hardcover ? 'Conectado' : 'Valoraciones de otros lectores'}
+          tone={hardcover ? 'active' : undefined}
           onPress={() => router.push('/hardcover')}
           last
         />
       </Section>
 
       <Section title="Apariencia">
-        <View style={styles.appearance}>
-          <ButtonGroup options={APPEARANCES} value={appearance} onChange={setAppearance} accessibilityLabel="Tema" />
-        </View>
+        <Row
+          icon="contrast"
+          label="Tema"
+          detail={APPEARANCES.find(({ value }) => value === appearance)?.label ?? ''}
+          onPress={() => setChoosingTheme(true)}
+          last
+        />
+        {choosingTheme ? (
+          <ChoiceDialog
+            title="Tema"
+            options={APPEARANCES}
+            value={appearance}
+            onChange={setAppearance}
+            onDismiss={() => setChoosingTheme(false)}
+          />
+        ) : null}
       </Section>
 
       <Section title="Datos y privacidad">
@@ -109,7 +124,7 @@ function ProfileContent() {
                   ? `Google Drive, ${formatReadingDate(drive.lastBackupAt)}`
                   : 'Google Drive conectado'
           }
-          warn={!drive.account || drive.lastError !== null}
+          tone={!drive.account || drive.lastError !== null ? 'warning' : undefined}
           onPress={() => router.push('/backup')}
         />
         <Row
@@ -168,20 +183,22 @@ function Reader({ books }: { books: Book[] }) {
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
 
-/** All-time reading, open on the page between two hairlines. The year itself is told on Inicio. */
+/** All-time reading. The year itself is told on Inicio. */
 function Figures({ books }: { books: Book[] }) {
   const theme = useTheme()
   const { finished, pages, fiveStars } = useMemo(() => readerStats(books), [books])
   return (
-    <View style={[styles.figures, { borderColor: theme.outlineVariant }]}>
+    <View style={[styles.figures, { backgroundColor: theme.surfaceContainerLow }]}>
       <Figure value={NUMBER_FORMAT.format(finished)} label={finished === 1 ? 'libro leído' : 'libros leídos'} />
+      <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
       <Figure value={NUMBER_FORMAT.format(pages)} label={pages === 1 ? 'página' : 'páginas'} />
+      <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
       <Figure value={NUMBER_FORMAT.format(fiveStars)} label="con 5 estrellas" />
     </View>
   )
 }
 
-/** The one card on the page: this year's goal. */
+/** This year's goal. */
 function GoalCard({ books }: { books: Book[] }) {
   const theme = useTheme()
   const now = useNow()
@@ -196,8 +213,8 @@ function GoalCard({ books }: { books: Book[] }) {
           Objetivo {year}
         </Text>
         {goal !== null ? (
-          <Text variant="titleMedium" color={theme.onPrimaryContainer}>
-            {Math.round((read / goal) * 100)} %
+          <Text variant="titleLarge" color={theme.onPrimaryContainer} style={tabular}>
+            {`${Math.round((read / goal) * 100)} %`}
           </Text>
         ) : null}
       </View>
@@ -205,7 +222,7 @@ function GoalCard({ books }: { books: Book[] }) {
         <ProgressBar
           value={read / goal}
           label={`Meta de ${year}: ${read} de ${goal}`}
-          trackColor={theme.surface}
+          trackColor={theme.inset}
           growIn
         />
       ) : null}
@@ -213,7 +230,7 @@ function GoalCard({ books }: { books: Book[] }) {
         <Text variant="bodyMedium" color={theme.onPrimaryContainer} style={styles.flex}>
           {goal !== null ? `${read} de ${goal} ${goal === 1 ? 'libro' : 'libros'}` : '¿Cuántos libros quieres leer este año?'}
         </Text>
-        <Button label={goal !== null ? 'Cambiar meta' : 'Ponerme una meta'} variant="text" onPress={() => setEditing(true)} style={styles.goalAction} />
+        <Button label={goal !== null ? 'Cambiar meta' : 'Ponerme una meta'} variant="text" onPress={() => setEditing(true)} style={[styles.goalAction, { backgroundColor: theme.inset }]} />
       </View>
       {editing ? <GoalDialog year={year} onClose={() => setEditing(false)} /> : null}
     </View>
@@ -221,31 +238,32 @@ function GoalCard({ books }: { books: Book[] }) {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const theme = useTheme()
   return (
     <View>
       <Text variant="titleLarge" accessibilityRole="header" style={styles.sectionTitle}>
         {title}
       </Text>
-      {children}
+      <View style={[styles.group, { backgroundColor: theme.surfaceContainerLow }]}>{children}</View>
     </View>
   )
 }
 
-/** A line that opens something, parted from the next by a hairline instead of sitting in a card. */
+/** A line of a group that opens something, parted from the next by a hairline. */
 function Row({
   icon,
   label,
   detail,
   onPress,
-  warn = false,
+  tone,
   last = false,
 }: {
   icon: IconName
   label: string
   detail: string
   onPress: () => void
-  /** The detail asks for attention. */
-  warn?: boolean
+  /** What the detail says is on and working, or asks for attention. */
+  tone?: 'active' | 'warning'
   last?: boolean
 }) {
   const theme = useTheme()
@@ -254,14 +272,18 @@ function Row({
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${detail}`}
       onPress={onPress}
-      pressedScale={0.98}
+      pressedScale={1}
       rippleColor={theme.ripple}
       style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.outlineVariant }]}
     >
       <Icon name={icon} color={theme.primary} />
       <View style={styles.flex}>
         <Text variant="titleMedium">{label}</Text>
-        <Text variant="bodyMedium" color={warn ? theme.error : theme.onSurfaceVariant}>
+        <Text
+          variant="bodyMedium"
+          emphasized={tone === 'active'}
+          color={tone === 'warning' ? theme.error : tone === 'active' ? theme.primary : theme.onSurfaceVariant}
+        >
           {detail}
         </Text>
       </View>
@@ -272,21 +294,22 @@ function Row({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
+  content: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.xl },
   reader: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  figures: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    paddingVertical: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  goal: { borderRadius: radius.lg, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
+  figures: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderRadius: radius.card },
+  divider: { width: StyleSheet.hairlineWidth },
+  goal: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
   goalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   goalFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // The text button's own padding would push its label in from the card's edge.
-  goalAction: { marginRight: -spacing.md },
-  sectionTitle: { paddingBottom: spacing.sm },
-  appearance: { paddingTop: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 72, paddingVertical: spacing.md },
+  goalAction: { paddingHorizontal: spacing.gutter },
+  sectionTitle: { paddingBottom: spacing.md },
+  group: { borderRadius: radius.card, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    minHeight: 72,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
 })

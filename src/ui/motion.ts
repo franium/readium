@@ -106,6 +106,8 @@ export const popIn: EntryExitAnimationFunction = () => {
 /** Android's own dialog window: up 20dp while it fades in, 10dp more while it fades out. */
 export const DIALOG_FROM_Y = 20
 export const DIALOG_TO_Y = -10
+/** How far below its place a bottom sheet starts and ends. */
+export const SHEET_Y = 240
 export const DIALOG_ENTER = { duration: 220, easing: Easing.bezier(0.2, 0, 0, 1) }
 export const DIALOG_EXIT = { duration: 150, easing: Easing.bezier(0.3, 0, 1, 1) }
 
