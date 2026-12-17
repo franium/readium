@@ -382,3 +382,15 @@ describe('quotes', () => {
     assert.throws(() => store.saveQuote('v1', { id: 'c', text: ' ', page: null }), RangeError)
   })
 })
+
+describe('editDetails', () => {
+  it('changes the book and nothing of its reading', () => {
+    const store = createLibraryStore(fakePort(), () => 100)
+    store.add(info, 'reading')
+    store.setCurrentPage('v1', 50)
+    const before = store.get('v1') as Book
+    const details = { title: 'Dune I', authors: ['F. H.'], coverUrl: 'data:x', publishedYear: 1966, pageCount: 500, isbn: null }
+    store.editDetails('v1', details)
+    assert.deepEqual(store.get('v1'), { ...before, ...details })
+  })
+})

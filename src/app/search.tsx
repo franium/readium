@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated'
 import { SHELF_LABEL, type BookInfo } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
 import { useBooks, useLibrary } from '@/library/LibraryProvider'
+import { toIsbn13 } from '@/search/isbn'
 import { useBookSearch } from '@/search/useBookSearch'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
@@ -58,22 +59,42 @@ export default function SearchScreen() {
           icon="cloud_off"
           title="No se pudo buscar"
           body="Revisa tu conexión e inténtalo de nuevo. Tu biblioteca sigue disponible sin conexión."
-          action={<Button label="Reintentar" variant="tonal" icon="search" onPress={retry} />}
+          action={
+            <View style={styles.errorActions}>
+              <Button label="Reintentar" variant="tonal" icon="search" onPress={retry} />
+              <AddByHand query={state.query} />
+            </View>
+          }
         />
       ) : state.results.length === 0 ? (
         <EmptyState
           icon="menu_book"
           title="Sin resultados"
-          body={`No encontramos libros para “${state.query}”. Prueba con otro título o solo el apellido del autor.`}
+          body={`No encontramos libros para “${state.query}”. Prueba con otro título o solo el apellido del autor, o añádelo tú.`}
+          action={<AddByHand query={state.query} prominent />}
         />
       ) : (
-        <Results results={state.results} />
+        <Results results={state.results} query={state.query} />
       )}
     </Screen>
   )
 }
 
-function Results({ results }: { results: BookInfo[] }) {
+/** For a book that no catalogue has: what was searched comes already typed. */
+function AddByHand({ query, prominent = false }: { query: string; prominent?: boolean }) {
+  const router = useRouter()
+  const isbn = toIsbn13(query.replace(/^isbn:/i, ''))
+  return (
+    <Button
+      label="Añadirlo a mano"
+      variant={prominent ? 'tonal' : 'text'}
+      icon="edit"
+      onPress={() => router.push({ pathname: '/edit-book', params: isbn ? { isbn } : { title: query } })}
+    />
+  )
+}
+
+function Results({ results, query }: { results: BookInfo[]; query: string }) {
   const theme = useTheme()
   const library = useLibrary()
   const books = useBooks()
@@ -92,6 +113,14 @@ function Results({ results }: { results: BookInfo[] }) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.list, { paddingTop: inset + spacing.sm }]}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+              ¿No está el tuyo?
+            </Text>
+            <AddByHand query={query} />
+          </View>
+        }
         renderItem={({ item }) => {
           const shelf = savedShelf.get(item.id)
           return (
@@ -136,5 +165,7 @@ const styles = StyleSheet.create({
   searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.gutter, paddingVertical: spacing.sm },
   center: { alignItems: 'center', paddingTop: spacing.xxl * 2 },
   list: { paddingBottom: 120 },
+  errorActions: { alignItems: 'center', gap: spacing.sm },
+  footer: { alignItems: 'center', paddingTop: spacing.lg },
   saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
 })

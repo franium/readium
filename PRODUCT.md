@@ -29,13 +29,13 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 ## Capabilities and Constraints
 
 - Search books online (Google Books, then Open Library).
-- Save books to a personal library.
+- Save books to a personal library, correct their details (cover included), or add by hand one that no catalogue has.
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
 - Series and topics, found on their own in Open Library and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
 - The volumes still missing from a series, on its page, from Open Library.
-- Reading days and streak: a day is marked by hand or by noting a page further on. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
+- Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - Quotes of each book, with their page, apart from the private notes.
 - Summary of a year, from Inicio and the history.

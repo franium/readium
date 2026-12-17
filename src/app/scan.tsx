@@ -43,7 +43,10 @@ export default function ScanScreen() {
           router.replace({ pathname: '/book/[id]', params: { id: book.id } })
           return
         }
-        showSnackbar(`No encontramos el ISBN ${isbn}. Prueba a buscarlo por título.`)
+        showSnackbar(`No encontramos el ISBN ${isbn}. Prueba a buscarlo por título.`, {
+          label: 'Añadir a mano',
+          onPress: () => router.push({ pathname: '/edit-book', params: { isbn } }),
+        })
         setStatus({ kind: 'scanning' })
       })
       .catch(() => {

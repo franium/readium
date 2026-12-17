@@ -74,6 +74,12 @@ describe('createRatingClient', () => {
     assert.deepEqual(calls, ['https://openlibrary.org/works/OL9W/ratings.json'])
   })
 
+  it('does not ask Google for the id of a book imported or added by hand', async () => {
+    const { fetchFn, calls } = fakeFetch({})
+    assert.equal(await createRatingClient(fetchFn).lookup(book('own:1')), null)
+    assert.deepEqual(calls, [])
+  })
+
   it('caches answers but retries when a source failed', async () => {
     const { fetchFn, calls } = fakeFetch({
       'https://openlibrary.org/works/OL9W/ratings.json': { summary: { average: 3.9, count: 50 } },

@@ -60,7 +60,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Readium usa la foto que elijas solo para tu perfil.",
+          "photosPermission": "Readium usa la foto que elijas solo para tu perfil o la portada de un libro.",
           "microphonePermission": false,
           "colors": {
             "cropToolbarColor": "#EEE9DE",

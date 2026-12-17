@@ -20,7 +20,8 @@ import { Text } from '@/ui/Text'
 import { motion, radius, spacing, useTheme } from '@/ui/theme'
 import { largeCoverUrl, type Book } from './book'
 import { finishLine } from './finish'
-import { useBooks, useLibrary } from './LibraryProvider'
+import { useBooks, useLibrary, useSettings } from './LibraryProvider'
+import { dayKey } from './month'
 
 const FinishContext = createContext<(id: string) => void>(() => {})
 
@@ -32,14 +33,22 @@ export function useFinishBook(): (id: string) => void {
 /** Holds the celebration above every screen: the card that started it leaves with the book. */
 export function FinishProvider({ children }: { children: ReactNode }) {
   const library = useLibrary()
+  const settings = useSettings()
   const [before, setBefore] = useState<Book | null>(null)
+  /** The day this marked as read, for undo; null when it already was. */
+  const [marked, setMarked] = useState<string | null>(null)
   const finish = useCallback(
     (id: string) => {
       haptic.confirm()
       const previous = library.move(id, 'read')
-      if (previous) setBefore(previous)
+      if (!previous) return
+      setBefore(previous)
+      const today = dayKey(Date.now())
+      const already = settings.readDays().includes(today)
+      if (!already) settings.setDayRead(today, true)
+      setMarked(already ? null : today)
     },
-    [library],
+    [library, settings],
   )
   return (
     <FinishContext.Provider value={finish}>
@@ -50,6 +59,7 @@ export function FinishProvider({ children }: { children: ReactNode }) {
           onClose={() => setBefore(null)}
           onUndo={() => {
             library.restore(before)
+            if (marked) settings.setDayRead(marked, false)
             setBefore(null)
           }}
         />

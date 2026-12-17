@@ -222,7 +222,17 @@ export default function BookScreen() {
         </Animated.View>
       </Animated.ScrollView>
       {topBar(
-        saved ? <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={remove} variant="surface" /> : null,
+        saved ? (
+          <>
+            <IconButton
+              icon="edit"
+              accessibilityLabel="Editar los datos del libro"
+              onPress={() => router.push({ pathname: '/edit-book', params: { id: saved.id } })}
+              variant="surface"
+            />
+            <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={remove} variant="surface" />
+          </>
+        ) : null,
         title,
       )}
       <PageNavigationBar active="library" />

@@ -124,7 +124,8 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
   }
 
   async function google(book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
-    if (!book.id.startsWith('ol:')) {
+    // Only Google's own ids have no prefix: "ol:", "gr:" (Goodreads) and "own:" (by hand) go by ISBN.
+    if (!book.id.includes(':')) {
       const url = withKey(`${GOOGLE}/${encodeURIComponent(book.id)}?fields=volumeInfo(${GOOGLE_FIELDS})`)
       return fromGoogle((await json(url, signal)) as GoogleInfo)
     }

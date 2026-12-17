@@ -17,6 +17,7 @@ import {
   type Quote,
   type Shelf,
 } from './book.ts'
+import type { BookDetails } from './details.ts'
 import { seriesId, withCatalogFacts, withOrder, withSeries, type CatalogFacts, type Series } from './series.ts'
 import type { Topic } from './topics.ts'
 
@@ -159,6 +160,10 @@ export function createLibraryStore(
     },
     setNotes(id: string, notes: string) {
       update(id, (book) => ((book.notes ?? '') === notes.trim() ? book : setNotes(book, notes, clock())))
+    },
+    /** Corrects by hand what the catalogue says. */
+    editDetails(id: string, details: BookDetails) {
+      update(id, (book) => ({ ...book, ...details, updatedAt: clock() }))
     },
     /** Adds a quote, or changes the one with its id. */
     saveQuote(id: string, quote: Quote) {
