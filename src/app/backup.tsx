@@ -118,8 +118,8 @@ export default function BackupScreen() {
         {drive.account ? (
           <View style={cardStyles.stack}>
             <View style={cardStyles.buttons}>
-              <Button label="Copiar ahora" variant="tonal" icon="cloud_upload" onPress={backUpToDrive} style={cardStyles.flex} />
-              <Button label="Restaurar" variant="outlined" icon="cloud_download" onPress={restoreFromDrive} style={cardStyles.flex} />
+              <Button label="Copiar ahora" variant="tonal" icon="cloud_upload" onPress={backUpToDrive} style={cardStyles.button} />
+              <Button label="Restaurar" variant="outlined" icon="cloud_download" onPress={restoreFromDrive} style={cardStyles.button} />
             </View>
             <Button label="Desconectar" variant="text" onPress={disconnectDrive} style={cardStyles.alignStart} />
           </View>
@@ -136,8 +136,8 @@ export default function BackupScreen() {
         busy={busy === 'export' || busy === 'restore'}
       >
         <View style={cardStyles.buttons}>
-          <Button label="Exportar" variant="tonal" icon="save" onPress={exportBackup} style={cardStyles.flex} />
-          <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={cardStyles.flex} />
+          <Button label="Exportar" variant="tonal" icon="save" onPress={exportBackup} style={cardStyles.button} />
+          <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={cardStyles.button} />
         </View>
       </Section>
     </TransferPage>

@@ -104,7 +104,9 @@ export const cardStyles = StyleSheet.create({
   flex: { flex: 1 },
   section: { borderRadius: radius.xs, padding: spacing.lg, gap: spacing.sm },
   action: { marginTop: spacing.sm, minHeight: 56, justifyContent: 'center', alignItems: 'stretch' },
-  buttons: { flexDirection: 'row', gap: spacing.sm },
+  // Side by side while both labels fit on one line; otherwise one below the other.
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  button: { flexGrow: 1, paddingHorizontal: spacing.lg },
   stack: { gap: spacing.xs },
   // Text buttons line their label up with the card's text.
   alignStart: { alignSelf: 'flex-start', marginLeft: -spacing.md },
