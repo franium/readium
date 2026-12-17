@@ -20,7 +20,7 @@ type Doc = {
   editions?: { docs?: { title?: string }[] }
 }
 
-async function searchDocs(getJson: GetJson, q: string, limit: number): Promise<Doc[]> {
+export async function searchDocs(getJson: GetJson, q: string, limit: number): Promise<Doc[]> {
   const params = new URLSearchParams({ q, limit: String(limit), fields: FIELDS })
   return ((await getJson(`${HOST}/search.json?${params.toString()}`)) as { docs?: Doc[] } | null)?.docs ?? []
 }
@@ -111,10 +111,12 @@ export type MissingVolumes = {
   volumes: { position: number; book: BookInfo }[]
 }
 
-/** The place of a work in one series: works in two sagas name both. Stories in between and omnibuses do not count. */
+/** Works in two sagas list both: where this one is among them. */
+export const seriesIndex = (doc: Pick<Doc, 'series_key'>, seriesKey: string): number => Math.max(0, doc.series_key?.indexOf(seriesKey) ?? 0)
+
+/** The place of a work in one series. Stories in between and omnibuses do not count. */
 function volumeIn(doc: Doc, seriesKey: string): number | null {
-  const index = Math.max(0, doc.series_key?.indexOf(seriesKey) ?? 0)
-  const text = doc.series_position?.[index]?.trim() ?? ''
+  const text = doc.series_position?.[seriesIndex(doc, seriesKey)]?.trim() ?? ''
   return /^[1-9]\d*$/.test(text) ? Number(text) : null
 }
 

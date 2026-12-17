@@ -32,7 +32,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Save books to a personal library, correct their details (cover included), or add by hand one that no catalogue has.
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
-- Series and topics, found on their own in Open Library and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
+- Series and topics, found on their own in Open Library, named in Spanish when Wikidata knows how, and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
 - The volumes still missing from a series, on its page, from Open Library.
 - Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.

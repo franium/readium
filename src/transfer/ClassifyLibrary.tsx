@@ -1,19 +1,22 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
-import { useLibrary } from '@/library/LibraryProvider'
+import { useLibrary, useSettings } from '@/library/LibraryProvider'
 import { fetchCatalogFacts } from '@/search/catalog-facts'
 import { getJson } from '@/search/open-library-client'
+import { fetchSeriesNames } from '@/search/series-name'
 import { classifyLibrary } from './classify'
+import { translateSeries } from './translate-series'
 
 /** Lets the first screen settle, and gathers the books of an import into one run. */
 const SETTLE_MS = 3000
 
 /**
- * Finds the series and topics of the books that lack them while the app is open: when it opens or
- * comes back, and after adding books. Renders nothing.
+ * Finds the series and topics of the books that lack them, and the Spanish names of the series,
+ * while the app is open: when it opens or comes back, and after adding books. Renders nothing.
  */
 export function ClassifyLibrary() {
   const library = useLibrary()
+  const settings = useSettings()
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let running = false
@@ -27,6 +30,7 @@ export function ClassifyLibrary() {
         if (running || !active()) return
         running = true
         await classifyLibrary(library, { fetchFacts: (book) => fetchCatalogFacts(book, getJson), active })
+        await translateSeries(library, settings, { fetchNames: (key) => fetchSeriesNames(key, getJson), active })
         running = false
       }, SETTLE_MS)
     }
@@ -46,6 +50,6 @@ export function ClassifyLibrary() {
       appState.remove()
       unsubscribe()
     }
-  }, [library])
+  }, [library, settings])
   return null
 }

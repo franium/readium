@@ -3,10 +3,11 @@ import { useCallback, useMemo, useState } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { GroupDetail } from '@/library/GroupDetail'
-import { useBooks, useLibrary } from '@/library/LibraryProvider'
+import { useBooks, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { MissingInSeries } from '@/library/MissingInSeries'
 import { SERIES_NAME_MAX, seriesGroups, seriesId } from '@/library/series'
 import { SeriesOrder } from '@/library/SeriesOrder'
+import { keepSeriesName } from '@/transfer/translate-series'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { FieldDialog } from '@/ui/FieldDialog'
@@ -24,7 +25,13 @@ export default function SeriesScreen() {
   const scrollY = useSharedValue(0)
   const books = useBooks()
   const library = useLibrary()
-  const group = useMemo(() => seriesGroups(books).find((g) => g.id === id), [books, id])
+  const settings = useSettings()
+  const groups = useMemo(() => seriesGroups(books), [books])
+  const named = groups.find((g) => g.id === id)
+  // Its name, which is its address, may be translated while the page is open.
+  const [seenKey, setSeenKey] = useState(named?.key)
+  if (named?.key && named.key !== seenKey) setSeenKey(named.key)
+  const group = named ?? (seenKey ? groups.find((g) => g.key === seenKey) : undefined)
   const [renaming, setRenaming] = useState(false)
   const [ordering, setOrdering] = useState(false)
   const canOrder = group !== undefined && group.books.length > 1
@@ -103,6 +110,7 @@ export default function SeriesScreen() {
             haptic.confirm()
             setRenaming(false)
             library.renameSeries(group.id, name)
+            if (group.key) keepSeriesName(settings, group.key)
             // The name is the address of this screen.
             router.setParams({ id: seriesId(name) })
           }}

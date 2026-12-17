@@ -200,6 +200,14 @@ export function createLibraryStore(
         ),
       )
     },
+    /** Changes the name a catalogue gave a series, wherever it is still that one; not a user edit. */
+    translateSeries(key: string, from: string, to: string) {
+      putMany(
+        snapshot.flatMap((book) =>
+          book.series?.key === key && seriesId(book.series.name) === seriesId(from) ? [{ ...book, series: { ...book.series, name: to } }] : [],
+        ),
+      )
+    },
     /** Sets the topics by hand; empty says the book has none. */
     setTopics(id: string, topics: Topic[]) {
       update(id, (book) => ({ ...book, topics, updatedAt: clock() }))
