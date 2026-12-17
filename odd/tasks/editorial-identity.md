@@ -38,7 +38,7 @@ Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, pro
 | T8 | S11 | inline | done — splash and launcher seen on the device |
 | T9 | S12-S15 | inline | done — seen on the device, except "Sigue la saga" (no recent dated volume in the library) |
 
-Commits (2026-12-17, local, not pushed): 39c977a T1-T7 · 718ca3b T8 · 7d99581 T9.
+Commits (2026-12-17, local, not pushed): 4b9aba5 T1-T7 · 443260b T8 · 8365366 T9.
 
 ## Log
 
@@ -62,7 +62,7 @@ Commits (2026-12-17, local, not pushed): 39c977a T1-T7 · 718ca3b T8 · 7d99581 
 - L17 (2026-12-17): "Una duda de diseño tendria sentido poner mas color terracota?" The reply proposed it for what is the reader's own, starting with their stars (Hardcover's stay green), and later perhaps a goal met. User: "Si". Changes the L3 decision that kept it to the wordmark.
 - L18 (2026-12-17): "Cuando le damos a Terminar un libro creo que estaria bien una animacion y que apareciese un modal en terracota o algo no?". "Lo terminé" (Inicio and the book page) opens a terracotta dialog with the cover, its place in the year, the days it took, the stars, and undo; it replaces both snackbars. Marking a book as read from the shelf selector stays quiet: it is mostly used for old readings.
 - L19 (2026-12-17): "No entiendo muy bien la frase del modal. Es tu libro numero 3 de 2026". Now "Ya llevas 3 libros leídos en 2026. Este lo terminaste en 3 días."
-- L20 (2026-12-17): "Haz commit de todo y push a main con el usuario de franium". Motion and shared dialog in `b390ab2`; L11–L19 features in the commit that follows it.
+- L20 (2026-12-17): "Haz commit de todo y push a main con el usuario de franium". Motion and shared dialog in `ef0458c`; L11–L19 features in the commit that follows it.
 - L21 (2026-12-17): "Estaria bien poder poner puntuaciones medias en el modal con las estrellas. Y que fuese deslizable porque solo se puede pulsar las estrellas". Ratings go in half stars from 0.5 to 5, by sliding; a tap still gives whole ones. Same control on the book page. Hardcover halves are no longer rounded on import.
 - L22 (2026-12-17): "Quitemos la sincronizacion con HardCover. Que unicamente se utilice para sacar las puntuaciones de los libros como hacemos ahora". Removed the progress sync, the import of books and their two scopes; the sign-in stays because ratings need it. Sessions from before keep the wider permission until the user connects again. Ends the half-star import of L21.
-- L23 (2026-12-17): committed and pushed at the user's request: half stars in `f0024d2`, Hardcover only for ratings in the commit that follows it.
+- L23 (2026-12-17): committed and pushed at the user's request: half stars in `112692c`, Hardcover only for ratings in the commit that follows it.

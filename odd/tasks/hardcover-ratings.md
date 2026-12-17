@@ -12,9 +12,9 @@ Branch: feat/hardcover-ratings · Delivery: ask-on-risk · Test runner: `pnpm te
 
 ## Tasks
 
-- T1 — S1, S2, S6 — inline — Hardcover source in `community-rating.ts` + tests — done (RED→GREEN, f498273)
-- T2 — S3, S4 — inline — `hardcover-auth.ts`, deps (expo-auth-session, expo-crypto, expo-web-browser, expo-secure-store), app.json plugin, `+native-intent.tsx` — done (RED→GREEN session tests, 4f740fb)
-- T3 — S2, S5 — inline — wire auth into `useCommunityRating` and the transfer screen — done (8a9e96d)
+- T1 — S1, S2, S6 — inline — Hardcover source in `community-rating.ts` + tests — done (RED→GREEN, 527f477)
+- T2 — S3, S4 — inline — `hardcover-auth.ts`, deps (expo-auth-session, expo-crypto, expo-web-browser, expo-secure-store), app.json plugin, `+native-intent.tsx` — done (RED→GREEN session tests, 2a547dc)
+- T3 — S2, S5 — inline — wire auth into `useCommunityRating` and the transfer screen — done (506bd86)
 - T4 — S1–S6 — inline — rebuild dev client, connect on device, see a Hardcover rating — done (on device 2026-12-14)
 
 ## Log
@@ -23,5 +23,5 @@ Branch: feat/hardcover-ratings · Delivery: ask-on-risk · Test runner: `pnpm te
 - L2 — User registered the Hardcover app; client_id verified against the token endpoint (`invalid_grant` for it vs `invalid_client` for a fake id).
 - L3 — Risk: item 2 (auth, credentials). Independent verifier required after checks.
 - L4 — Checks: `pnpm test` 176/176, typecheck and lint clean. RDD assess (base main, committed-only): risk high, review_due high_risk. Independent verifier launched; dev build rebuilding (prebuild + run:android).
-- L5 — Verifier: S1–S6 PASS, no blockers. Fixed A1 (sign-out vs in-flight refresh), A2 (rotated token kept in memory if keystore write fails), A4 (access_denied = cancel) in 937099c with RED→GREEN tests; 178/178. Native review: risk high, user chose "Saltar esta vez" (declined_this_candidate). Dev build reinstalled on the phone; T4 awaits the user's on-device sign-in (also confirms A5: Hardcover sends `iss`).
+- L5 — Verifier: S1–S6 PASS, no blockers. Fixed A1 (sign-out vs in-flight refresh), A2 (rotated token kept in memory if keystore write fails), A4 (access_denied = cancel) in 7a0fc1e with RED→GREEN tests; 178/178. Native review: risk high, user chose "Saltar esta vez" (declined_this_candidate). Dev build reinstalled on the phone; T4 awaits the user's on-device sign-in (also confirms A5: Hardcover sends `iss`).
 - L6 — On device (OnePlus DN2103): removed a stale `dev.readium.app` install that also claimed `readium://` (user approved). `readium://transfer` deep link opens directly. Connect Hardcover → login in a custom tab → back on the transfer screen showing "Conectado" (iss check, PKCE exchange and +native-intent confirmed; A5 closed). Book "Dune (Spanish edition)" shows "4,3 · 7.202 valoraciones en Hardcover". Unrelated: Reanimated "Dependencies should only be used on the web" warning; search by ISBN 9780441013593 returns unrelated results (pre-existing search behavior).

@@ -17,10 +17,10 @@ Branch: `feat/drive-backup` · Delivery: ask-on-risk · Runner: `pnpm test` (nod
 
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
-| T1 | S2 | inline | done | e10e509 — RED: module missing; GREEN 7/7 drive.test.ts |
-| T2 | S4, S6 | inline | done | 84dcc89 — RED: module missing + 3 settings tests; GREEN suite 155/155 |
-| T3 | S3, S5 (sign-in adapter, native dependency) | inline | done | 57f1e3b — tsc/lint; native, no unit test |
-| T4 | S3, S4, S5, S6 (UI + background trigger) | inline | done | 85c7009 — tsc/lint, suite 155/155; not run on a device |
+| T1 | S2 | inline | done | d49f15f — RED: module missing; GREEN 7/7 drive.test.ts |
+| T2 | S4, S6 | inline | done | 49dd119 — RED: module missing + 3 settings tests; GREEN suite 155/155 |
+| T3 | S3, S5 (sign-in adapter, native dependency) | inline | done | f834382 — tsc/lint; native, no unit test |
+| T4 | S3, S4, S5, S6 (UI + background trigger) | inline | done | 8021766 — tsc/lint, suite 155/155; not run on a device |
 | T5 | S7 | inline | done | see Log L5 |
 
 Route evidence: no writer trigger (units are sequential and share `transfer/`); parent works inline.
