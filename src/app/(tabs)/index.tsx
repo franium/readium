@@ -142,10 +142,10 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <Text variant="titleMedium" accessibilityRole="header" style={styles.flex}>
+        <Text variant="titleLarge" accessibilityRole="header" style={styles.flex}>
           {title}
         </Text>
-        {action}
+        {action ? <View style={styles.sectionAction}>{action}</View> : null}
       </View>
       {children}
     </View>
@@ -334,7 +334,7 @@ function YearCard({
   return (
     <View style={[styles.year, { backgroundColor: theme.surfaceContainerLow }]}>
       <View style={styles.yearHeader}>
-        <Text variant="titleMedium" style={styles.flex}>
+        <Text variant="titleLarge" accessibilityRole="header" style={styles.flex}>
           Tu {year}
         </Text>
         {goal !== null ? (
@@ -398,7 +398,7 @@ function YearCard({
           variant={undated > 0 ? 'text' : 'tonal'}
           icon="flag"
           onPress={() => setEditing(true)}
-          style={styles.alignStart}
+          style={[styles.alignStart, undated > 0 && styles.textAction]}
         />
       ) : null}
       {editing ? (
@@ -435,9 +435,12 @@ const styles = StyleSheet.create({
   emptyActions: { alignItems: 'center', gap: spacing.sm },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   undated: { gap: spacing.sm },
+  textAction: { marginLeft: -spacing.md },
   alignStart: { alignSelf: 'flex-start' },
   section: { gap: spacing.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  // The text button's own padding would push its label in from the content edge.
+  sectionAction: { marginRight: -spacing.md },
   feature: { flexGrow: 1, justifyContent: 'space-between', borderRadius: radius.xl, padding: spacing.lg, gap: spacing.lg },
   featureMain: { flexDirection: 'row', gap: spacing.lg, alignItems: 'center' },
   featureCover: { boxShadow: '0px 6px 16px rgba(0, 26, 65, 0.28)' },

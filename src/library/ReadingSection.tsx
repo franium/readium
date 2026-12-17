@@ -176,6 +176,6 @@ const styles = StyleSheet.create({
   label: { flexShrink: 0 },
   value: { flex: 1, textAlign: 'right' },
   finish: { marginTop: spacing.md },
-  reread: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  reread: { alignSelf: 'flex-start', marginLeft: -spacing.md, marginTop: spacing.sm },
   history: { paddingBottom: spacing.sm },
 })

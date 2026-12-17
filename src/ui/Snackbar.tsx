@@ -1,3 +1,4 @@
+import { useSegments } from 'expo-router'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
@@ -17,8 +18,12 @@ export function useSnackbar(): Show {
 }
 
 const DURATION_MS = 4000
-/** Navigation bar height so the snackbar floats above it. */
-const BOTTOM_OFFSET = 80 + spacing.sm
+/** Undo needs time to read the message, decide and reach the button. */
+const ACTION_DURATION_MS = 10000
+const BOTTOM_GAP = spacing.lg
+/** Clears an 80dp bottom bar: the tabs, the scanner's hint or the confirm button of a selection. */
+const RAISED_BOTTOM_GAP = 80 + spacing.sm
+const RAISED_ROUTES = ['(tabs)', 'scan', 'mark-read', 'hardcover-import']
 
 /** M3 snackbar: inverse surface, one optional action, auto-dismiss. */
 export function SnackbarProvider({ children }: { children: ReactNode }) {
@@ -32,7 +37,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!message) return
-    const timer = setTimeout(() => setMessage(null), DURATION_MS)
+    const timer = setTimeout(() => setMessage(null), message.onAction ? ACTION_DURATION_MS : DURATION_MS)
     return () => clearTimeout(timer)
   }, [message])
 
@@ -49,12 +54,14 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
 function Bar({ message, onDismiss }: { message: Message; onDismiss: () => void }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const route: string | undefined = useSegments()[0]
+  const gap = route !== undefined && RAISED_ROUTES.includes(route) ? RAISED_BOTTOM_GAP : BOTTOM_GAP
   return (
     <Animated.View
       entering={enterUp()}
       exiting={fadeOut()}
       accessibilityLiveRegion="polite"
-      style={[styles.wrap, { bottom: insets.bottom + BOTTOM_OFFSET }]}
+      style={[styles.wrap, { bottom: insets.bottom + gap }]}
       pointerEvents="box-none"
     >
       <View style={[styles.bar, { backgroundColor: theme.inverseSurface }]}>

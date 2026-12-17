@@ -273,7 +273,7 @@ export default function TransferScreen() {
           busy={busy === 'export' || busy === 'restore'}
         >
           <View style={styles.buttons}>
-            <Button label="Exportar" variant="tonal" icon="bookmark" onPress={exportBackup} style={styles.flex} />
+            <Button label="Exportar" variant="tonal" icon="save" onPress={exportBackup} style={styles.flex} />
             <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={styles.flex} />
           </View>
         </Section>
@@ -358,6 +358,7 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
         <Icon
           name={failed ? 'error' : connected ? 'check_circle' : 'cloud_off'}
           size={32}
+          filled={connected && !failed}
           color={failed ? theme.error : connected ? theme.primary : theme.onPrimaryContainer}
         />
         <View style={styles.flex}>
@@ -414,7 +415,8 @@ const styles = StyleSheet.create({
   action: { marginTop: spacing.sm, minHeight: 56, justifyContent: 'center', alignItems: 'stretch' },
   buttons: { flexDirection: 'row', gap: spacing.sm },
   stack: { gap: spacing.xs },
-  alignStart: { alignSelf: 'flex-start' },
+  // Text buttons line their label up with the card's text.
+  alignStart: { alignSelf: 'flex-start', marginLeft: -spacing.md },
 })
 
 /** Google sign-in fails with a bare code ("10" = DEVELOPER_ERROR: no OAuth client for this SHA-1); show it. */
