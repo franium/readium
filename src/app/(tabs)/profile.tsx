@@ -5,7 +5,7 @@ import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
-import { formatReadingDate, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
+import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useAppearance, useBooks, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
 import { useHardcoverConnected } from '@/search/hardcover-auth'
@@ -119,7 +119,7 @@ function ProfileContent() {
               : drive.lastError
                 ? 'La última copia no se pudo guardar'
                 : drive.lastBackupAt
-                  ? `Google Drive, ${formatReadingDate(drive.lastBackupAt)}`
+                  ? `Google Drive, ${formatDateTime(drive.lastBackupAt)}`
                   : 'Google Drive conectado'
           }
           tone={!drive.account || drive.lastError !== null ? 'warning' : undefined}

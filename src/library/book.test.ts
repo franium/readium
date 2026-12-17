@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { formatDateTime } from './book.ts'
 import {
   booksOnShelf,
   canFinishInYear,
@@ -699,5 +700,12 @@ describe('pageCounter', () => {
   it('says what it can without a page count', () => {
     assert.equal(pageCounter({ currentPage: 40, pageCount: null }), 'Pág. 40')
     assert.equal(pageCounter({ currentPage: null, pageCount: null }), null)
+  })
+})
+
+describe('formatDateTime', () => {
+  it('adds the hour to the day', () => {
+    assert.equal(formatDateTime(new Date(2026, 11, 17, 20, 5).getTime()), '17 dic 2026, 20:05')
+    assert.equal(formatDateTime(new Date(2026, 11, 17, 0, 5).getTime()), '17 dic 2026, 00:05')
   })
 })

@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { View } from 'react-native'
-import { formatReadingDate } from '@/library/book'
+import { formatDateTime } from '@/library/book'
 import { useBackupTimes, useCollections, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { backupFileName, parseBackup, personalData, serializeBackup } from '@/transfer/backup'
 import { books } from '@/transfer/books-count'
@@ -91,7 +91,7 @@ export default function BackupScreen() {
         // A new phone: offer what this account already saved.
         const remote = await driveClient().find()
         if (remote) {
-          showSnackbar(`Hay una copia en Drive del ${formatReadingDate(remote.modifiedAt)}.`, {
+          showSnackbar(`Hay una copia en Drive del ${formatDateTime(remote.modifiedAt)}.`, {
             label: 'Restaurar',
             onPress: restoreFromDrive,
           })
@@ -131,7 +131,7 @@ export default function BackupScreen() {
       <Section
         title="Copia en un archivo"
         body={`Guarda una copia donde tú elijas. Al restaurar se añaden los libros que falten y se conserva la versión más reciente de cada uno.${
-          backupTimes.lastExportAt && backupTimes.lastExportAt !== drive.lastBackupAt ? `\n\nÚltima copia: ${formatReadingDate(backupTimes.lastExportAt)}.` : ''
+          backupTimes.lastExportAt && backupTimes.lastExportAt !== drive.lastBackupAt ? `\n\nÚltima copia: ${formatDateTime(backupTimes.lastExportAt)}.` : ''
         }`}
         busy={busy === 'export' || busy === 'restore'}
       >
@@ -177,7 +177,7 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
               {failed
                 ? 'La última copia no se pudo guardar. Se volverá a intentar.'
                 : status.lastBackupAt
-                  ? `Última copia: ${formatReadingDate(status.lastBackupAt)}`
+                  ? `Última copia: ${formatDateTime(status.lastBackupAt)}`
                   : 'Aún no hay ninguna copia'}
             </Text>
           ) : null}
@@ -186,7 +186,7 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
       <Text variant="bodyMedium" color={color}>
         {connected
           ? [
-              failed && status.lastBackupAt ? `Última copia guardada: ${formatReadingDate(status.lastBackupAt)}.` : null,
+              failed && status.lastBackupAt ? `Última copia guardada: ${formatDateTime(status.lastBackupAt)}.` : null,
               'Al salir de la app, si cambiaste algo, la copia se actualiza sola, como mucho cada media hora.',
             ]
               .filter(Boolean)

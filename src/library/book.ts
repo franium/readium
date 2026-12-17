@@ -208,6 +208,11 @@ export function formatReadingDate(date: number): string {
   return DATE_FORMAT.format(date).replace('.', '')
 }
 
+const TIME_FORMAT = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/** "17 dic 2026, 20:05" */
+export const formatDateTime = (time: number) => `${formatReadingDate(time)}, ${TIME_FORMAT.format(time)}`
+
 const DAY_FORMAT = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' })
 
 /** "12 dic", with the year only when it is not the current one. */
