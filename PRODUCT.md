@@ -34,6 +34,11 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Rate books 1 to 5.
 - Series and topics, found on their own in Open Library and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
+- The volumes still missing from a series, on its page, from Open Library.
+- Reading days and streak: a day is marked by hand or by noting a page further on. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
+- Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
+- Quotes of each book, with their page, apart from the private notes.
+- Summary of a year, from Inicio and the history.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
 - Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal, reading history and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.

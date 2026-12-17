@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { moveToShelf, newBook, setCurrentPage, setStartedAt, type Book, type Shelf } from './book.ts'
-import { dayKey, monthLead, monthSummary, readingWeek } from './month.ts'
+import { dayKey, monthLead, monthSummary, readingWeek, streakCheer } from './month.ts'
 
 const at = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime()
 const book = (id: string, shelf: Shelf, extra: Partial<Book> = {}): Book => ({
@@ -119,5 +119,12 @@ describe('readingWeek', () => {
   it('names a day by its local date', () => {
     assert.equal(dayKey(new Date(2026, 0, 5, 0, 1).getTime()), '2026-01-05')
     assert.equal(dayKey(new Date(2026, 0, 5, 23, 59).getTime()), '2026-01-05')
+  })
+})
+
+describe('streakCheer', () => {
+  it('speaks only on the days worth it', () => {
+    const spoken = Array.from({ length: 401 }, (_, n) => n).filter((n) => streakCheer(n) !== null)
+    assert.deepEqual(spoken, [3, 7, 14, 30, 50, 100, 200, 300, 365, 400])
   })
 })

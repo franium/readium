@@ -1,0 +1,177 @@
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useMemo } from 'react'
+import { StyleSheet, View } from 'react-native'
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
+import { BookRow } from '@/library/BookRow'
+import { useBooks, useReadDays } from '@/library/LibraryProvider'
+import { yearSummary, type YearSummary } from '@/library/year'
+import { EmptyState } from '@/ui/EmptyState'
+import { Figure } from '@/ui/Figure'
+import { Icon } from '@/ui/Icon'
+import { PageNavigationBar } from '@/ui/NavigationBar'
+import { ratingText, tenths } from '@/ui/rating'
+import { Section } from '@/ui/Section'
+import { Text } from '@/ui/Text'
+import { radius, spacing, useTheme } from '@/ui/theme'
+import { TopBar } from '@/ui/TopBar'
+
+const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
+const MONTH_NAME = new Intl.DateTimeFormat('es-ES', { month: 'long' })
+const monthName = (month: number) => MONTH_NAME.format(new Date(2026, month, 1))
+const INITIALS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+
+const plural = (count: number, one: string, many: string) => `${NUMBER_FORMAT.format(count)} ${count === 1 ? one : many}`
+
+/** A year of reading, told on one page. */
+export default function YearScreen() {
+  const params = useLocalSearchParams<{ year: string }>()
+  const year = Number(params.year)
+  const router = useRouter()
+  const theme = useTheme()
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y)
+  })
+  const books = useBooks()
+  const [readDays] = useReadDays()
+  const summary = useMemo(() => yearSummary(books, readDays, year), [books, readDays, year])
+  const { finished, pages, averageRating, favourites } = summary
+  const facts = factsOf(summary)
+
+  return (
+    <View style={[styles.flex, { backgroundColor: theme.surface }]}>
+      <TopBar
+        prominent
+        title={`Tu ${params.year}`}
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        scrollY={scrollY}
+      />
+      {finished === 0 ? (
+        <View style={styles.flex}>
+          <EmptyState icon="auto_stories" title={`Ningún libro terminado en ${params.year}`} />
+        </View>
+      ) : (
+        <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.content}>
+          <Section highlighted title="Lo que has leído">
+            <View style={styles.figures}>
+              <Figure centered value={NUMBER_FORMAT.format(finished)} label={finished === 1 ? 'libro' : 'libros'} />
+              <Figure centered value={NUMBER_FORMAT.format(pages)} label={pages === 1 ? 'página' : 'páginas'} />
+              <Figure
+                centered
+                icon="star"
+                value={averageRating === null ? '—' : tenths(averageRating)}
+                label="media"
+                accessibilityLabel={averageRating === null ? 'Sin puntuación media' : `Puntuación media, ${tenths(averageRating)} sobre 5`}
+              />
+            </View>
+          </Section>
+
+          {summary.months.some((count) => count > 0) ? (
+            <Section title="Mes a mes">
+              <Months summary={summary} />
+            </Section>
+          ) : null}
+
+          {facts.length > 0 ? (
+            <Section title="Para recordar">
+              <View style={styles.facts}>
+                {facts.map(({ label, value }) => (
+                  <View key={label} accessible>
+                    <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+                      {label}
+                    </Text>
+                    <Text variant="titleLarge">{value}</Text>
+                  </View>
+                ))}
+              </View>
+            </Section>
+          ) : null}
+
+          {favourites.length > 0 ? (
+            <View style={styles.favourites}>
+              <Text variant="titleLarge" accessibilityRole="header">
+                Tus mejor valorados
+              </Text>
+              <View style={styles.rows}>
+                {favourites.map((book) => (
+                  <BookRow
+                    key={book.id}
+                    book={book}
+                    meta={
+                      book.rating === null ? null : (
+                        <View accessible accessibilityLabel={ratingText(book.rating)} style={styles.rating}>
+                          <Icon name="star" size={16} filled color={theme.accent} />
+                          <Text variant="figure" color={theme.accent}>
+                            {tenths(book.rating)}
+                          </Text>
+                        </View>
+                      )
+                    }
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </Animated.ScrollView>
+      )}
+      <PageNavigationBar active="profile" />
+    </View>
+  )
+}
+
+/** Only what there is something to say about. */
+function factsOf({ bestMonth, months, author, longest, daysRead, longestStreak }: YearSummary): { label: string; value: string }[] {
+  return [
+    bestMonth === null ? null : { label: 'Tu mes más lector', value: `${monthName(bestMonth)}, ${plural(months[bestMonth] ?? 0, 'libro', 'libros')}` },
+    author && { label: 'A quien más leíste', value: `${author.name}, ${plural(author.books, 'libro', 'libros')}` },
+    longest?.pageCount ? { label: 'El más largo', value: `${longest.title}, ${plural(longest.pageCount, 'página', 'páginas')}` } : null,
+    daysRead > 0 ? { label: 'Días de lectura marcados', value: plural(daysRead, 'día', 'días') } : null,
+    longestStreak > 1 ? { label: 'Tu mejor racha', value: `${longestStreak} días seguidos` } : null,
+  ].filter((fact) => fact !== null)
+}
+
+const BAR_HEIGHT = 96
+
+/** A bar a month; the one read the most stands out. */
+function Months({ summary: { months, bestMonth } }: { summary: YearSummary }) {
+  const theme = useTheme()
+  const most = Math.max(...months)
+  const spoken = months.flatMap((count, month) => (count > 0 ? [`${monthName(month)}, ${count}`] : [])).join('; ')
+  return (
+    <View accessible accessibilityLabel={`Libros terminados cada mes: ${spoken}`} style={styles.months}>
+      {months.map((count, month) => (
+        <View key={month} style={styles.month}>
+          <Text variant="labelMedium" color={theme.onSurfaceVariant} maxFontSizeMultiplier={1.2}>
+            {count > 0 ? count : ' '}
+          </Text>
+          <View
+            style={[
+              styles.bar,
+              {
+                height: count > 0 ? Math.max(8, (count / most) * BAR_HEIGHT) : 2,
+                backgroundColor: count === 0 ? theme.outlineVariant : month === bestMonth ? theme.primary : theme.tonal,
+              },
+            ]}
+          />
+          <Text variant="labelMedium" color={theme.onSurfaceVariant} maxFontSizeMultiplier={1.2}>
+            {INITIALS[month]}
+          </Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.lg },
+  figures: { flexDirection: 'row', gap: spacing.sm },
+  months: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
+  month: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  bar: { alignSelf: 'stretch', borderRadius: radius.xs },
+  facts: { gap: spacing.md },
+  favourites: { gap: spacing.sm, paddingTop: spacing.sm },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  // The rows bring their own side padding.
+  rows: { marginHorizontal: -spacing.gutter },
+})

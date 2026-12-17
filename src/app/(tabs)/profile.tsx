@@ -2,21 +2,25 @@ import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Linking, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
 import { formatReadingDate, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
 import { GoalDialog } from '@/library/GoalDialog'
-import { useAppearance, useBooks, useCollectionList, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
+import { useAppearance, useBooks, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
 import { useHardcoverConnected } from '@/search/hardcover-auth'
+import { pickReminderTime, requestReminderPermission } from '@/library/reading-notifications'
+import { formatReminderTime, parseReminderTime, REMINDER_KEY } from '@/library/reminder'
 import { driveStatus } from '@/transfer/drive-backup'
 import { Button } from '@/ui/Button'
 import { ChoiceDialog } from '@/ui/ChoiceDialog'
+import { Dialog, dialogActions } from '@/ui/Dialog'
 import { Figure } from '@/ui/Figure'
 import { Icon, type IconName } from '@/ui/Icon'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Screen, useScreenScroll } from '@/ui/Screen'
+import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, tabular, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
@@ -47,7 +51,6 @@ function ProfileContent() {
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
   const hardcover = useHardcoverConnected()
-  const collections = useCollectionList()
   const [appearance, setAppearance] = useAppearance()
   const [choosingTheme, setChoosingTheme] = useState(false)
 
@@ -69,19 +72,7 @@ function ProfileContent() {
           detail="Los libros que has terminado"
           onPress={() => router.push('/history')}
         />
-        <Row icon="auto_stories" label="Series" detail="Tus sagas, juntas y en orden" onPress={() => router.push('/series')} />
-        <Row
-          icon="collections_bookmark"
-          label="Colecciones"
-          detail={
-            collections.length === 0
-              ? 'Agrupa tus libros a tu manera'
-              : collections.length === 1
-                ? '1 colección'
-                : `${collections.length} colecciones`
-          }
-          onPress={() => router.push('/collections')}
-        />
+        <ReminderRow />
         <Row
           icon="star"
           label="Hardcover"
@@ -143,6 +134,74 @@ function ProfileContent() {
         />
       </Section>
     </Animated.ScrollView>
+  )
+}
+
+/** The daily reminder: off until the reader picks an hour. */
+function ReminderRow() {
+  const settings = useSettings()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  const showSnackbar = useSnackbar()
+  const [asking, setAsking] = useState(false)
+  const time = parseReminderTime(settings.text(REMINDER_KEY))
+
+  const choose = async () => {
+    const picked = await pickReminderTime(time)
+    if (!picked) return
+    if (!(await requestReminderPermission())) {
+      showSnackbar('Readium no tiene permiso para avisarte.', {
+        label: 'Abrir ajustes',
+        onPress: () => {
+          Linking.openSettings().catch(() => {})
+        },
+      })
+      return
+    }
+    settings.setText(REMINDER_KEY, formatReminderTime(picked))
+  }
+
+  return (
+    <>
+      <Row
+        icon="notifications"
+        label="Recordatorio"
+        detail={time ? `Sobre las ${formatReminderTime(time)}, si ese día no has leído` : 'Un aviso al día para leer un rato'}
+        tone={time ? 'active' : undefined}
+        onPress={() => (time ? setAsking(true) : void choose())}
+      />
+      {asking ? (
+        <Dialog
+          title="Recordatorio"
+          supporting="Solo avisa los días que aún no has marcado como leídos."
+          onDismiss={() => setAsking(false)}
+        >
+          {(leave) => (
+            <View style={dialogActions}>
+              <Button
+                label="Quitar"
+                variant="text"
+                onPress={() =>
+                  leave(() => {
+                    setAsking(false)
+                    settings.clear(REMINDER_KEY)
+                  })
+                }
+              />
+              <Button
+                label="Cambiar la hora"
+                variant="text"
+                onPress={() =>
+                  leave(() => {
+                    setAsking(false)
+                    void choose()
+                  })
+                }
+              />
+            </View>
+          )}
+        </Dialog>
+      ) : null}
+    </>
   )
 }
 

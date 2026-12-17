@@ -178,12 +178,9 @@ export default function LibraryScreen() {
             <IconButton icon="close" accessibilityLabel="Dejar de elegir" onPress={librarySelection.clear} />
           </Animated.View>
         ) : (
-          <>
-            <IconButton icon="collections_bookmark" accessibilityLabel="Colecciones" onPress={() => router.push('/collections')} />
-            <View style={styles.add}>
-              <IconButton icon="add" variant="filled" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
-            </View>
-          </>
+          <View style={styles.add}>
+            <IconButton icon="add" variant="filled" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
+          </View>
         )
       }
       below={
@@ -203,6 +200,7 @@ export default function LibraryScreen() {
             books={visible}
             chosen={chosen}
             asGrid={asGrid}
+            groups={books.length > 0 && !choosing ? <GroupLinks /> : undefined}
             tools={
               // Nothing to find or sort on an empty shelf, unless a search is what emptied it.
               searching || counts[shelf] > 0 ? (
@@ -246,7 +244,6 @@ export default function LibraryScreen() {
                         ]}
                       />
                     ) : null}
-                    <FilterChip role="button" label="Series" selected={false} onPress={() => router.push('/series')} />
                     {mainTopics.map((value) => (
                       <FilterChip
                         key={value}
@@ -303,6 +300,17 @@ export default function LibraryScreen() {
   )
 }
 
+/** The other two ways to look at the library, whatever the shelf. */
+function GroupLinks() {
+  const router = useRouter()
+  return (
+    <View style={styles.groupLinks}>
+      <Button label="Series" variant="tonal" icon="auto_stories" onPress={() => router.push('/series')} style={styles.selectionAction} />
+      <Button label="Colecciones" variant="tonal" icon="collections_bookmark" onPress={() => router.push('/collections')} style={styles.selectionAction} />
+    </View>
+  )
+}
+
 /** Where the chosen books can go. */
 function SelectionBar() {
   const router = useRouter()
@@ -327,12 +335,14 @@ function ShelfList({
   books,
   chosen,
   asGrid,
+  groups,
   tools,
   empty,
 }: {
   books: Book[]
   chosen: readonly string[] | null
   asGrid: boolean
+  groups: ReactElement | undefined
   tools: ReactElement | undefined
   empty: ReactElement
 }) {
@@ -359,7 +369,12 @@ function ShelfList({
       keyboardDismissMode="on-drag"
       style={{ marginTop: -inset }}
       contentContainerStyle={[styles.list, { paddingTop: inset }]}
-      ListHeaderComponent={tools}
+      ListHeaderComponent={
+        <>
+          {groups}
+          {tools}
+        </>
+      }
       ListEmptyComponent={empty}
       renderItem={({ item, index }) => {
         const choice = {
@@ -392,6 +407,7 @@ const styles = StyleSheet.create({
   selectionBar: { gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, paddingBottom: spacing.sm },
   selectionActions: { flexDirection: 'row', gap: spacing.sm },
   selectionAction: { flex: 1, paddingHorizontal: spacing.sm },
+  groupLinks: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter },
   group: { paddingBottom: spacing.xs },
   tools: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter, paddingBottom: spacing.sm },
   // Runs off the edges, with room for the chips' 48dp touch targets.

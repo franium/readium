@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { fetchCatalogFacts, fetchNextVolume } from './catalog-facts.ts'
+import { fetchCatalogFacts, fetchMissingVolumes, fetchNextVolume } from './catalog-facts.ts'
 
 const doc = {
   key: '/works/OL1W',
@@ -93,5 +93,25 @@ describe('fetchNextVolume', () => {
   })
   it('returns null after the last volume', async () => {
     assert.equal(await fetchNextVolume('OL9L', 3, fake([() => volumes]).getJson), null)
+  })
+})
+
+describe('fetchMissingVolumes', () => {
+  const work = (n: number, position: string, key = ['OL9L'], positions = [position]) => ({
+    key: `/works/OL${n}W`, title: `Title ${n}`, author_name: ['P'], series_key: key, series_position: positions,
+  })
+  it('lists the volumes not owned, in order, and looks up only the first ones', async () => {
+    const { urls, getJson } = fake([
+      () => ({ docs: [work(5, '5'), work(1, '1'), work(3, '3'), work(33, '3'), work(2, '2'), work(9, '2.5'), work(8, '1-3'), work(7, '4', ['OL1L', 'OL9L'], ['9', '4'])] }),
+      () => ({ entries: [{ title: 'Dos', languages: [{ key: '/languages/spa' }] }] }),
+      () => ({ entries: [] }),
+    ])
+    const { total, volumes } = await fetchMissingVolumes('OL9L', [1], getJson, 2)
+    assert.equal(total, 4)
+    assert.deepEqual(volumes.map(({ position, book }) => [position, book.id, book.title]), [[2, 'ol:OL2W', 'Dos'], [3, 'ol:OL3W', 'Title 3']])
+    assert.equal(urls.length, 3)
+  })
+  it('finds nothing missing in a whole series', async () => {
+    assert.deepEqual(await fetchMissingVolumes('OL9L', [1], fake([() => ({ docs: [work(1, '1')] })]).getJson, 5), { total: 0, volumes: [] })
   })
 })

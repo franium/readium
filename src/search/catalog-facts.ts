@@ -74,14 +74,10 @@ export async function fetchCatalogFacts(
 
 type Edition = { title?: string; languages?: { key?: string }[]; covers?: number[]; isbn_13?: string[]; number_of_pages?: number }
 
-/** The volume that follows `position` in a series, in Spanish when there is such an edition; null after the last. */
-export async function fetchNextVolume(seriesKey: string, position: number, getJson: GetJson): Promise<BookInfo | null> {
-  const next = (await searchDocs(getJson, `series_key:${seriesKey}`, 100))
-    .map((doc) => ({ doc, at: positionOf(doc.series_position?.[0]) }))
-    .filter(({ at }) => at !== null && at > position && at <= position + 1)
-    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))[0]?.doc
-  const workId = next?.key?.split('/').pop()
-  if (!next?.title || !workId) return null
+/** The work as a book, in its Spanish edition when there is one. */
+async function inSpanish(doc: Doc, getJson: GetJson): Promise<BookInfo | null> {
+  const workId = doc.key?.split('/').pop()
+  if (!doc.title || !workId) return null
   const body = (await getJson(`${HOST}/works/${workId}/editions.json?limit=100`)) as { entries?: Edition[] } | null
   const spanish = (body?.entries ?? []).filter((e) => e.title && e.languages?.some((l) => l.key === '/languages/spa'))
   const cover = (edition: Edition | undefined) => edition?.covers?.find((id) => id > 0)
@@ -89,12 +85,55 @@ export async function fetchNextVolume(seriesKey: string, position: number, getJs
   const coverId = cover(edition) ?? (body?.entries ?? []).map(cover).find((id) => id !== undefined)
   return {
     id: `ol:${workId}`,
-    title: edition?.title ?? next.title,
-    authors: next.author_name?.slice(0, 1) ?? [],
+    title: edition?.title ?? doc.title,
+    authors: doc.author_name?.slice(0, 1) ?? [],
     publishedYear: null,
     pageCount: edition?.number_of_pages ?? null,
     description: null,
     coverUrl: coverId ? `https://covers.openlibrary.org/b/id/${coverId}-M.jpg` : null,
     isbn: toIsbn13(edition?.isbn_13?.[0]),
   }
+}
+
+/** The volume that follows `position` in a series, in Spanish when there is such an edition; null after the last. */
+export async function fetchNextVolume(seriesKey: string, position: number, getJson: GetJson): Promise<BookInfo | null> {
+  const next = (await searchDocs(getJson, `series_key:${seriesKey}`, 100))
+    .map((doc) => ({ doc, at: positionOf(doc.series_position?.[0]) }))
+    .filter(({ at }) => at !== null && at > position && at <= position + 1)
+    .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))[0]?.doc
+  return next ? inSpanish(next, getJson) : null
+}
+
+export type MissingVolumes = {
+  /** Every whole-numbered volume the reader does not have, as far as Open Library knows. */
+  total: number
+  /** The first of them, in reading order. */
+  volumes: { position: number; book: BookInfo }[]
+}
+
+/** The place of a work in one series: works in two sagas name both. Stories in between and omnibuses do not count. */
+function volumeIn(doc: Doc, seriesKey: string): number | null {
+  const index = Math.max(0, doc.series_key?.indexOf(seriesKey) ?? 0)
+  const text = doc.series_position?.[index]?.trim() ?? ''
+  return /^[1-9]\d*$/.test(text) ? Number(text) : null
+}
+
+/** The volumes of a series that are not among the `owned` ones; only the first `limit` are looked up in full. */
+export async function fetchMissingVolumes(
+  seriesKey: string,
+  owned: readonly number[],
+  getJson: GetJson,
+  limit: number,
+): Promise<MissingVolumes> {
+  const missing = new Map<number, Doc>()
+  for (const doc of await searchDocs(getJson, `series_key:${seriesKey}`, 100)) {
+    const position = volumeIn(doc, seriesKey)
+    // Works are often duplicated: the first one is the most relevant.
+    if (position !== null && doc.title && doc.key && !owned.includes(position) && !missing.has(position)) missing.set(position, doc)
+  }
+  const inOrder = [...missing].sort(([a], [b]) => a - b)
+  const volumes = await Promise.all(
+    inOrder.slice(0, limit).map(async ([position, doc]) => ({ position, book: await inSpanish(doc, getJson) })),
+  )
+  return { total: inOrder.length, volumes: volumes.flatMap(({ position, book }) => (book ? [{ position, book }] : [])) }
 }

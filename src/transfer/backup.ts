@@ -1,4 +1,4 @@
-import { isValidGoal, isValidRating, SHELVES, type Book, type PageNote, type PastRead, type Shelf } from '../library/book.ts'
+import { isValidGoal, isValidRating, SHELVES, type Book, type PageNote, type PastRead, type Quote, type Shelf } from '../library/book.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
 import { isSeries } from '../library/series.ts'
 import type { Profile, SettingsStore } from '../library/settings-store.ts'
@@ -7,7 +7,7 @@ import { isTopic } from '../library/topics.ts'
 const FORMAT = 'readium-backup'
 /**
  * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
- * series, topics and daily pages came later as optional fields, so the app versions that do not know them still
+ * series, topics, daily pages and quotes came later as optional fields, so the app versions that do not know them still
  * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
@@ -106,6 +106,7 @@ function toBook(raw: unknown, index: number): Book {
   if (!(b.series === undefined || b.series === null || isSeries(b.series))) fail('series')
   if (!(b.topics === undefined || Array.isArray(b.topics))) fail('topics')
   if (!(b.pageLog === undefined || (Array.isArray(b.pageLog) && b.pageLog.every(isPageNote)))) fail('pageLog')
+  if (!(b.quotes === undefined || (Array.isArray(b.quotes) && b.quotes.every(isQuote)))) fail('quotes')
   const series = b.series as Book['series']
 
   // Rebuild the record so unknown fields never reach storage.
@@ -135,6 +136,9 @@ function toBook(raw: unknown, index: number): Book {
     ...(b.pageLog !== undefined && {
       pageLog: (b.pageLog as PageNote[]).map(({ at, from, to }) => ({ at, from, to })),
     }),
+    ...(b.quotes !== undefined && {
+      quotes: (b.quotes as Quote[]).map(({ id, text, page }) => ({ id, text, page })),
+    }),
     ...(b.droppedAt !== undefined && { droppedAt: b.droppedAt as number }),
     ...(series !== undefined && {
       series: series && { name: series.name, position: series.position, ...(series.key && { key: series.key }) },
@@ -158,6 +162,12 @@ function isPageNote(v: unknown): v is PageNote {
   if (typeof v !== 'object' || v === null) return false
   const { at, from, to } = v as Json
   return isNumber(at) && isNumber(from) && isNumber(to)
+}
+
+function isQuote(v: unknown): v is Quote {
+  if (typeof v !== 'object' || v === null) return false
+  const { id, text, page } = v as Json
+  return isString(id) && id !== '' && isString(text) && orNull(isNumber)(page)
 }
 
 function toGoals(raw: unknown): Goals {

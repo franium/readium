@@ -14,6 +14,7 @@ import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_L
 import { SeriesSection, TopicsSection } from '@/library/BookClassification'
 import { CollectionsSection } from '@/library/BookCollections'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
+import { QuotesSection } from '@/library/BookQuotes'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { titleInSeries, volumeLabel } from '@/library/series'
@@ -203,6 +204,7 @@ export default function BookScreen() {
               <SeriesSection key={`series-${saved.id}`} book={saved} />
               <TopicsSection key={`topics-${saved.id}`} book={saved} />
               <CollectionsSection bookId={saved.id} />
+              <QuotesSection book={saved} />
               <Section title="Notas privadas">
                 <Notes book={saved} />
               </Section>
@@ -246,7 +248,7 @@ function Notes({ book }: { book: Book }) {
       onBlur={save}
       multiline
       maxLength={NOTES_MAX_LENGTH}
-      placeholder="Lo que quieras recordar: citas, ideas, tu reseña. Solo las ves tú."
+      placeholder="Lo que quieras recordar: ideas, impresiones, tu reseña. Solo las ves tú."
       placeholderTextColor={theme.onSurfaceVariant}
       accessibilityLabel="Notas privadas"
       selectionColor={theme.primary}

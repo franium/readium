@@ -49,6 +49,8 @@ export type Book = BookInfo & {
   isbn: string | null
   /** Pages read on each day a page was noted, oldest first; absent until the first one. */
   pageLog?: PageNote[]
+  /** Passages the reader copied, in the order they were added; absent until the first one. */
+  quotes?: Quote[]
   /** When the reader left it unfinished (Dejados). */
   droppedAt?: number
   /** Absent until known; null when the reader says it has none. */
@@ -63,6 +65,9 @@ export type PastRead = { startedAt: number | null; finishedAt: number; finishedY
 
 /** One day's reading: the page it began on and the one it reached. */
 export type PageNote = { at: number; from: number; to: number }
+
+/** A passage of the book; `page` is null when the reader did not say. */
+export type Quote = { id: string; text: string; page: number | null }
 
 export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
   return {
@@ -407,6 +412,24 @@ export function setNotes(book: Book, notes: string, now: number): Book {
   const trimmed = notes.trim()
   if (trimmed.length > NOTES_MAX_LENGTH) throw new RangeError(`Notes cannot exceed ${NOTES_MAX_LENGTH} characters`)
   return { ...book, notes: trimmed === '' ? null : trimmed, updatedAt: now }
+}
+
+export const QUOTE_MAX_LENGTH = 2000
+
+/** Adds a quote, or replaces the one with the same id. */
+export function saveQuote(book: Book, quote: Quote, now: number): Book {
+  const text = quote.text.trim()
+  if (text === '' || text.length > QUOTE_MAX_LENGTH) throw new RangeError(`A quote has 1 to ${QUOTE_MAX_LENGTH} characters`)
+  if (quote.page !== null && (!Number.isInteger(quote.page) || quote.page < 1)) throw new RangeError(`Invalid page ${quote.page}`)
+  const saved = { id: quote.id, text, page: quote.page }
+  const quotes = book.quotes ?? []
+  const known = quotes.some(({ id }) => id === quote.id)
+  return { ...book, quotes: known ? quotes.map((q) => (q.id === quote.id ? saved : q)) : [...quotes, saved], updatedAt: now }
+}
+
+/** Leaves an empty list behind, which says they were removed here. */
+export function removeQuote(book: Book, id: string, now: number): Book {
+  return { ...book, quotes: (book.quotes ?? []).filter((quote) => quote.id !== id), updatedAt: now }
 }
 
 export type BookSort = 'date' | 'title' | 'author' | 'rating'

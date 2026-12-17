@@ -8,7 +8,7 @@ import { useFinishBook } from '@/library/FinishCelebration'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useBackupTimes, useBooks, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
 import { NextInSeries } from '@/library/NextInSeries'
-import { dayKey, monthLead, monthSummary, readingWeek, type MonthSummary } from '@/library/month'
+import { dayKey, monthLead, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
 import { BookProgress, PageSheet } from '@/library/PageProgress'
 import { WeekStrip } from '@/library/WeekStrip'
 import { backupReminderDue } from '@/transfer/backup'
@@ -351,6 +351,8 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
   const theme = useTheme()
   const { month, pages, previousMonth, previous } = summary
   const { days, streak } = readingWeek(readDays, now)
+  // Said on the day it is reached, not again the next morning.
+  const cheer = days.some((day) => day.when === 'today' && day.read) ? streakCheer(streak) : null
   return (
     <View style={[styles.month, { backgroundColor: theme.surfaceContainerLow }]}>
       <View style={styles.monthHeader}>
@@ -364,6 +366,13 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
         ) : null}
       </View>
       <WeekStrip days={days} onToggle={(date, read) => setDayRead(dayKey(date), read)} />
+      {cheer ? (
+        <Animated.View entering={enterUp()}>
+          <Text variant="titleLarge" color={theme.accent} accessibilityLiveRegion="polite">
+            {cheer}
+          </Text>
+        </Animated.View>
+      ) : null}
       <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
         {monthLead(summary)}
         {pages > 0 ? (
@@ -480,6 +489,15 @@ function YearCard({
           icon="flag"
           onPress={() => setEditing(true)}
           style={[styles.alignStart, undated > 0 && styles.textAction]}
+        />
+      ) : null}
+      {read > 0 ? (
+        <Button
+          label={`Ver tu ${year} en resumen`}
+          variant="text"
+          icon="auto_stories"
+          onPress={() => router.push({ pathname: '/year/[year]', params: { year: String(year) } })}
+          style={[styles.alignStart, styles.textAction]}
         />
       ) : null}
       {editing ? (

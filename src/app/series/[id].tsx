@@ -4,6 +4,7 @@ import { BackHandler, StyleSheet, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { GroupDetail } from '@/library/GroupDetail'
 import { useBooks, useLibrary } from '@/library/LibraryProvider'
+import { MissingInSeries } from '@/library/MissingInSeries'
 import { SERIES_NAME_MAX, seriesGroups, seriesId } from '@/library/series'
 import { SeriesOrder } from '@/library/SeriesOrder'
 import { Button } from '@/ui/Button'
@@ -82,6 +83,7 @@ export default function SeriesScreen() {
           books={group.books}
           onBack={goBack}
           onAdd={() => router.push({ pathname: '/series-books', params: { name: group.name } })}
+          suggestions={group.key ? <MissingInSeries key={group.key} group={group} seriesKey={group.key} /> : null}
           actions={
             <>
               {canOrder ? <Button label="Cambiar el orden" variant="text" icon="swap_vert" onPress={() => showOrder(true)} /> : null}

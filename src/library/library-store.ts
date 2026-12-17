@@ -3,6 +3,8 @@ import {
   moveToShelf,
   newBook,
   rateBook,
+  removeQuote,
+  saveQuote,
   setCurrentPage,
   setFinishedAt,
   setFinishedYear,
@@ -12,6 +14,7 @@ import {
   withMissingDetails,
   type Book,
   type BookInfo,
+  type Quote,
   type Shelf,
 } from './book.ts'
 import { seriesId, withCatalogFacts, withOrder, withSeries, type CatalogFacts, type Series } from './series.ts'
@@ -157,6 +160,13 @@ export function createLibraryStore(
     setNotes(id: string, notes: string) {
       update(id, (book) => ((book.notes ?? '') === notes.trim() ? book : setNotes(book, notes, clock())))
     },
+    /** Adds a quote, or changes the one with its id. */
+    saveQuote(id: string, quote: Quote) {
+      update(id, (book) => saveQuote(book, quote, clock()))
+    },
+    removeQuote(id: string, quoteId: string) {
+      update(id, (book) => removeQuote(book, quoteId, clock()))
+    },
     /** Fills empty catalogue fields (cover, synopsis...) from a search result; not a user edit. */
     fillDetails(id: string, info: BookInfo): boolean {
       const current = books.get(id)
@@ -222,9 +232,9 @@ export function createLibraryStore(
         if (!current) added += 1
         else if (book.updatedAt > current.updatedAt) updated += 1
         else continue
-        // Imports and older backups know nothing of series, topics and daily pages: keep the ones here.
-        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog } = book
-        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }) }
+        // Imports and older backups know nothing of series, topics, daily pages and quotes: keep the ones here.
+        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog, quotes = current?.quotes } = book
+        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }), ...(quotes && { quotes }) }
         next.set(book.id, merged)
         pendingRemovals.delete(book.id)
         changed.push(merged)

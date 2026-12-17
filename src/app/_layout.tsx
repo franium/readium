@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { FinishProvider } from '@/library/FinishCelebration'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
+import { ReadingReminder } from '@/library/ReadingReminder'
 import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
 import { OverlayProvider } from '@/ui/Overlay'
@@ -70,6 +71,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <ClassifyLibrary />
       <DriveAutoBackup />
+      <ReadingReminder />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -91,6 +93,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="series/[id]" />
         <Stack.Screen name="series-books" />
         <Stack.Screen name="history" />
+        <Stack.Screen name="year/[year]" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="backup" />
         <Stack.Screen name="goodreads-import" />

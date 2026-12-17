@@ -363,3 +363,22 @@ describe('series and topics', () => {
     assert.deepEqual([store.get('v1')?.series, store.get('v1')?.topics], [facts.series, facts.topics])
   })
 })
+
+describe('quotes', () => {
+  it('adds, changes and removes them, and keeps them through a re-read and an old backup', () => {
+    const store = createLibraryStore(fakePort(), () => 100)
+    store.add(info, 'reading')
+    const bare = store.get('v1') as Book
+    store.saveQuote('v1', { id: 'a', text: '  Uno ', page: 3 })
+    store.saveQuote('v1', { id: 'b', text: 'Dos', page: null })
+    store.saveQuote('v1', { id: 'a', text: 'Uno más', page: 4 })
+    assert.deepEqual(store.get('v1')?.quotes, [{ id: 'a', text: 'Uno más', page: 4 }, { id: 'b', text: 'Dos', page: null }])
+    store.move('v1', 'read')
+    store.move('v1', 'reading')
+    store.merge([{ ...bare, updatedAt: 9999 }])
+    assert.equal(store.get('v1')?.quotes?.length, 2)
+    store.removeQuote('v1', 'a')
+    assert.deepEqual(store.get('v1')?.quotes?.map((q) => q.id), ['b'])
+    assert.throws(() => store.saveQuote('v1', { id: 'c', text: ' ', page: null }), RangeError)
+  })
+})

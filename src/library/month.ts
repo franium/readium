@@ -109,3 +109,18 @@ export function readingWeek(readDays: readonly string[], now: number): ReadingWe
   while (isRead(-last - streak)) streak += 1
   return { days, streak }
 }
+
+const CHEERS: Record<number, string> = {
+  3: 'Tres días seguidos. Así empieza un hábito.',
+  7: 'Una semana entera leyendo.',
+  14: 'Dos semanas sin soltar el libro.',
+  30: 'Un mes leyendo cada día.',
+  50: 'Cincuenta días entre páginas.',
+  365: 'Un año entero leyendo cada día.',
+}
+
+/** A word on the days of a streak worth one; the rest pass in silence. */
+export function streakCheer(streak: number): string | null {
+  if (CHEERS[streak]) return CHEERS[streak]
+  return streak > 0 && streak % 100 === 0 ? `${streak} días seguidos. Ya es parte de ti.` : null
+}

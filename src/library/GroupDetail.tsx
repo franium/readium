@@ -31,12 +31,14 @@ type Props = {
   books: readonly Book[]
   onBack: () => void
   onAdd: () => void
+  /** Right under its books, such as the volumes still missing. */
+  suggestions?: ReactNode
   /** What else can be done with the group, under its books. */
   actions: ReactNode
 }
 
 /** The page of a series or a collection: how far the reader is, what comes next, and its books. */
-export function GroupDetail({ kind, name, books, onBack, onAdd, actions }: Props) {
+export function GroupDetail({ kind, name, books, onBack, onAdd, suggestions, actions }: Props) {
   const theme = useTheme()
   const scrollY = useSharedValue(0)
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -77,7 +79,12 @@ export function GroupDetail({ kind, name, books, onBack, onAdd, actions }: Props
           <EmptyState icon={icon} title="Aún no tiene libros" body="Pulsa Añadir libro para elegirlos de tu biblioteca." />
         }
         renderItem={({ item }) => <VolumeCard book={item} numbered={kind === 'series'} />}
-        ListFooterComponent={<View style={styles.actions}>{actions}</View>}
+        ListFooterComponent={
+          <>
+            {suggestions}
+            <View style={styles.actions}>{actions}</View>
+          </>
+        }
       />
       <PageNavigationBar active="library" />
     </View>

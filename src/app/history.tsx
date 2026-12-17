@@ -92,7 +92,22 @@ export default function HistoryScreen() {
           onScroll={onScroll}
           scrollEventThrottle={16}
           contentContainerStyle={styles.content}
-          ListHeaderComponent={entries.length > 0 ? <Balance year={year} entries={entries} /> : undefined}
+          ListHeaderComponent={
+            entries.length > 0 ? (
+              <>
+                <Balance year={year} entries={entries} />
+                {year !== null ? (
+                  <Button
+                    label={`Ver tu ${year} en resumen`}
+                    variant="text"
+                    icon="auto_stories"
+                    onPress={() => router.push({ pathname: '/year/[year]', params: { year: String(year) } })}
+                    style={styles.summary}
+                  />
+                ) : null}
+              </>
+            ) : undefined
+          }
           ListEmptyComponent={
             entries.length > 0 ? (
               <EmptyState
@@ -237,6 +252,8 @@ const styles = StyleSheet.create({
   chips: { alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.gutter, paddingVertical: spacing.sm },
   periods: { flexDirection: 'row', gap: spacing.sm },
   content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl, gap: spacing.md },
+  // The button's own padding would push its label in from the gutter.
+  summary: { alignSelf: 'flex-start', marginLeft: -spacing.md, marginTop: spacing.sm },
   figures: { flexDirection: 'row', gap: spacing.sm },
   divider: { width: 1, opacity: 0.2 },
   // Large system text sends the subtotal to its own line.

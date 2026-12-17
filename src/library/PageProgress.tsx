@@ -8,7 +8,8 @@ import { Slider } from '@/ui/Slider'
 import { Text } from '@/ui/Text'
 import { radius, spacing, tabular, typescale, useTheme } from '@/ui/theme'
 import { readingProgress, type Book } from './book'
-import { useLibrary } from './LibraryProvider'
+import { useLibrary, useSettings } from './LibraryProvider'
+import { dayKey } from './month'
 
 const percent = (page: number, pageCount: number) => Math.round((page / pageCount) * 100)
 
@@ -48,6 +49,7 @@ export function BookProgress({ book, color, trackColor, compact = false }: BookP
 export function PageSheet({ book, onClose }: { book: Book; onClose: () => void }) {
   const theme = useTheme()
   const library = useLibrary()
+  const settings = useSettings()
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const [text, setText] = useState(book.currentPage === null ? '' : String(book.currentPage))
   const [missing, setMissing] = useState(false)
@@ -61,6 +63,8 @@ export function PageSheet({ book, onClose }: { book: Book; onClose: () => void }
     if (tooFar) return
     leave(() => {
       library.setCurrentPage(book.id, page)
+      // Going forward is reading; going back only corrects the page.
+      if (page > (book.currentPage ?? 0)) settings.setDayRead(dayKey(Date.now()), true)
       haptic.confirm()
       onClose()
     })

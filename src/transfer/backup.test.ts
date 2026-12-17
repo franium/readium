@@ -203,6 +203,14 @@ describe('series, topics and unfinished books in backups', () => {
       assert.throws(() => parseBackup(text), BackupError)
     }
   })
+  it('keeps the quotes, and rejects broken ones', () => {
+    const quotes = [{ id: 'q1', text: 'El miedo mata la mente.', page: 12 }, { id: 'q2', text: 'Otra', page: null }]
+    assert.deepEqual(parseBackup(serializeBackup([{ ...book, quotes }], NOW)).books[0]?.quotes, quotes)
+    for (const broken of ['x', [{ id: 'q1' }], [null], [{ id: '', text: 'x', page: null }]]) {
+      const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [{ ...book, quotes: broken }] })
+      assert.throws(() => parseBackup(text), BackupError)
+    }
+  })
 })
 
 describe('days read in backups', () => {
