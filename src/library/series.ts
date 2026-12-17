@@ -93,10 +93,14 @@ export function seriesGroups(books: readonly Book[]): SeriesGroup[] {
 }
 
 /**
- * Whether the reader follows the series: more than one book of it, or one already opened. The rest
- * were found on their own, from a single book waiting on "Por leer".
+ * Where the reader is with a series: `waiting`, found on its own from a single book on "Por leer";
+ * `upToDate`, with every book of it in the library read; or `following`, anywhere in between.
  */
-export const isFollowed = ({ books }: { books: readonly Book[] }): boolean => books.length > 1 || books.some((b) => b.shelf !== 'want' || b.pastReads.length > 0)
+export function seriesStage({ books }: { books: readonly Book[] }): 'following' | 'waiting' | 'upToDate' {
+  if (books.every((b) => b.shelf === 'read')) return 'upToDate'
+  const [only, ...others] = books
+  return others.length === 0 && only?.shelf === 'want' && only.pastReads.length === 0 ? 'waiting' : 'following'
+}
 
 export type SeriesProgress = {
   id: string

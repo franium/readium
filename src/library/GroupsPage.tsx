@@ -16,7 +16,7 @@ import { BookGroupRow } from './BookGroupRow'
 import { CollectionNameDialog } from './CollectionNameDialog'
 import { groupSummary } from './group'
 import { useBooks, useCollectionList } from './LibraryProvider'
-import { isFollowed, SERIES_NAME_MAX, seriesGroups, seriesId } from './series'
+import { SERIES_NAME_MAX, seriesGroups, seriesId, seriesStage } from './series'
 
 export type GroupsView = 'series' | 'collections'
 
@@ -38,6 +38,13 @@ const VIEWS = {
       'Los que quieres releer, los del verano… Pulsa Nueva para crear la primera. Un libro puede estar en varias colecciones sin salir de su estante.',
   },
 } as const
+
+/** The parts of the list of series, in order. */
+const STAGES = [
+  { stage: 'following', heading: 'Las que sigues' },
+  { stage: 'waiting', heading: 'Por empezar' },
+  { stage: 'upToDate', heading: 'Al día' },
+] as const
 
 type Group = { id: string; name: string; books: readonly Book[]; covers: readonly Book[] }
 
@@ -67,12 +74,13 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
     })
   }, [view, series, books, collections])
 
-  // Two lists in one: a heading is a row too. With only one kind of series there is nothing to part.
+  // Several lists in one: a heading is a row too. With only one kind of series there is nothing to part.
   const rows = useMemo((): (Group | { heading: string })[] => {
-    const followed = groups.filter(isFollowed)
-    const waiting = groups.filter((group) => !isFollowed(group))
-    if (view !== 'series' || followed.length === 0 || waiting.length === 0) return groups
-    return [{ heading: 'Las que sigues' }, ...followed, { heading: 'Por empezar' }, ...waiting]
+    if (view !== 'series') return groups
+    const parts = STAGES.map(({ stage, heading }) => ({ heading, inside: groups.filter((group) => seriesStage(group) === stage) })).filter(
+      ({ inside }) => inside.length > 0,
+    )
+    return parts.length < 2 ? groups : parts.flatMap(({ heading, inside }) => [{ heading }, ...inside])
   }, [view, groups])
 
   const open = (id: string) =>

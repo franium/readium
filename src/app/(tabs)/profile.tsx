@@ -238,7 +238,7 @@ function Reader({ books }: { books: Book[] }) {
         </Text>
         {since ? (
           <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-            Tu biblioteca, desde {since}
+            Guardando lecturas desde {since}
           </Text>
         ) : null}
       </View>

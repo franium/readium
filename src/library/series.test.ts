@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { newBook, type Book } from './book.ts'
-import { bareTitle, CATALOG_VERSION, isFollowed, positionChoices, respelledSeries, seriesFromTitle, seriesGroups, seriesId, seriesProgress, withCatalogFacts, type Series } from './series.ts'
+import { bareTitle, CATALOG_VERSION, positionChoices, respelledSeries, seriesFromTitle, seriesGroups, seriesId, seriesProgress, seriesStage, withCatalogFacts, type Series } from './series.ts'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 11, 17, 12).getTime()
@@ -141,12 +141,16 @@ describe('withCatalogFacts', () => {
   it('gives every series an id that ignores how it is written', () => assert.equal(seriesId(' Canción de Hielo '), 'cancion de hielo'))
 })
 
-describe('isFollowed', () => {
-  const followed = (...books: Book[]) => isFollowed({ books })
-  it('leaves out only a single book waiting to be read', () => {
-    assert.equal(followed(book('a', vol(1))), false)
-    assert.equal(followed(book('a', vol(1)), book('b', vol(2))), true)
-    for (const shelf of ['reading', 'read', 'dropped'] as const) assert.equal(followed(book('a', vol(1), { shelf })), true)
-    assert.equal(followed(book('a', vol(1), { pastReads: [{ startedAt: null, finishedAt: 1 }] })), true)
+describe('seriesStage', () => {
+  const stage = (...books: Book[]) => seriesStage({ books })
+  it('waits only with a single book not read yet', () => {
+    assert.equal(stage(book('a', vol(1))), 'waiting')
+    assert.equal(stage(book('a', vol(1)), book('b', vol(2))), 'following')
+    for (const shelf of ['reading', 'dropped'] as const) assert.equal(stage(book('a', vol(1), { shelf })), 'following')
+    assert.equal(stage(book('a', vol(1), { pastReads: [{ startedAt: null, finishedAt: 1 }] })), 'following')
+  })
+  it('is up to date with all its books read, until another comes', () => {
+    assert.equal(stage(book('a', vol(1), read), book('b', vol(2), read)), 'upToDate')
+    assert.equal(stage(book('a', vol(1), read), book('b', vol(2), read), book('c', vol(3))), 'following')
   })
 })
