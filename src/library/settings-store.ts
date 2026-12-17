@@ -18,7 +18,11 @@ export const BACKUP_SNOOZE_KEY = 'backup:reminderSnoozedAt'
 /** Light, dark, or whatever the phone uses. */
 export type Appearance = 'auto' | 'light' | 'dark'
 
+/** How Biblioteca shows its shelves: covers, or rows with author and year. */
+export type LibraryView = 'grid' | 'list'
+
 const APPEARANCE_KEY = 'appearance'
+const LIBRARY_VIEW_KEY = 'library:view'
 const READER_NAME_KEY = 'reader:name'
 const READER_PHOTO_KEY = 'reader:photo'
 
@@ -137,6 +141,8 @@ export function createSettingsStore(
       const value = values.get(APPEARANCE_KEY)
       return value === 'light' || value === 'dark' ? value : 'auto'
     },
+    libraryView: (): LibraryView => (values.get(LIBRARY_VIEW_KEY) === 'list' ? 'list' : 'grid'),
+    setLibraryView: (view: LibraryView) => setText(LIBRARY_VIEW_KEY, view),
     /** Every text stored under keys that start with `prefix`. */
     textsWithPrefix: (prefix: string): string[] =>
       [...values].filter(([key]) => key.startsWith(prefix)).map(([, value]) => value),

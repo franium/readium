@@ -12,12 +12,13 @@ import { useHardcoverStatus } from '@/search/hardcover-auth'
 import { driveStatus } from '@/transfer/drive-backup'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
+import { Figure } from '@/ui/Figure'
 import { Icon, type IconName } from '@/ui/Icon'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
-import { fontFamily, radius, spacing, useTheme } from '@/ui/theme'
+import { radius, spacing, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
 
 const REPOSITORY = 'https://github.com/franium/readium'
@@ -173,23 +174,9 @@ function Figures({ books }: { books: Book[] }) {
   const { finished, pages, fiveStars } = useMemo(() => readerStats(books), [books])
   return (
     <View style={[styles.figures, { borderColor: theme.outlineVariant }]}>
-      <Figure value={finished} label={finished === 1 ? 'libro leído' : 'libros leídos'} />
-      <Figure value={pages} label={pages === 1 ? 'página' : 'páginas'} />
-      <Figure value={fiveStars} label="con 5 estrellas" />
-    </View>
-  )
-}
-
-function Figure({ value, label }: { value: number; label: string }) {
-  const theme = useTheme()
-  return (
-    <View accessible style={styles.flex}>
-      <Text variant="headlineSmall" color={theme.primary} style={styles.figure}>
-        {NUMBER_FORMAT.format(value)}
-      </Text>
-      <Text variant="bodySmall" color={theme.onSurfaceVariant}>
-        {label}
-      </Text>
+      <Figure value={NUMBER_FORMAT.format(finished)} label={finished === 1 ? 'libro leído' : 'libros leídos'} />
+      <Figure value={NUMBER_FORMAT.format(pages)} label={pages === 1 ? 'página' : 'páginas'} />
+      <Figure value={NUMBER_FORMAT.format(fiveStars)} label="con 5 estrellas" />
     </View>
   )
 }
@@ -294,7 +281,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  figure: { fontFamily: fontFamily.bold },
   goal: { borderRadius: radius.lg, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
   goalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   goalFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

@@ -163,25 +163,16 @@ describe('homeSummary', () => {
   })
 })
 
-describe('homeSummary, this month and the waiting list', () => {
+describe('homeSummary, the waiting list', () => {
   const now = new Date(2026, 11, 17, 12).getTime()
 
-  it('counts the readings finished this month, re-reads included, but not those dated only by year', () => {
+  it('counts readings dated only by year in their year', () => {
+    const finishedAt = new Date(2026, 0, 1, 12).getTime()
     const books = [
-      book('a', 'read', { finishedAt: new Date(2026, 11, 1, 9).getTime() }),
-      book('b', 'read', { finishedAt: new Date(2026, 10, 30, 23).getTime() }),
-      book('c', 'read', { finishedAt: new Date(2025, 11, 5).getTime() }),
-      book('d', 'reading', { pastReads: [{ startedAt: null, finishedAt: new Date(2026, 11, 3).getTime() }] }),
+      book('y', 'read', { finishedAt, finishedYearOnly: true }),
+      book('p', 'reading', { pastReads: [{ startedAt: null, finishedAt, finishedYearOnly: true }] }),
     ]
-    assert.equal(homeSummary(books, now).readThisMonth, 2)
-    const january = new Date(2026, 0, 20).getTime()
-    const yearOnly = book('y', 'read', { finishedAt: new Date(2026, 0, 1, 12).getTime(), finishedYearOnly: true })
-    const pastYearOnly = book('p', 'reading', {
-      pastReads: [{ startedAt: null, finishedAt: new Date(2026, 0, 1, 12).getTime(), finishedYearOnly: true }],
-    })
-    const summary = homeSummary([yearOnly, pastYearOnly], january)
-    assert.equal(summary.readThisMonth, 0)
-    assert.equal(summary.readThisYear, 2)
+    assert.equal(homeSummary(books, now).readThisYear, 2)
   })
 
   it('lists the books waiting, oldest first and at most 10, while something is being read', () => {

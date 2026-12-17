@@ -1,10 +1,10 @@
 import { StyleSheet, View } from 'react-native'
 import { Cover } from '@/ui/Cover'
-import { Icon } from '@/ui/Icon'
 import { PressableScale } from '@/ui/PressableScale'
 import { RatingStars } from '@/ui/RatingStars'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
+import { Tick } from '@/ui/Tick'
 import { authorsLine, type Book } from './book'
 
 type Props = {
@@ -48,11 +48,7 @@ export function BookCheckRow({ book, checked, onToggle, detail }: Props) {
           </View>
         ) : null}
       </View>
-      {checked ? (
-        <Icon name="check_circle" size={28} color={theme.primary} filled />
-      ) : (
-        <View style={[styles.unchecked, { borderColor: theme.outline }]} />
-      )}
+      <Tick checked={checked} />
     </PressableScale>
   )
 }
@@ -68,5 +64,4 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, gap: 2 },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  unchecked: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, margin: 2 },
 })

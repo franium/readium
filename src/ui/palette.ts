@@ -15,7 +15,7 @@ export type ColorRoles = {
   onSecondaryContainer: string
   tertiaryContainer: string
   onTertiaryContainer: string
-  /** Terracotta, for large editorial details only: it is too light for body text. */
+  /** Terracotta: the period of the wordmark and the reader's own stars. Too light for text. */
   accent: string
   surface: string
   surfaceContainerLowest: string

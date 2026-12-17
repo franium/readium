@@ -1,8 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
-import Animated from 'react-native-reanimated'
+import Animated, { useReducedMotion } from 'react-native-reanimated'
 import {
   BOOK_SORT_LABEL,
   filterBooks,
@@ -16,24 +16,29 @@ import {
   type BookSort,
   type Shelf,
 } from '@/library/book'
+import { GridItem, gridRow, useGridColumns } from '@/library/BookGrid'
 import { BookRow } from '@/library/BookRow'
 import { pageLabel } from '@/library/PageProgress'
-import { useBooks } from '@/library/LibraryProvider'
+import { useBooks, useLibrary, useLibraryView } from '@/library/LibraryProvider'
+import { librarySelection } from '@/library/selection'
 import { TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
 import { Button } from '@/ui/Button'
+import { ConfirmDialog } from '@/ui/Dialog'
 import { EmptyState } from '@/ui/EmptyState'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import type { IconName } from '@/ui/Icon'
-import { enterFromSide } from '@/ui/motion'
+import { enterFromSide, enterUp, exitDown, fadeIn, reflow } from '@/ui/motion'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
 import { IconButton } from '@/ui/IconButton'
 import { MenuChip } from '@/ui/Menu'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { SearchBar } from '@/ui/SearchBar'
+import { useSnackbar } from '@/ui/Snackbar'
 import { Tabs } from '@/ui/Tabs'
-import { spacing } from '@/ui/theme'
+import { Text } from '@/ui/Text'
+import { spacing, useTheme } from '@/ui/theme'
 
 const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
   reading: {
@@ -73,6 +78,8 @@ export default function LibraryScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ shelf?: string }>()
   const books = useBooks()
+  const library = useLibrary()
+  const showSnackbar = useSnackbar()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<BookSort>('date')
   const [topic, setTopic] = useState<Topic | typeof ALL_TOPICS>(ALL_TOPICS)
@@ -108,7 +115,33 @@ export default function LibraryScreen() {
       ),
     [matching, sort, shelf],
   )
+  const [view, setView] = useLibraryView()
+  // What is being read is a few books, and how far along each one is matters more than its cover.
+  const asGrid = view === 'grid' && shelf !== 'reading'
   const empty = EMPTY[shelf]
+  const chosen = useSyncExternalStore(librarySelection.subscribe, librarySelection.get)
+  const choosing = chosen !== null
+  useFocusEffect(
+    useCallback(() => {
+      if (!choosing) return
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        librarySelection.clear()
+        return true
+      })
+      return () => back.remove()
+    }, [choosing]),
+  )
+
+  const removeBooks = (ids: readonly string[]) => {
+    const removed = library.removeMany(ids)
+    librarySelection.clear()
+    showSnackbar(removed.length === 1 ? 'Libro eliminado' : `${removed.length} libros eliminados`, {
+      label: 'Deshacer',
+      onPress: () => library.restoreMany(removed),
+    })
+  }
+  // Undo is enough for one book; "Todos" is one tap away from losing the whole library.
+  const [confirming, setConfirming] = useState(false)
 
   const selectShelf = (next: Shelf) =>
     setSelected({ shelf: next, direction: SHELVES.indexOf(next) > SHELVES.indexOf(shelf) ? 'forward' : 'back' })
@@ -135,12 +168,22 @@ export default function LibraryScreen() {
 
   return (
     <Screen
-      title="Biblioteca"
+      title={!choosing ? 'Biblioteca' : chosen.length === 0 ? 'Elige libros' : chosen.length === 1 ? '1 libro' : `${chosen.length} libros`}
       trailing={
-        <>
-          <IconButton icon="collections_bookmark" accessibilityLabel="Colecciones" onPress={() => router.push('/collections')} />
-          <IconButton icon="add" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
-        </>
+        choosing ? (
+          <Animated.View key="choosing" entering={fadeIn()} style={styles.actions}>
+            <Button label="Todos" variant="text" onPress={() => librarySelection.add(visible.map((b) => b.id))} />
+            {chosen.length > 0 ? (
+              <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={() => (chosen.length === 1 ? removeBooks(chosen) : setConfirming(true))} />
+            ) : null}
+            <IconButton icon="close" accessibilityLabel="Dejar de elegir" onPress={librarySelection.clear} />
+          </Animated.View>
+        ) : (
+          <>
+            <IconButton icon="collections_bookmark" accessibilityLabel="Colecciones" onPress={() => router.push('/collections')} />
+            <IconButton icon="add" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
+          </>
+        )
       }
       below={
         <View style={styles.group}>
@@ -157,11 +200,24 @@ export default function LibraryScreen() {
         <Animated.View key={shelf} entering={enterFromSide(direction)} style={styles.flex}>
           <ShelfList
             books={visible}
+            chosen={chosen}
+            asGrid={asGrid}
             tools={
               // Nothing to find or sort on an empty shelf, unless a search is what emptied it.
               searching || counts[shelf] > 0 ? (
                 <View style={styles.tools}>
-                  <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
+                  <View style={styles.searchRow}>
+                    <View style={styles.flex}>
+                      <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
+                    </View>
+                    {shelf === 'reading' ? null : (
+                      <IconButton
+                        icon={asGrid ? 'view_list' : 'grid_view'}
+                        accessibilityLabel={asGrid ? 'Ver como lista' : 'Ver portadas'}
+                        onPress={() => setView(asGrid ? 'list' : 'grid')}
+                      />
+                    )}
+                  </View>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -192,6 +248,9 @@ export default function LibraryScreen() {
                     {hasSeries ? (
                       <FilterChip role="button" label="Series" selected={false} onPress={() => router.push('/series')} />
                     ) : null}
+                    {choosing || visible.length === 0 ? null : (
+                      <FilterChip role="button" label="Seleccionar" selected={false} onPress={() => librarySelection.start()} />
+                    )}
                   </ScrollView>
                 </View>
               ) : undefined
@@ -219,20 +278,73 @@ export default function LibraryScreen() {
           />
         </Animated.View>
       </GestureDetector>
+      {choosing && chosen.length > 0 ? <SelectionBar /> : null}
+      {confirming && chosen ? (
+        <ConfirmDialog
+          title={`¿Eliminar ${chosen.length} libros?`}
+          supporting="Se borran de tu biblioteca con sus notas, fechas y puntuaciones."
+          confirmLabel="Eliminar"
+          onConfirm={() => {
+            setConfirming(false)
+            removeBooks(chosen)
+          }}
+          onDismiss={() => setConfirming(false)}
+        />
+      ) : null}
     </Screen>
   )
 }
 
+/** Where the chosen books can go. */
+function SelectionBar() {
+  const router = useRouter()
+  const theme = useTheme()
+  const assign = (kind: 'series' | 'topics' | 'collection') => router.push({ pathname: '/assign', params: { kind } })
+  return (
+    <Animated.View entering={enterUp()} exiting={exitDown()} style={[styles.selectionBar, { backgroundColor: theme.surfaceContainer }]}>
+      <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+        Añadir a
+      </Text>
+      <View style={styles.selectionActions}>
+        <Button label="Serie" variant="tonal" onPress={() => assign('series')} style={styles.selectionAction} />
+        <Button label="Temas" variant="tonal" onPress={() => assign('topics')} style={styles.selectionAction} />
+        <Button label="Colección" variant="tonal" onPress={() => assign('collection')} style={styles.selectionAction} />
+      </View>
+    </Animated.View>
+  )
+}
+
 /** One shelf's books; the search and sort tools scroll away with it to give the list the room. */
-function ShelfList({ books, tools, empty }: { books: Book[]; tools: ReactElement | undefined; empty: ReactElement }) {
+function ShelfList({
+  books,
+  chosen,
+  asGrid,
+  tools,
+  empty,
+}: {
+  books: Book[]
+  chosen: readonly string[] | null
+  asGrid: boolean
+  tools: ReactElement | undefined
+  empty: ReactElement
+}) {
   const { inset, onScroll, reset } = useScreenScroll()
+  const reduceMotion = useReducedMotion()
+  const { columns, coverWidth } = useGridColumns()
   // Each shelf mounts a fresh list at the top: the bar expands again to match.
   useEffect(reset, [reset])
 
   return (
     <Animated.FlatList
+      // A list cannot change its columns in place.
+      key={asGrid ? columns : 'list'}
       data={books}
+      numColumns={asGrid ? columns : 1}
+      columnWrapperStyle={asGrid ? [gridRow, styles.gridRow] : undefined}
       keyExtractor={(item) => item.id}
+      extraData={chosen}
+      // Reanimated only moves the rows of a single column.
+      itemLayoutAnimation={reduceMotion || asGrid ? undefined : reflow}
       onScroll={onScroll}
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
@@ -242,10 +354,24 @@ function ShelfList({ books, tools, empty }: { books: Book[]; tools: ReactElement
       ListHeaderComponent={tools}
       ListEmptyComponent={empty}
       renderItem={({ item }) => {
+        const choice = {
+          checked: chosen?.includes(item.id),
+          onToggle: () => {
+            haptic.toggle()
+            librarySelection.toggle(item.id)
+          },
+          onLongPress: () => {
+            if (chosen) return
+            haptic.tick()
+            librarySelection.start(item.id)
+          },
+        }
+        if (asGrid) return <GridItem book={item} width={coverWidth} {...choice} />
         const progress = item.shelf === 'reading' ? readingProgress(item) : null
         return (
           <BookRow
             book={item}
+            {...choice}
             meta={
               progress !== null ? (
                 <ProgressBar value={progress} label={pageLabel(item)} style={styles.rowProgress} />
@@ -262,6 +388,12 @@ function ShelfList({ books, tools, empty }: { books: Book[]; tools: ReactElement
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  gridRow: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  selectionBar: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  selectionActions: { flexDirection: 'row', gap: spacing.sm },
+  selectionAction: { flex: 1, paddingHorizontal: spacing.sm },
   group: { paddingBottom: spacing.xs },
   tools: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
   // Runs off the edges, with room for the chips' 48dp touch targets.

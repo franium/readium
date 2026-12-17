@@ -44,7 +44,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 
 - Name: Readium.
 - Identity: "Editorial Contemporánea", a premium literary diary rather than a productivity dashboard. Replaces the earlier blue Material 3 Expressive look (user decision, 2026-12-17); Material 3 roles, components and motion stay underneath.
-- Logotype: `readium.` in lowercase Playfair Display, with a terracotta period.
+- Logotype: `readium.` in lowercase Playfair Display, with a terracotta period. The only other use of terracotta is the reader's own stars.
 - Colors: "Paper & Ink" (light) and "Midnight Library" (dark), in `src/ui/palette.ts`.
 - Type: Playfair Display for titles from 22sp up; Manrope for everything else, figures included.
 - Sibling reference for the design-system approach: `../nutripets-mobile` (own M3 tokens and motion springs, not a component library).

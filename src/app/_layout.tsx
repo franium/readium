@@ -9,6 +9,7 @@ import * as SystemUI from 'expo-system-ui'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { FinishProvider } from '@/library/FinishCelebration'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
 import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
@@ -61,7 +62,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
   if (!ready) return null
 
   return (
-    <>
+    <FinishProvider>
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <ClassifyLibrary />
       <DriveAutoBackup />
@@ -70,7 +71,9 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.surface },
-          animation: 'fade_from_bottom',
+          // The system's own Android 13+ transition. patches/react-native-screens softens the fade
+          // of the page that leaves on Back, which AOSP cuts in 83ms.
+          animation: 'default',
         }}
       >
         <Stack.Screen name="(tabs)" />
@@ -80,6 +83,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="collections" />
         <Stack.Screen name="collection/[id]" />
         <Stack.Screen name="collection-books" />
+        <Stack.Screen name="assign" />
         <Stack.Screen name="series/index" />
         <Stack.Screen name="series/[id]" />
         <Stack.Screen name="edit-profile" />
@@ -90,6 +94,6 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="mark-read" />
         <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
-    </>
+    </FinishProvider>
   )
 }

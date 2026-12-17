@@ -3,7 +3,7 @@ import { Appearance as SystemAppearance } from 'react-native'
 import type { Book } from './book'
 import { createCollections, type Collection, type Collections } from './collections'
 import { createLibraryStore, type LibraryStore } from './library-store'
-import { BACKUP_SNOOZE_KEY, createSettingsStore, LAST_BACKUP_KEY, type Appearance, type SettingsStore } from './settings-store'
+import { BACKUP_SNOOZE_KEY, createSettingsStore, LAST_BACKUP_KEY, type LibraryView, type Appearance, type SettingsStore } from './settings-store'
 import { openSqliteStorage } from './sqlite-port'
 import { createStorageHealth, type StorageHealth, type StorageStatus } from './storage-health'
 
@@ -109,6 +109,12 @@ export function useGoal(year: number): [number | null, (goal: number | null) => 
   const { settings } = useStores()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   return [settings.goal(year), (goal) => settings.setGoal(year, goal)]
+}
+
+export function useLibraryView(): [LibraryView, (view: LibraryView) => void] {
+  const { settings } = useStores()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  return [settings.libraryView(), settings.setLibraryView]
 }
 
 /** The chosen theme, and a setter that repaints the app (native dialogs included) at once. */

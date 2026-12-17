@@ -2,16 +2,19 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, type Book, type Shelf } from '@/library/book'
+import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, readingProgress, type Book, type Shelf } from '@/library/book'
+import { useFinishBook } from '@/library/FinishCelebration'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useBackupTimes, useBooks, useGoal, useLibrary } from '@/library/LibraryProvider'
 import { NextInSeries } from '@/library/NextInSeries'
-import { PageProgress } from '@/library/PageProgress'
+import { monthSummary, type MonthSummary } from '@/library/month'
+import { PageDialog, pageLabel } from '@/library/PageProgress'
 import { backupReminderDue } from '@/transfer/backup'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
 import { EmptyState } from '@/ui/EmptyState'
+import { Figure } from '@/ui/Figure'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
@@ -19,7 +22,6 @@ import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
 import { Screen, useScreenScroll } from '@/ui/Screen'
-import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
@@ -34,6 +36,7 @@ export default function HomeScreen() {
   const books = useBooks()
   const now = useNow()
   const summary = useMemo(() => homeSummary(books, now), [books, now])
+  const month = useMemo(() => monthSummary(books, now), [books, now])
   const search = <IconButton icon="search" accessibilityLabel="Buscar libros nuevos" onPress={() => router.push('/search')} />
 
   if (summary.isEmpty) {
@@ -86,18 +89,21 @@ export default function HomeScreen() {
           </Section>
         ) : null}
 
+        <Animated.View entering={enterUp(80)}>
+          <MonthCard summary={month} />
+        </Animated.View>
+
         <NextInSeries books={books} now={now}>
           {(rows) => <Section title="Sigue la saga">{rows}</Section>}
         </NextInSeries>
 
         {summary.waiting.length > 0 ? <BookRowSection title="Por leer" shelf="want" books={summary.waiting} /> : null}
 
-        <Animated.View entering={enterUp(80)}>
+        <Animated.View entering={enterUp(120)}>
           <YearCard
             now={now}
             year={year}
             read={summary.readThisYear}
-            month={summary.readThisMonth}
             average={summary.averageRating}
             want={summary.wantCount}
             undated={summary.undatedRead}
@@ -239,15 +245,18 @@ function BookRowItem({ book }: { book: Book }) {
   )
 }
 
-const FEATURE_COVER_WIDTH = 144
+const FEATURE_COVER_WIDTH = 112
 
 /** The one hero moment of Inicio: the book in your hands, or the one waiting next. */
 function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
   const theme = useTheme()
   const library = useLibrary()
-  const showSnackbar = useSnackbar()
+  const finishBook = useFinishBook()
   const { coverRef, open: openBook } = useOpenBook()
   const open = () => openBook(book)
+  const [editingPage, setEditingPage] = useState(false)
+  const progress = readingProgress(book)
+  const page = [pageLabel(book), progress === null ? null : `${Math.round(progress * 100)} %`].filter(Boolean).join(' · ')
 
   return (
     <Animated.View entering={enterUp()} style={[styles.feature, { backgroundColor: theme.primaryContainer }]}>
@@ -261,25 +270,28 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
       >
         <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} title={book.title} width={FEATURE_COVER_WIDTH} style={styles.featureCover} />
         <View style={styles.featureText}>
-          <Text variant="titleLarge" emphasized color={theme.onPrimaryContainer} numberOfLines={5}>
+          <Text variant="titleLarge" emphasized color={theme.onPrimaryContainer} numberOfLines={4}>
             {book.title}
           </Text>
           <Text variant="bodyMedium" color={theme.onPrimaryContainer} numberOfLines={2} style={styles.muted}>
             {authorsLine(book.authors)}
           </Text>
+          {mode === 'reading' && book.currentPage !== null ? (
+            <Text variant="labelLarge" color={theme.onPrimaryContainer} style={styles.featurePage}>
+              {page}
+            </Text>
+          ) : null}
         </View>
       </PressableScale>
-      {mode === 'reading' ? <PageProgress book={book} tone="card" /> : null}
       {mode === 'reading' ? (
-        <Button
-          label="Lo terminé"
-          icon="check"
-          onPress={() => {
-            haptic.confirm()
-            library.move(book.id, 'read')
-            showSnackbar('¡A Leídos! ¿Qué te pareció?', { label: 'Puntuar', onPress: open })
-          }}
-        />
+        <View style={styles.featureActions}>
+          <Button label="Anotar página" variant="tonal" onPress={() => setEditingPage(true)} style={styles.featureAction} />
+          <Button
+            label="Lo terminé"
+            onPress={() => finishBook(book.id)}
+            style={styles.featureAction}
+          />
+        </View>
       ) : (
         <Button
           label="Empezar a leer"
@@ -290,6 +302,7 @@ function FeatureCard({ book, mode }: { book: Book; mode: 'reading' | 'next' }) {
           }}
         />
       )}
+      {editingPage ? <PageDialog book={book} onClose={() => setEditingPage(false)} /> : null}
     </Animated.View>
   )
 }
@@ -316,6 +329,57 @@ function BackupReminder({ count, now }: { count: number; now: number }) {
   )
 }
 
+const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
+const decimal = (value: number) => String(value).replace('.', ',')
+
+/** The month so far. With nothing finished yet it says what there is, instead of a row of zeros. */
+function MonthCard({ summary }: { summary: MonthSummary }) {
+  const theme = useTheme()
+  const { month, books, finished, pages, averageRating, started, previousMonth, previous } = summary
+  const notes = [
+    finished === 0 ? 'Todavía no has terminado ningún libro este mes.' : null,
+    started > 0 ? `Has empezado ${plural(started, 'libro', 'libros')}.` : null,
+    previous > 0 ? `En ${previousMonth} leíste ${previous}.` : null,
+  ].filter(Boolean)
+  return (
+    <View style={[styles.year, { backgroundColor: theme.surfaceContainerLow }]}>
+      <Text variant="titleLarge" accessibilityRole="header">
+        Tu {month}
+      </Text>
+      {finished > 0 ? (
+        <>
+          <View style={styles.figures}>
+            <Figure value={String(finished)} label={finished === 1 ? 'libro leído' : 'libros leídos'} />
+            {pages > 0 ? <Figure value={NUMBER_FORMAT.format(pages)} label="páginas" /> : null}
+            {averageRating !== null ? <Figure value={decimal(averageRating)} label="de media sobre 5" /> : null}
+          </View>
+          <View style={styles.monthCovers}>
+            {books.slice(0, MONTH_COVERS).map((book) => (
+              <MonthCover key={book.id} book={book} />
+            ))}
+          </View>
+        </>
+      ) : null}
+      {notes.length > 0 ? (
+        <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
+          {notes.join(' ')}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
+const MONTH_COVERS = 5
+
+function MonthCover({ book }: { book: Book }) {
+  const { coverRef, open } = useOpenBook()
+  return (
+    <PressableScale accessibilityRole="button" accessibilityLabel={book.title} onPress={() => open(book)}>
+      <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={48} />
+    </PressableScale>
+  )
+}
+
 const PACE_TEXT: Record<'done' | 'ahead' | 'on-track' | 'behind', (by: number) => string> = {
   done: () => '¡Meta cumplida!',
   ahead: (by) => `Vas ${plural(by, 'libro', 'libros')} por delante del ritmo`,
@@ -327,7 +391,6 @@ function YearCard({
   now,
   year,
   read,
-  month,
   average,
   want,
   undated,
@@ -335,7 +398,6 @@ function YearCard({
   now: number
   year: number
   read: number
-  month: number
   average: number | null
   want: number
   /** Read books with no finish date: they exist but no year counts them. */
@@ -377,22 +439,20 @@ function YearCard({
           </Text>
         </View>
       ) : null}
-      {goal === null || average !== null || month > 0 || want === 0 ? (
+      {goal === null || average !== null || want === 0 ? (
         <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
           {goal !== null ? (
             average !== null ? (
-              <>Tu media es de {strong(`${String(average).replace('.', ',')} sobre 5`)}. </>
+              <>Tu media es de {strong(`${decimal(average)} sobre 5`)}. </>
             ) : null
           ) : read === 0 ? (
             <>Aún no has terminado ningún libro este año. </>
           ) : (
             <>
               Has leído {strong(plural(read, 'libro', 'libros'))}
-              {average !== null ? <>, con una media de {strong(`${String(average).replace('.', ',')} sobre 5`)}</> : null}.{' '}
+              {average !== null ? <>, con una media de {strong(`${decimal(average)} sobre 5`)}</> : null}.{' '}
             </>
           )}
-          {/* Nothing to add when the month holds the whole year's count, just said above. */}
-          {month > 0 && (goal !== null || month < read) ? <>Este mes, {strong(plural(month, 'libro', 'libros'))}. </> : null}
           {want === 0 ? 'Tu lista Por leer está vacía.' : null}
         </Text>
       ) : null}
@@ -445,6 +505,11 @@ const styles = StyleSheet.create({
   featureCover: { boxShadow: '0px 6px 16px rgba(41, 43, 39, 0.24)' },
   featureText: { flex: 1, gap: spacing.xs },
   muted: { opacity: 0.8 },
+  featurePage: { paddingTop: spacing.sm, fontVariant: ['tabular-nums'] },
+  featureActions: { flexDirection: 'row', gap: spacing.sm },
+  featureAction: { flex: 1, paddingHorizontal: spacing.sm },
+  figures: { flexDirection: 'row', gap: spacing.md },
+  monthCovers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   year: { borderRadius: radius.xl, padding: spacing.lg, gap: spacing.sm },
   yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },

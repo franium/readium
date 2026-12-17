@@ -39,8 +39,6 @@ type Props = {
   onPreview?: (value: number | null) => void
   /** Called once, when the finger lifts or a step is taken. */
   onChange: (value: number) => void
-  activeColor?: string
-  trackColor?: string
   style?: StyleProp<ViewStyle>
 }
 
@@ -57,12 +55,10 @@ export function Slider({
   formatValue,
   onPreview,
   onChange,
-  activeColor,
-  trackColor,
   style,
 }: Props) {
   const theme = useTheme()
-  const active = activeColor ?? theme.primary
+  const active = theme.primary
   const [width, setWidth] = useState(0)
   const [dragValue, setDragValue] = useState<number | null>(null)
   const lastTick = useRef(-1)
@@ -178,7 +174,7 @@ export function Slider({
             </Svg>
           </Animated.View>
         </Animated.View>
-        <Animated.View style={[styles.line, inactiveStyle, { backgroundColor: trackColor ?? theme.secondaryContainer }]}>
+        <Animated.View style={[styles.line, inactiveStyle, { backgroundColor: theme.secondaryContainer }]}>
           <View style={[styles.stop, { backgroundColor: active }]} />
         </Animated.View>
         <Animated.View style={[styles.thumb, thumbStyle, { backgroundColor: active }]} />

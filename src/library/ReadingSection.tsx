@@ -8,6 +8,7 @@ import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { formatFinishDate, formatReadingDate, lastStartDate, type Book, type BookInfo } from './book'
+import { useFinishBook } from './FinishCelebration'
 import { PageProgress } from './PageProgress'
 import { useLibrary } from './LibraryProvider'
 
@@ -18,6 +19,7 @@ import { useLibrary } from './LibraryProvider'
 export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | undefined }) {
   const library = useLibrary()
   const showSnackbar = useSnackbar()
+  const finishBook = useFinishBook()
 
   const startReading = () => {
     haptic.confirm()
@@ -29,15 +31,6 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
         ? 'Relectura empezada hoy. La lectura anterior queda en el historial.'
         : 'A Leyendo, empezado hoy. Toca la fecha para cambiarla.'
     showSnackbar(text, before ? { label: 'Deshacer', onPress: () => library.restore(before) } : undefined)
-  }
-
-  const finishReading = () => {
-    haptic.confirm()
-    const before = library.move(info.id, 'read')
-    showSnackbar(
-      'A Leídos, terminado hoy. ¿Qué te pareció?',
-      before ? { label: 'Deshacer', onPress: () => library.restore(before) } : undefined,
-    )
   }
 
   const leave = () => {
@@ -129,8 +122,8 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
         />
       ) : (
         <>
-          <PageProgress book={saved} tone="section" />
-          <Button label="Lo terminé" icon="check" size="large" onPress={finishReading} style={styles.finish} />
+          <PageProgress book={saved} />
+          <Button label="Lo terminé" icon="check" size="large" onPress={() => finishBook(info.id)} style={styles.finish} />
           <Button label="Dejar de leerlo" variant="text" onPress={leave} style={styles.reread} />
         </>
       )}

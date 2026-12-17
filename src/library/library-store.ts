@@ -14,7 +14,7 @@ import {
   type BookInfo,
   type Shelf,
 } from './book.ts'
-import { seriesId, withCatalogFacts, type CatalogFacts, type Series } from './series.ts'
+import { seriesId, withCatalogFacts, withSeries, type CatalogFacts, type Series } from './series.ts'
 import type { Topic } from './topics.ts'
 
 /** Persistence port: the store never waits on it to update the UI. */
@@ -78,6 +78,33 @@ export function createLibraryStore(
     if (!current) return
     const changed = change(current)
     if (changed !== current) put(changed)
+  }
+
+  /** Saves edits to several books at once. Returns them as they were, for undo. */
+  function editMany(changed: readonly Book[]): Book[] {
+    const now = clock()
+    const before = changed.flatMap((book) => books.get(book.id) ?? [])
+    putMany(changed.map((book) => ({ ...book, updatedAt: now })))
+    return before
+  }
+
+  /** Returns the removed books as they were, for undo. */
+  function removeMany(ids: readonly string[]): Book[] {
+    const removed = ids.flatMap((id) => books.get(id) ?? [])
+    if (removed.length === 0) return []
+    const next = new Map(books)
+    for (const { id } of removed) {
+      next.delete(id)
+      pendingRemovals.add(id)
+    }
+    commit(next)
+    for (const { id } of removed) {
+      persist(async () => {
+        await port.remove(id)
+        pendingRemovals.delete(id)
+      })
+    }
+    return removed
   }
 
   return {
@@ -162,19 +189,23 @@ export function createLibraryStore(
     setTopics(id: string, topics: Topic[]) {
       update(id, (book) => ({ ...book, topics, updatedAt: clock() }))
     },
-    remove(id: string): Book | undefined {
-      const current = books.get(id)
-      if (!current) return undefined
-      const next = new Map(books)
-      next.delete(id)
-      commit(next)
-      pendingRemovals.add(id)
-      persist(async () => {
-        await port.remove(id)
-        pendingRemovals.delete(id)
-      })
-      return current
-    },
+    /** Puts several books in a series. Returns the changed ones as they were, for undo. */
+    assignSeries: (ids: readonly string[], name: string, { numbered }: { numbered: boolean }): Book[] =>
+      editMany(withSeries(snapshot, ids, name, numbered)),
+    /** Adds and removes topics of several books. Returns the changed ones as they were, for undo. */
+    assignTopics: (ids: readonly string[], { add, remove }: { add: readonly Topic[]; remove: readonly Topic[] }): Book[] =>
+      editMany(
+        ids.flatMap((id) => {
+          const book = books.get(id)
+          if (!book) return []
+          const current = book.topics ?? []
+          const kept = current.filter((topic) => !remove.includes(topic))
+          const missing = add.filter((topic) => !kept.includes(topic))
+          return missing.length === 0 && kept.length === current.length ? [] : [{ ...book, topics: [...kept, ...missing] }]
+        }),
+      ),
+    remove: (id: string): Book | undefined => removeMany([id])[0],
+    removeMany,
     /**
      * Merges books from an import or a backup: adds new ones, replaces a book only when the
      * incoming copy was updated more recently, and never removes anything.

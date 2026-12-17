@@ -38,6 +38,17 @@ describe('createSettingsStore', () => {
     assert.equal(port.rows.get(goalKey(2026)), '24')
   })
 
+  it('shows the library as covers until the reader prefers the list, and remembers it', async () => {
+    const port = fakePort()
+    const store = createSettingsStore(port)
+    assert.equal(store.libraryView(), 'grid')
+    store.setLibraryView('list')
+    await store.flush()
+    const reopened = createSettingsStore(port)
+    await reopened.load()
+    assert.equal(reopened.libraryView(), 'list')
+  })
+
   it('clears a goal', async () => {
     const port = fakePort({ [goalKey(2026)]: '24' })
     const store = createSettingsStore(port)

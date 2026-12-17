@@ -34,7 +34,7 @@ const PAIRS: [Role, Role[], number][] = [
   ['inverseOnSurface', ['inverseSurface'], 4.5],
   ['inversePrimary', ['inverseSurface'], 4.5],
   ['outline', PAGE, 3],
-  ['accent', ['surface', 'surfaceContainer'], 3],
+  ['accent', [...PAGE, 'tertiaryContainer'], 3],
 ]
 
 describe('palette', () => {

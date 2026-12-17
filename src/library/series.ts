@@ -142,3 +142,29 @@ export function withCatalogFacts(book: Book, facts: CatalogFacts, library: reado
   if (book.topics === undefined && facts.topics.length > 0) next.topics = facts.topics
   return next
 }
+
+/**
+ * Puts books in a series, existing or new, and returns the ones that change. With `numbered` they
+ * take the numbers that follow its other volumes, in the order given; otherwise each keeps the
+ * number it has in that series or in its title.
+ */
+export function withSeries(library: readonly Book[], ids: readonly string[], name: string, numbered: boolean): Book[] {
+  const id = seriesId(name)
+  const group = seriesGroups(library).find((g) => g.id === id)
+  const others = (group?.books ?? []).filter((b) => !ids.includes(b.id)).map((b) => b.series?.position ?? 0)
+  const first = Math.floor(Math.max(0, ...others)) + 1
+  const byId = new Map(library.map((book) => [book.id, book]))
+  return ids
+    .flatMap((bookId) => byId.get(bookId) ?? [])
+    .flatMap((book, index) => {
+      const titled = seriesFromTitle(book.title) ?? volumeFromTitle(book.title)
+      const known = [book.series, titled].find((s) => s && seriesId(s.name) === id)?.position ?? null
+      const series: Series = {
+        name: group?.name ?? name.trim(),
+        position: numbered ? first + index : known,
+        ...(group?.key && { key: group.key }),
+      }
+      const same = book.series?.name === series.name && book.series.position === series.position && book.series.key === series.key
+      return same ? [] : [{ ...book, series }]
+    })
+}

@@ -211,7 +211,7 @@ export function shelfCounts(books: readonly Book[]): Record<Shelf, number> {
 }
 
 /** Average of the books that have a rating, one decimal. */
-function averageRatingOf(books: readonly Book[]): number | null {
+export function averageRatingOf(books: readonly Book[]): number | null {
   const ratings = books.map((b) => b.rating).filter((r): r is number => r !== null)
   return ratings.length === 0 ? null : Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
 }
@@ -246,8 +246,6 @@ export type HomeSummary = {
   /** Books waiting on "Por leer", oldest first, without `next` while Inicio features it. */
   waiting: Book[]
   readThisYear: number
-  /** Readings finished this month; those dated only by year cannot count. */
-  readThisMonth: number
   /** Average rating of the rated books read this year, one decimal. */
   averageRating: number | null
   wantCount: number
@@ -264,14 +262,10 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
   const want = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
   const read = books.filter((b) => b.shelf === 'read').sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
   const inYear = (date: number) => new Date(date).getFullYear() === year
-  const inMonth = (date: number) => new Date(date).getMonth() === new Date(now).getMonth()
   // Every reading finished this year counts, re-reads included; a book's rating counts once.
   const finishedThisYear = books.map((b) => finishDates(b).filter(inYear).length)
   const readThisYear = finishedThisYear.reduce((sum, n) => sum + n, 0)
   const thisYear = books.filter((_, i) => (finishedThisYear[i] ?? 0) > 0)
-  const readThisMonth = books
-    .flatMap((b) => (b.shelf === 'read' ? [...b.pastReads, b] : b.pastReads))
-    .filter((r) => r.finishedAt !== null && !r.finishedYearOnly && inYear(r.finishedAt) && inMonth(r.finishedAt)).length
 
   return {
     isEmpty: books.length === 0,
@@ -279,7 +273,6 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
     next: want[0] ?? null,
     waiting: want.slice(reading.length === 0 ? 1 : 0).slice(0, HOME_ROW_LIMIT),
     readThisYear,
-    readThisMonth,
     averageRating: averageRatingOf(thisYear),
     wantCount: want.length,
     lastRead: read.slice(0, HOME_ROW_LIMIT),

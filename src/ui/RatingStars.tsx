@@ -19,6 +19,7 @@ type Props = {
   size?: number
 }
 
+/** The reader's own rating, in terracotta: ratings from elsewhere stay green. */
 export function RatingStars({ value, onChange, size = 24 }: Props) {
   const theme = useTheme()
 
@@ -35,7 +36,7 @@ export function RatingStars({ value, onChange, size = 24 }: Props) {
             name="star"
             size={size}
             filled={value !== null && star <= value}
-            color={value !== null && star <= value ? theme.primary : theme.outline}
+            color={value !== null && star <= value ? theme.accent : theme.outline}
           />
         ))}
       </View>
@@ -98,7 +99,7 @@ function Star({ star, size, active, onPress }: { star: number; size: number; act
       <Animated.View style={pulse}>
         <Icon name="star" size={size} color={theme.onSurfaceVariant} />
         <Animated.View style={[StyleSheet.absoluteFill, filled]}>
-          <Icon name="star" size={size} filled color={theme.primary} />
+          <Icon name="star" size={size} filled color={theme.accent} />
         </Animated.View>
       </Animated.View>
     </PressableScale>

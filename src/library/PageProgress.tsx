@@ -20,9 +20,8 @@ const percent = (page: number, pageCount: number) => Math.round((page / pageCoun
 /**
  * Reading progress of a book on Leyendo: drag or tap the slider to set the page, or tap the
  * label to type the exact page. Without a page count only the typed page is available.
- * `tone` picks colours for a detail section or for the primary-container card on Inicio.
  */
-export function PageProgress({ book, tone }: { book: Book; tone: 'section' | 'card' }) {
+export function PageProgress({ book }: { book: Book }) {
   const theme = useTheme()
   const library = useLibrary()
   const [editing, setEditing] = useState(false)
@@ -30,12 +29,9 @@ export function PageProgress({ book, tone }: { book: Book; tone: 'section' | 'ca
   const pageCount = book.pageCount || null
   const page = preview ?? book.currentPage
   const text = pageLabel({ currentPage: page, pageCount })
-  const card = tone === 'card'
-  const ink = card ? theme.onPrimaryContainer : theme.onSurface
-  const accent = card ? theme.onPrimaryContainer : theme.primary
 
   return (
-    <View style={[styles.box, !card && { backgroundColor: theme.surfaceContainer, padding: spacing.lg }]}>
+    <View style={[styles.box, { backgroundColor: theme.surfaceContainer }]}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={page !== null && pageCount ? `${text}, ${percent(page, pageCount)} %` : text}
@@ -45,12 +41,12 @@ export function PageProgress({ book, tone }: { book: Book; tone: 'section' | 'ca
         rippleColor={theme.ripple}
         style={styles.header}
       >
-        <Icon name="menu_book" size={20} color={accent} />
-        <Text variant="labelLarge" color={ink} style={styles.flex}>
+        <Icon name="menu_book" size={20} color={theme.primary} />
+        <Text variant="labelLarge" color={theme.onSurface} style={styles.flex}>
           {text}
         </Text>
         {page !== null && pageCount ? (
-          <Text variant="labelLarge" emphasized color={accent} style={styles.tabular}>
+          <Text variant="labelLarge" emphasized color={theme.primary} style={styles.tabular}>
             {percent(page, pageCount)} %
           </Text>
         ) : null}
@@ -66,8 +62,6 @@ export function PageProgress({ book, tone }: { book: Book; tone: 'section' | 'ca
             library.setCurrentPage(book.id, value)
             haptic.confirm()
           }}
-          activeColor={card ? theme.primary : undefined}
-          trackColor={card ? theme.surface : undefined}
         />
       ) : null}
       {editing ? <PageDialog book={book} onClose={() => setEditing(false)} /> : null}
@@ -97,7 +91,7 @@ export function PageDialog({ book, onClose }: { book: Book; onClose: () => void 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  box: { gap: spacing.xs, borderRadius: radius.sm },
+  box: { padding: spacing.lg, gap: spacing.xs, borderRadius: radius.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40, borderRadius: radius.sm },
   tabular: { fontVariant: ['tabular-nums'] },
 })

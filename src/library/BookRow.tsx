@@ -4,6 +4,7 @@ import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
 import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
+import { Tick } from '@/ui/Tick'
 import { spacing, useTheme } from '@/ui/theme'
 import { authorsLine, type BookInfo } from './book'
 
@@ -12,18 +13,25 @@ type Props = {
   /** Extra line under the authors (rating, shelf). */
   meta?: ReactNode
   trailing?: ReactNode
+  onLongPress?: () => void
+  /** Set while several books are being chosen: the row ticks itself instead of opening the book. */
+  checked?: boolean
+  onToggle?: () => void
 }
 
-export function BookRow({ book, meta, trailing }: Props) {
+export function BookRow({ book, meta, trailing, onLongPress, checked, onToggle }: Props) {
   const theme = useTheme()
   const { coverRef, open } = useOpenBook()
+  const choosing = checked !== undefined
   return (
     <View style={styles.row}>
       <PressableScale
-        accessibilityRole="button"
+        accessibilityRole={choosing ? 'checkbox' : 'button'}
+        accessibilityState={choosing ? { checked } : undefined}
         accessibilityLabel={`${book.title}, ${authorsLine(book.authors)}`}
-        accessibilityHint="Abre el detalle del libro"
-        onPress={() => open(book)}
+        accessibilityHint={choosing ? undefined : 'Abre el detalle del libro'}
+        onPress={choosing ? onToggle : () => open(book)}
+        onLongPress={onLongPress}
         pressedScale={0.98}
         rippleColor={theme.ripple}
         style={styles.main}
@@ -39,6 +47,7 @@ export function BookRow({ book, meta, trailing }: Props) {
           </Text>
           {meta}
         </View>
+        {choosing ? <Tick checked={checked} /> : null}
       </PressableScale>
       {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
     </View>
