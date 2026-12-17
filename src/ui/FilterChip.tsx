@@ -8,8 +8,8 @@ type Props = {
   label: string
   selected: boolean
   onPress: () => void
-  /** `checkbox` when several can be on at once. */
-  role?: 'radio' | 'checkbox'
+  /** `checkbox` when several can be on at once; `button` for one that leads somewhere instead. */
+  role?: 'radio' | 'checkbox' | 'button'
 }
 
 /** M3 filter chip: outlined when off, secondary container with a check when on. */
@@ -18,7 +18,7 @@ export function FilterChip({ label, selected, onPress, role = 'radio' }: Props) 
   return (
     <PressableScale
       accessibilityRole={role}
-      accessibilityState={{ checked: selected }}
+      accessibilityState={role === 'button' ? undefined : { checked: selected }}
       accessibilityLabel={label}
       onPress={onPress}
       haptic

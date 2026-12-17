@@ -39,10 +39,20 @@ function seriesOf(doc: Doc): Series | null {
   return tagged ? { name: tagged, position: null } : null
 }
 
-const factsOf = (doc: Doc | undefined): CatalogFacts => ({
-  series: doc ? seriesOf(doc) : null,
-  topics: topicsFromSubjects(doc?.subject ?? []),
-})
+const factsOf = (doc: Doc): CatalogFacts => ({ series: seriesOf(doc), topics: topicsFromSubjects(doc.subject ?? []) })
+
+/** The first answer for each thing: works are often duplicated, and the copies say little or nothing. */
+const combine = (docs: readonly Doc[]): CatalogFacts => {
+  const facts = docs.map(factsOf)
+  return {
+    series: facts.find((f) => f.series)?.series ?? null,
+    topics: facts.find((f) => f.topics.length > 0)?.topics ?? [],
+  }
+}
+
+/** Every title a work goes by; some editions carry two, "Criaturas luminosas / Remarkably Bright Creatures". */
+const titlesOf = (doc: Doc): string[] =>
+  [doc.title, ...(doc.editions?.docs ?? []).map((e) => e.title)].flatMap((title) => (title ? [title, ...title.split(' / ')] : []))
 
 /**
  * The series and topics Open Library has for a book. It files every translation under one work, so a
@@ -52,17 +62,14 @@ export async function fetchCatalogFacts(
   book: Pick<Book, 'title' | 'authors' | 'isbn'>,
   getJson: GetJson,
 ): Promise<CatalogFacts> {
-  if (book.isbn) {
-    const [doc] = await searchDocs(getJson, `isbn:${book.isbn}`, 1)
-    if (doc) return factsOf(doc)
-  }
+  const byIsbn = book.isbn ? await searchDocs(getJson, `isbn:${book.isbn}`, 1) : []
+  const facts = combine(byIsbn)
+  if (facts.series && facts.topics.length > 0) return facts
   const title = bareTitle(book.title)
   const author = book.authors[0]
   const docs = await searchDocs(getJson, author ? `${title} ${author}` : title, 5)
   const wanted = normalizeKey(title)
-  return factsOf(
-    docs.find((doc) => [doc.title, ...(doc.editions?.docs ?? []).map((e) => e.title)].some((t) => t && normalizeKey(t) === wanted)),
-  )
+  return combine([...byIsbn, ...docs.filter((doc) => titlesOf(doc).some((t) => normalizeKey(t) === wanted))])
 }
 
 type Edition = { title?: string; languages?: { key?: string }[]; covers?: number[]; isbn_13?: string[]; number_of_pages?: number }

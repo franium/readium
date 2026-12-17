@@ -44,7 +44,7 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
     haptic.tick()
     const before = library.move(info.id, 'dropped')
     showSnackbar(
-      'A Abandonados. No todos los libros son para todos.',
+      'A Dejados. No todos los libros son para todos.',
       before ? { label: 'Deshacer', onPress: () => library.restore(before) } : undefined,
     )
   }

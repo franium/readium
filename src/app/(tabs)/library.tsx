@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import {
@@ -22,6 +22,7 @@ import { useBooks } from '@/library/LibraryProvider'
 import { TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
+import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import type { IconName } from '@/ui/Icon'
 import { enterFromSide } from '@/ui/motion'
@@ -96,7 +97,7 @@ export default function LibraryScreen() {
   const shelf: Shelf =
     selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : counts.reading > 0 ? 'reading' : 'want')
   const direction = selected?.direction ?? 'forward'
-  // Abandonados takes room only once there is something in it.
+  // Dejados takes room only once there is something in it.
   const shelves = shelf === 'dropped' || books.some((b) => b.shelf === 'dropped') ? SHELVES : MAIN_SHELVES
   const visible = useMemo(
     () =>
@@ -161,7 +162,12 @@ export default function LibraryScreen() {
               searching || counts[shelf] > 0 ? (
                 <View style={styles.tools}>
                   <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
-                  <View style={styles.chips}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.chipRow}
+                    contentContainerStyle={styles.chips}
+                  >
                     <MenuChip
                       label="Ordenar por"
                       value={sort}
@@ -178,15 +184,15 @@ export default function LibraryScreen() {
                         value={activeTopic}
                         onChange={setTopic}
                         options={[
-                          { value: ALL_TOPICS, label: 'Todos los temas' },
+                          { value: ALL_TOPICS, label: 'Todos', chip: 'Temas' },
                           ...topics.map((value) => ({ value, label: TOPIC_LABEL[value] })),
                         ]}
                       />
                     ) : null}
                     {hasSeries ? (
-                      <Button label="Series" variant="text" icon="auto_stories" onPress={() => router.push('/series')} />
+                      <FilterChip role="button" label="Series" selected={false} onPress={() => router.push('/series')} />
                     ) : null}
-                  </View>
+                  </ScrollView>
                 </View>
               ) : undefined
             }
@@ -258,7 +264,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   group: { paddingBottom: spacing.xs },
   tools: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  // Runs off the edges, with room for the chips' 48dp touch targets.
+  chipRow: { marginHorizontal: -spacing.lg, marginVertical: -spacing.sm },
+  chips: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   list: { paddingBottom: spacing.xxl },
   rowProgress: { marginTop: spacing.sm, maxWidth: 160 },
 })

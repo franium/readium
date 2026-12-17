@@ -182,7 +182,7 @@ describe('series, topics and unfinished books in backups', () => {
     droppedAt: 6,
     series: { name: 'Saga', position: 1.5, key: 'K' },
     topics: ['fantasy'],
-    cataloguedAt: 7,
+    catalogVersion: 1,
   }
   it('round-trips them, and the reader\'s "none" too', () => {
     const none: Book = { ...newBook({ ...info, id: 'b' }, 'want', 5), series: null, topics: [] }

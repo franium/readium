@@ -8,7 +8,8 @@ import { PressableScale } from './PressableScale'
 import { Text } from './Text'
 import { motion, radius, spacing, useTheme } from './theme'
 
-type Option<T extends string> = { value: T; label: string }
+/** `chip` replaces the label on the closed chip, where "Todos" alone would not say of what. */
+type Option<T extends string> = { value: T; label: string; chip?: string }
 
 type Props<T extends string> = {
   /** Read before the chosen value, e.g. "Ordenar por". */
@@ -82,7 +83,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
       >
         <Icon name={icon} size={18} color={theme.onSecondaryContainer} />
         <Text variant="labelLarge" color={theme.onSecondaryContainer}>
-          {current?.label}
+          {current?.chip ?? current?.label}
         </Text>
         <Icon name="arrow_drop_down" size={18} color={theme.onSecondaryContainer} />
       </PressableScale>

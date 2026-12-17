@@ -20,7 +20,7 @@ Branch: `main` (user preference, ask before committing) · Runner: `pnpm test`, 
 - S12 — Series: "unificar series de forma automatica". Taken from the title (Goodreads) or Open Library, grouped by name, renamed or corrected by hand. Inicio suggests the next volume of sagas read in the last year ("Sigue la saga"), looked up when it is not in the library.
 - S13 — Topics: "clasificar por temas de forma automatica", in a fixed Spanish list of 22; at most two, none when the catalogue is not clear. Filter in Biblioteca.
 - S14 — Automatic data never replaces what the reader set, "none" included, and does not touch `updatedAt`. Series, topics and unfinished books travel in backups.
-- S15 — Abandonados: a fourth shelf, reached with "Dejar de leerlo" while reading; keeps the page and can be resumed. Its tab shows only when it has books.
+- S15 — Dejados: a fourth shelf (first called Abandonados, which did not fit its tab), reached with "Dejar de leerlo" while reading; keeps the page and can be resumed. Its tab shows only when it has books.
 
 Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, progress history.
 
@@ -34,9 +34,9 @@ Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, pro
 | T4 | S7 | inline | done — RED → GREEN; seen on device except the "Por leer" row (that shelf is empty there) |
 | T5 | S5 (revised) | inline | done — RED → GREEN for the figures; device: search from both buttons, keyboard up, Back returns |
 | T6 | S8 | inline | done — RED → GREEN; seen on device, light and dark |
-| T7 | S9, S10 | inline | in progress — code and tests done, native build running |
-| T8 | S11 | inline | in progress — assets replaced, native build and device check pending |
-| T9 | S12-S15 | inline | in progress — code and tests done (313 pass), native build and device check pending |
+| T7 | S9, S10 | inline | done — seen on the device, except choosing a photo and filling a collection |
+| T8 | S11 | inline | done — splash and launcher seen on the device |
+| T9 | S12-S15 | inline | done — seen on the device, except "Sigue la saga" (no recent dated volume in the library) |
 
 Commits (2026-12-17, local, not pushed): 39c977a T1-T7 · 718ca3b T8 · 7d99581 T9.
 
@@ -53,3 +53,4 @@ Commits (2026-12-17, local, not pushed): 39c977a T1-T7 · 718ca3b T8 · 7d99581 
 - L9 (2026-12-17): asked "Le has puesto un logo a la app?"; shown the book and the "r." side by side, the user chose the "r." ("Si").
 - L10 (2026-12-17): "Mientras tanto que crees que le falta a la app? Yo de momento creo que le falta poder unificar series de forma automatica y clasificar por temas de forma automatica tambien aunque no se si se podria. Estilo Ciencia ficcion, fantasia, etc". Proposed series with the next volume, topics, and an unfinished state; user: "Vamos con todo si". Live check of 12 books on Open Library: 7 with series, 10 with topics, next volume found for 6 of 6 asked (2 without a proper Spanish title).
 - Risk: item 1 (backup format grows). Additive except `shelf: 'dropped'`, which app versions before this one reject.
+- L11 (2026-12-17): device check. Open Library answers some ISBNs with empty duplicate works, so the lookup now also asks by title: The Witcher went from 1 to 5 books and A Song of Ice and Fire from 3 to 5. Volume numbers in titles ("Tome 1") make a series. `catalogVersion` replaces `cataloguedAt`, to ask again when the lookup improves.

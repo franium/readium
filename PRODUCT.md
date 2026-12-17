@@ -33,7 +33,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
 - Series and topics, found on their own in Open Library and corrected by hand; the next volume of a saga is suggested on Inicio.
-- Books left unfinished (Abandonados), with the page reached.
+- Books left unfinished (Dejados), with the page reached.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
 - Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.

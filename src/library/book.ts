@@ -1,7 +1,7 @@
 import type { Series } from './series.ts'
 import type { Topic } from './topics.ts'
 
-/** Reading shelves: "Leyendo", "Por leer", "Leídos" and "Abandonados". */
+/** Reading shelves: "Leyendo", "Por leer", "Leídos" and "Dejados". */
 export type Shelf = 'reading' | 'want' | 'read' | 'dropped'
 
 export const SHELVES: readonly Shelf[] = ['reading', 'want', 'read', 'dropped']
@@ -13,7 +13,7 @@ export const SHELF_LABEL: Record<Shelf, string> = {
   reading: 'Leyendo',
   want: 'Por leer',
   read: 'Leídos',
-  dropped: 'Abandonados',
+  dropped: 'Dejados',
 }
 
 /** Catalog data for a book, as search returns it. */
@@ -47,14 +47,14 @@ export type Book = BookInfo & {
   pastReads: PastRead[]
   /** ISBN-13 when known (barcode scan, search result or import), used to spot duplicates. */
   isbn: string | null
-  /** When the reader left it unfinished (Abandonados). */
+  /** When the reader left it unfinished (Dejados). */
   droppedAt?: number
   /** Absent until known; null when the reader says it has none. */
   series?: Series | null
   /** Absent until known; empty when the reader wants none. */
   topics?: Topic[]
-  /** When a catalogue was last asked for the series and topics. */
-  cataloguedAt?: number
+  /** The version of the lookup that last asked a catalogue for the series and topics. */
+  catalogVersion?: number
 }
 
 export type PastRead = { startedAt: number | null; finishedAt: number; finishedYearOnly?: true }

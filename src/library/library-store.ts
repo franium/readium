@@ -141,7 +141,7 @@ export function createLibraryStore(
     },
     /** Records what a catalogue says about a book, only where nothing is known yet; not a user edit. */
     classify(id: string, facts: CatalogFacts) {
-      update(id, (book) => withCatalogFacts(book, facts, snapshot, clock()))
+      update(id, (book) => withCatalogFacts(book, facts, snapshot))
     },
     /** Sets the series by hand; null says the book has none. */
     setSeries(id: string, series: Series | null) {

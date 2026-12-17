@@ -100,7 +100,7 @@ function toBook(raw: unknown, index: number): Book {
   if (!(isbn === null || (isString(isbn) && /^\d{13}$/.test(isbn)))) fail('isbn')
 
   if (!(b.droppedAt === undefined || isNumber(b.droppedAt))) fail('droppedAt')
-  if (!(b.cataloguedAt === undefined || isNumber(b.cataloguedAt))) fail('cataloguedAt')
+  if (!(b.catalogVersion === undefined || isNumber(b.catalogVersion))) fail('catalogVersion')
   if (!(b.series === undefined || b.series === null || isSeries(b.series))) fail('series')
   if (!(b.topics === undefined || Array.isArray(b.topics))) fail('topics')
   const series = b.series as Book['series']
@@ -135,7 +135,7 @@ function toBook(raw: unknown, index: number): Book {
     }),
     // A topic from a newer version of the app is not worth losing the copy for.
     ...(b.topics !== undefined && { topics: (b.topics as unknown[]).filter(isTopic) }),
-    ...(b.cataloguedAt !== undefined && { cataloguedAt: b.cataloguedAt as number }),
+    ...(b.catalogVersion !== undefined && { catalogVersion: b.catalogVersion as number }),
   }
 }
 

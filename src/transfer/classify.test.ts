@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import type { Book } from '../library/book.ts'
 import { createLibraryStore } from '../library/library-store.ts'
 import { classifyLibrary } from './classify.ts'
 
@@ -31,6 +32,13 @@ describe('classifyLibrary', () => {
     library.setSeries('a', null)
     library.setTopics('a', [])
     await classifyLibrary(library, { fetchFacts: async () => assert.fail('asked'), delayMs: 0 })
+  })
+  it('asks again about what an older version of the lookup did not find', async () => {
+    const library = setup('a')
+    library.restore({ ...(library.get('a') as Book), catalogVersion: 0 })
+    const asked: string[] = []
+    await classifyLibrary(library, { fetchFacts: async ({ id }) => (asked.push(id), nothing), delayMs: 0 })
+    assert.deepEqual(asked, ['a'])
   })
   it('stops at a failure and tries the same book next time', async () => {
     const library = setup('a', 'b')

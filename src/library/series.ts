@@ -12,6 +12,9 @@ export type Series = {
 /** What a catalogue says about a book; `null` and `[]` mean it does not say. */
 export type CatalogFacts = { series: Series | null; topics: Topic[] }
 
+/** Raise it when the lookup improves: books it left without series or topics are asked about again. */
+export const CATALOG_VERSION = 1
+
 export const SERIES_NAME_MAX = 80
 
 /** The same series however its name is written. */
@@ -28,15 +31,29 @@ export function isSeries(value: unknown): value is Series {
   )
 }
 
-/** Goodreads appends the series to titles: "Dune (Dune, #1)". */
+/** Goodreads: "Dune (Dune, #1)". */
+const IN_BRACKETS = /^(.*?)\s*\(([^()#;]+?),?\s*#\s*(\d+(?:\.\d+)?)[^()]*\)\s*$/
+/** Some Spanish editions: "Tormenta de espadas. Canción de hielo y fuego 3." */
+const AFTER_TITLE = /^(.{4,}?)\. (\p{L}[^.]*\s[^.]*?) (\d{1,2})\.?$/u
+/** Numbered volumes, mostly comics: "Tokyo Ghoul, Vol. 1". */
+const VOLUME = /^(.+?)[\s,–-]+(?:tom[eo]|vol(?:ume|umen)?\.?|volumen)\s*(\d{1,3})$/i
+
+/** The series a title names next to its own. */
 export function seriesFromTitle(title: string): Series | null {
-  const match = title.match(/\(([^()#;]+?),?\s*#\s*(\d+(?:\.\d+)?)[^()]*\)\s*$/)
+  const match = title.trim().match(IN_BRACKETS) ?? title.trim().match(AFTER_TITLE)
+  return match?.[2] && match[3] ? { name: match[2].trim(), position: Number(match[3]) } : null
+}
+
+function volumeFromTitle(title: string): Series | null {
+  const match = title.trim().match(VOLUME)
   return match?.[1] && match[2] ? { name: match[1].trim(), position: Number(match[2]) } : null
 }
 
-/** The title without the series Goodreads appends. */
-export const bareTitle = (title: string): string =>
-  seriesFromTitle(title) ? title.replace(/\s*\([^()]*\)\s*$/, '').trim() : title.trim()
+/** The title on its own, without the series or the volume number some sources add. */
+export function bareTitle(title: string): string {
+  const own = (title.trim().match(IN_BRACKETS) ?? title.trim().match(AFTER_TITLE))?.[1]?.trim() || title.trim()
+  return volumeFromTitle(own)?.name ?? own
+}
 
 /** "n.º 2", or nothing without a position. */
 export const volumeLabel = (series: Pick<Series, 'position'>): string | null =>
@@ -110,13 +127,16 @@ export function seriesProgress(books: readonly Book[], now: number): SeriesProgr
  * reader set stays, "none" included, and it does not count as an edit (`updatedAt`). The name
  * comes from the rest of the series in the library, else from the title, else from the catalogue.
  */
-export function withCatalogFacts(book: Book, facts: CatalogFacts, library: readonly Book[], now: number): Book {
-  const next: Book = { ...book, cataloguedAt: now }
+export function withCatalogFacts(book: Book, facts: CatalogFacts, library: readonly Book[]): Book {
+  const next: Book = { ...book, catalogVersion: CATALOG_VERSION }
   if (book.series === undefined) {
     const titled = seriesFromTitle(book.title)
     const key = facts.series?.key
     const sibling = key ? library.find((b) => b.id !== book.id && b.series?.key === key)?.series : undefined
-    const series = titled ?? facts.series
+    const volume = volumeFromTitle(book.title)
+    // Numbered volumes are a series by themselves, but "The Lady of the Lake, vol. 2" is half of a book in another.
+    const numbered = volume && (!facts.series || seriesId(facts.series.name) === seriesId(volume.name)) ? volume : null
+    const series = titled ?? numbered ?? facts.series
     if (series) next.series = { name: sibling?.name ?? series.name, position: series.position, ...(key && { key }) }
   }
   if (book.topics === undefined && facts.topics.length > 0) next.topics = facts.topics

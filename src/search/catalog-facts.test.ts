@@ -36,6 +36,21 @@ describe('fetchCatalogFacts', () => {
     assert.equal(urls[0]?.searchParams.get('q'), 'isbn:9788401352836')
     assert.equal(urls.length, 2)
   })
+  it('looks past empty duplicates, found by ISBN or by title', async () => {
+    const stub = { key: '/works/OL5W', title: 'El nombre del viento' }
+    const { urls, getJson } = fake([() => ({ docs: [stub] }), () => ({ docs: [stub, doc] })])
+    assert.deepEqual(await fetchCatalogFacts({ ...book, isbn: '9788401352836' }, getJson), FACTS)
+    assert.equal(urls.length, 2)
+  })
+  it('keeps what the ISBN did say', async () => {
+    const byIsbn = { title: 'X', subject: ['Horror', 'Horror fiction'] }
+    const { getJson } = fake([() => ({ docs: [byIsbn] }), () => ({ docs: [doc] })])
+    assert.deepEqual(await fetchCatalogFacts({ ...book, isbn: '9788401352836' }, getJson), { ...FACTS, topics: ['horror'] })
+  })
+  it('matches editions titled in two languages', async () => {
+    const both = { ...doc, editions: { docs: [{ title: 'El Nombre del Viento / The Name of the Wind' }] } }
+    assert.deepEqual(await fetchCatalogFacts(book, fake([() => ({ docs: [both] })]).getJson), FACTS)
+  })
   it('would rather know nothing than take another book', async () => {
     const { getJson } = fake([() => ({ docs: [{ ...doc, title: 'Nope', editions: { docs: [{ title: 'No' }] } }] })])
     assert.deepEqual(await fetchCatalogFacts(book, getJson), { series: null, topics: [] })

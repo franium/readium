@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { newBook, type Book } from './book.ts'
-import { seriesFromTitle, seriesGroups, seriesId, seriesProgress, withCatalogFacts, type Series } from './series.ts'
+import { bareTitle, CATALOG_VERSION, seriesFromTitle, seriesGroups, seriesId, seriesProgress, withCatalogFacts, type Series } from './series.ts'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 11, 17, 12).getTime()
@@ -18,6 +18,19 @@ describe('seriesFromTitle', () => {
     assert.deepEqual(seriesFromTitle('Dune (Dune, #1)'), { name: 'Dune', position: 1 })
     assert.deepEqual(seriesFromTitle('El imperio final (Nacidos de la bruma #1)'), { name: 'Nacidos de la bruma', position: 1 })
     assert.deepEqual(seriesFromTitle('X (Uno, #2.5; Otro, #7)'), { name: 'Uno', position: 2.5 })
+  })
+  it('reads the one some Spanish editions print after the title', () => {
+    const title = 'Tormenta de Espadas. Canción de Hielo y Fuego 3.'
+    assert.deepEqual(seriesFromTitle(title), { name: 'Canción de Hielo y Fuego', position: 3 })
+    assert.equal(bareTitle(title), 'Tormenta de Espadas')
+    assert.equal(seriesFromTitle('St. Mary 2'), null)
+  })
+  it('leaves volume numbers out of the title to look up', () => {
+    for (const title of ['Tokyo Ghoul, Tome 1', 'Tokyo Ghoul Vol. 12', 'Tokyo Ghoul, Tomo 3', 'Tokyo Ghoul - Volumen 4']) {
+      assert.equal(bareTitle(title), 'Tokyo Ghoul')
+    }
+    assert.equal(bareTitle('1984'), '1984')
+    assert.equal(bareTitle('Catch 22'), 'Catch 22')
   })
   it('ignores other brackets', () => {
     assert.equal(seriesFromTitle('Dune (edición ilustrada)'), null)
@@ -65,24 +78,34 @@ describe('withCatalogFacts', () => {
 
   it('fills what is unknown without counting as an edit', () => {
     const before = book('a', undefined)
-    assert.deepEqual(withCatalogFacts(before, facts, [], 50), { ...before, ...facts, cataloguedAt: 50 })
+    assert.deepEqual(withCatalogFacts(before, facts, []), { ...before, ...facts, catalogVersion: CATALOG_VERSION })
   })
   it('never replaces what the reader chose, "none" included', () => {
     const mine = { ...book('a', null), topics: [] }
-    const after = withCatalogFacts(mine, facts, [], 50)
+    const after = withCatalogFacts(mine, facts, [])
     assert.equal(after.series, null)
     assert.deepEqual(after.topics, [])
   })
   it('leaves unknowns open when the catalogue says nothing', () => {
-    const after = withCatalogFacts(book('a', undefined), { series: null, topics: [] }, [], 50)
+    const after = withCatalogFacts(book('a', undefined), { series: null, topics: [] }, [])
     assert.equal('series' in after || 'topics' in after, false)
-    assert.equal(after.cataloguedAt, 50)
+    assert.equal(after.catalogVersion, CATALOG_VERSION)
   })
   it('keeps the name the series already has in the library, and prefers the one in the title', () => {
     const renamed = book('b', vol(1, 'La saga', 'K'))
-    assert.equal(withCatalogFacts(book('a', undefined), facts, [renamed], 50).series?.name, 'La saga')
+    assert.equal(withCatalogFacts(book('a', undefined), facts, [renamed]).series?.name, 'La saga')
     const titled = book('a', undefined, { title: 'A (Mi saga, #4)' })
-    assert.deepEqual(withCatalogFacts(titled, facts, [], 50).series, { name: 'Mi saga', position: 4, key: 'K' })
+    assert.deepEqual(withCatalogFacts(titled, facts, []).series, { name: 'Mi saga', position: 4, key: 'K' })
+  })
+  it('makes a series of numbered volumes, unless they are parts of a book that belongs to one', () => {
+    const none = { series: null, topics: [] }
+    const manga = book('a', undefined, { title: 'Tokyo Ghoul, Tome 2' })
+    assert.deepEqual(withCatalogFacts(manga, none, []).series, { name: 'Tokyo Ghoul', position: 2 })
+    // The catalogue may answer with the first volume: the number on this one is right.
+    const first = { series: vol(1, 'Tokyo Ghoul', 'T'), topics: [] }
+    assert.deepEqual(withCatalogFacts(manga, first, []).series, { name: 'Tokyo Ghoul', position: 2, key: 'T' })
+    const half = book('b', undefined, { title: 'La dama del lago, Vol. 2' })
+    assert.deepEqual(withCatalogFacts(half, { series: vol(5, 'The Witcher', 'W'), topics: [] }, []).series, { name: 'The Witcher', position: 5, key: 'W' })
   })
   it('gives every series an id that ignores how it is written', () => assert.equal(seriesId(' Canción de Hielo '), 'cancion de hielo'))
 })
