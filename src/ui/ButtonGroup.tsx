@@ -55,7 +55,7 @@ function Segment<T extends string>({
   onPress: () => void
 }) {
   const theme = useTheme()
-  const progress = useDerivedValue(() => withSpring(selected ? 1 : 0, motion.fastSpatial), [selected])
+  const progress = useDerivedValue(() => withSpring(selected ? 1 : 0, motion.fastSpatial))
   const outer = radius.full
   const inner = radius.sm
   const shape = useAnimatedStyle(() => {
@@ -101,8 +101,8 @@ function Segment<T extends string>({
   )
 }
 
-/** M3E small button height; hitSlop keeps the 48dp touch target. */
-const HEIGHT = 40
+/** The minimum touch target: the segments are the page's primary control. */
+const HEIGHT = 48
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 2 },

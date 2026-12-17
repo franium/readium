@@ -14,6 +14,8 @@ export function FilterChip({ label, selected, onPress }: { label: string; select
       accessibilityLabel={label}
       onPress={onPress}
       haptic
+      // 32dp tall by spec; the touch target still reaches 48dp.
+      hitSlop={8}
       rippleColor={theme.ripple}
       style={[
         styles.chip,

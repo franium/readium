@@ -1,22 +1,27 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { canFinishInYear } from '@/library/book'
 import { BookCheckRow } from '@/library/BookCheckRow'
 import { useBooks, useLibrary } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { haptic } from '@/ui/haptics'
-import { IconButton } from '@/ui/IconButton'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
+import { TopBar } from '@/ui/TopBar'
 
 /** Ticks the undated books of Leídos that were read this year, all at once. */
 export default function MarkReadScreen() {
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y)
+  })
   const library = useLibrary()
   const books = useBooks()
   const showSnackbar = useSnackbar()
@@ -55,13 +60,10 @@ export default function MarkReadScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
-        <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={() => router.back()} />
-        <Text variant="titleLarge" accessibilityRole="header">
-          Leídos en {year}
-        </Text>
-      </View>
-      <FlatList
+      <TopBar title={`Leídos en ${year}`} onBack={() => router.back()} scrollY={scrollY} />
+      <Animated.FlatList
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         data={undated}
         keyExtractor={(book) => book.id}
         extraData={selected}
@@ -105,13 +107,6 @@ export default function MarkReadScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
-    paddingBottom: spacing.sm,
-  },
   header: { paddingHorizontal: spacing.lg, gap: spacing.xs, paddingBottom: spacing.xs },
   alignStart: { alignSelf: 'flex-start', marginLeft: -spacing.md },
   empty: { padding: spacing.xl, textAlign: 'center' },

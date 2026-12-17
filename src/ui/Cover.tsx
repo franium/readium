@@ -1,6 +1,7 @@
 import { Image } from 'expo-image'
 import { useState, type ComponentRef, type Ref } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Icon } from './Icon'
 import { Text } from './Text'
 import { radius, useTheme } from './theme'
 
@@ -12,6 +13,9 @@ type Props = {
   /** Lets a caller measure the cover on screen (the book screen grows it into its hero). */
   ref?: Ref<ComponentRef<typeof View>>
 }
+
+/** Narrower covers sit next to their title in a row, and would break its words: they show an icon. */
+const TITLE_MIN_WIDTH = 80
 
 /** Book cover at a fixed 2:3 ratio; a tonal title card stands in when there is no image. */
 export function Cover({ uri, title, width, style, ref }: Props) {
@@ -45,6 +49,8 @@ export function Cover({ uri, title, width, style, ref }: Props) {
           cachePolicy="memory-disk"
           recyclingKey={uri}
         />
+      ) : width < TITLE_MIN_WIDTH ? (
+        <Icon name="book_2" color={theme.onPrimaryContainer} style={styles.icon} />
       ) : (
         <Text
           variant={width >= 120 ? 'titleMedium' : 'labelSmall'}
@@ -62,4 +68,5 @@ export function Cover({ uri, title, width, style, ref }: Props) {
 const styles = StyleSheet.create({
   frame: { overflow: 'hidden', justifyContent: 'flex-end' },
   fallback: { padding: 8 },
+  icon: { position: 'absolute', top: 0, bottom: 0, alignSelf: 'center', textAlignVertical: 'center' },
 })

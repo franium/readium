@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { StyleSheet, View, type ScrollViewInstance } from 'react-native'
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatReadingDate } from '@/library/book'
 import { useBackupTimes, useLibrary, useSettings } from '@/library/LibraryProvider'
@@ -18,12 +18,12 @@ import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from '@
 import { Button } from '@/ui/Button'
 import { haptic } from '@/ui/haptics'
 import { Icon } from '@/ui/Icon'
-import { IconButton } from '@/ui/IconButton'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { enterUp } from '@/ui/motion'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
+import { TopBar } from '@/ui/TopBar'
 
 const CSV_TYPES = ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain', 'application/octet-stream']
 // Some file managers report EPUBs as generic binaries.
@@ -42,6 +42,10 @@ export default function TransferScreen() {
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y)
+  })
   const library = useLibrary()
   const settings = useSettings()
   const backupTimes = useBackupTimes()
@@ -232,13 +236,12 @@ export default function TransferScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
-        <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={() => router.back()} />
-        <Text variant="titleLarge" accessibilityRole="header">
-          Ajustes
-        </Text>
-      </View>
-      <ScrollView ref={scroll} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
+      <TopBar title="Ajustes" onBack={() => router.back()} scrollY={scrollY} />
+      <Animated.ScrollView
+        ref={scroll}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}>
         {report ? (
           <Animated.View entering={enterUp()} style={[styles.report, { backgroundColor: theme.primaryContainer }]}>
             <Text variant="bodyLarge" color={theme.onPrimaryContainer} accessibilityLiveRegion="polite">
@@ -247,7 +250,7 @@ export default function TransferScreen() {
           </Animated.View>
         ) : null}
 
-        <GroupTitle first>Copia de seguridad</GroupTitle>
+        <Group title="Copia de seguridad">
         <DriveCard status={drive} busy={busy === 'drive'}>
           {drive.account ? (
             <View style={styles.stack}>
@@ -275,7 +278,9 @@ export default function TransferScreen() {
           </View>
         </Section>
 
-        <GroupTitle>Cuentas conectadas</GroupTitle>
+        </Group>
+
+        <Group title="Cuentas conectadas">
         <Section
           title="Hardcover"
           body={
@@ -301,7 +306,9 @@ export default function TransferScreen() {
           )}
         </Section>
 
-        <GroupTitle>Añadir libros</GroupTitle>
+        </Group>
+
+        <Group title="Añadir libros">
         <Section
           title="Desde Goodreads"
           body="En la web de Goodreads entra en My Books → Import and export → Export Library. Descarga el archivo CSV y elígelo aquí. Se importan tus estantes, puntuaciones y fechas de lectura."
@@ -317,23 +324,22 @@ export default function TransferScreen() {
         >
           <Button label="Elegir archivos EPUB" variant="tonal" icon="add" onPress={importEpubFiles} />
         </Section>
-      </ScrollView>
+        </Group>
+      </Animated.ScrollView>
     </View>
   )
 }
 
-/** M3 settings category: names the cards below it. */
-function GroupTitle({ children, first = false }: { children: string; first?: boolean }) {
+/** Android 16 settings group: cards joined by a hairline gap, round only on the group's outer corners. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
   const theme = useTheme()
   return (
-    <Text
-      variant="titleSmall"
-      color={theme.primary}
-      accessibilityRole="header"
-      style={[styles.groupTitle, !first && styles.groupGap]}
-    >
-      {children}
-    </Text>
+    <View>
+      <Text variant="titleSmall" color={theme.primary} accessibilityRole="header" style={styles.groupTitle}>
+        {title}
+      </Text>
+      <View style={styles.group}>{children}</View>
+    </View>
   )
 }
 
@@ -399,18 +405,11 @@ function Section({ title, body, busy, children }: { title: string; body: string;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
-    paddingBottom: spacing.sm,
-  },
-  content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
-  report: { borderRadius: radius.card, padding: spacing.lg, marginBottom: spacing.sm },
-  section: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
-  groupTitle: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
-  groupGap: { paddingTop: spacing.lg },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.xl },
+  report: { borderRadius: radius.card, padding: spacing.lg },
+  section: { borderRadius: radius.xs, padding: spacing.lg, gap: spacing.sm },
+  groupTitle: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  group: { gap: 2, borderRadius: radius.card, overflow: 'hidden' },
   driveHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   action: { marginTop: spacing.sm, minHeight: 56, justifyContent: 'center', alignItems: 'stretch' },
   buttons: { flexDirection: 'row', gap: spacing.sm },

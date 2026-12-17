@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type ComponentRef } from 'react'
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Button } from './Button'
@@ -18,10 +18,13 @@ type Props = {
   secondary?: { label: string; onPress: () => void }
 }
 
+const KEYBOARD_DELAY_MS = 100
+
 /** M3 basic dialog with one numeric field. Mount it only while it is open. */
 export function NumberDialog({ title, supporting, initial, validate, onSubmit, onDismiss, secondary }: Props) {
   const theme = useTheme()
   const [text, setText] = useState(initial === null ? '' : String(initial))
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
   const [error, setError] = useState<string | null>(null)
 
   const submit = () => {
@@ -35,8 +38,19 @@ export function NumberDialog({ title, supporting, initial, validate, onSubmit, o
   }
 
   return (
-    <Modal transparent visible animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onDismiss}>
-      <KeyboardAvoidingView behavior="padding" style={[styles.scrim, { backgroundColor: `${theme.scrim}99` }]}>
+    <Modal
+      transparent
+      visible
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onDismiss}
+      // autoFocus runs before the dialog window has focus, and then Android keeps the keyboard closed.
+      onShow={() => {
+        setTimeout(() => input.current?.focus(), KEYBOARD_DELAY_MS)
+      }}
+    >
+      <KeyboardAvoidingView behavior="padding" style={[styles.scrim, { backgroundColor: theme.scrim }]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar" onPress={onDismiss} />
         <Animated.View
           entering={enterUp()}
@@ -50,13 +64,13 @@ export function NumberDialog({ title, supporting, initial, validate, onSubmit, o
             </Text>
           ) : null}
           <TextInput
+            ref={input}
             value={text}
             onChangeText={(next) => {
               setText(next.replace(/[^\d]/g, ''))
               setError(null)
             }}
             keyboardType="number-pad"
-            autoFocus
             selectTextOnFocus
             maxLength={6}
             returnKeyType="done"

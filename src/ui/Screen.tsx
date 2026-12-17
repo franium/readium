@@ -10,13 +10,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from './Text'
-import { motion, spacing, typescale, useTheme } from './theme'
-
-/** One 64dp row: the headline title on the left, actions on the right. */
-const BAR = 64
-const TITLE_TOP = (BAR - typescale.headlineMedium.lineHeight) / 2
-/** Scroll this far before the bar takes its scrolled-under container colour. */
-const SCROLLED_UNDER = 12
+import { MAX_BAR_TEXT_SCALE, motion, SCROLLED_UNDER, spacing, TOP_BAR_HEIGHT, useTheme } from './theme'
 
 type ScreenScroll = {
   /** Space the header covers: scroll content pads by it and pulls itself up by it. */
@@ -59,7 +53,7 @@ export function Screen({ title, children, trailing, below }: Props) {
   })
   const reset = useCallback(() => scrollY.set(withSpring(0, motion.defaultSpatial)), [scrollY])
 
-  const headerHeight = insets.top + (title ? BAR : 0) + belowHeight
+  const headerHeight = insets.top + (title ? TOP_BAR_HEIGHT : 0) + belowHeight
   const context = useMemo(
     () => ({ inset: headerHeight, onScroll, reset, scrollY }),
     [headerHeight, onScroll, reset, scrollY],
@@ -81,8 +75,14 @@ export function Screen({ title, children, trailing, below }: Props) {
         <Animated.View style={[styles.bar, { height: headerHeight }, bar]}>
           {title ? (
             <>
-              <View style={[styles.title, { top: insets.top + TITLE_TOP }]} pointerEvents="none">
-                <Text variant="headlineMedium" emphasized accessibilityRole="header" numberOfLines={1}>
+              <View style={[styles.title, { top: insets.top }]} pointerEvents="none">
+                <Text
+                  variant="headlineMedium"
+                  emphasized
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MAX_BAR_TEXT_SCALE}
+                >
                   {title}
                 </Text>
               </View>
@@ -104,11 +104,17 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
-  title: { position: 'absolute', left: spacing.lg, right: spacing.xxl * 3 },
+  title: {
+    position: 'absolute',
+    left: spacing.lg,
+    right: spacing.xxl * 3,
+    height: TOP_BAR_HEIGHT,
+    justifyContent: 'center',
+  },
   actions: {
     position: 'absolute',
     right: spacing.xs,
-    height: BAR,
+    height: TOP_BAR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
   },

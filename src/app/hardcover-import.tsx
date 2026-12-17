@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { type Book } from '@/library/book'
 import { BookCheckRow } from '@/library/BookCheckRow'
@@ -12,11 +13,11 @@ import { HardcoverScopeError } from '@/transfer/hardcover-progress'
 import { Button } from '@/ui/Button'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
-import { IconButton } from '@/ui/IconButton'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
+import { TopBar } from '@/ui/TopBar'
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; books: Book[] }
 
@@ -40,6 +41,10 @@ export default function HardcoverImportScreen() {
   const router = useRouter()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y)
+  })
   const library = useLibrary()
   const showSnackbar = useSnackbar()
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -118,12 +123,7 @@ export default function HardcoverImportScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.xs }]}>
-        <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={() => router.back()} />
-        <Text variant="titleLarge" accessibilityRole="header">
-          Libros de Hardcover
-        </Text>
-      </View>
+      <TopBar title="Libros de Hardcover" onBack={() => router.back()} scrollY={scrollY} />
 
       {state.kind === 'loading' ? (
         <View style={styles.center}>
@@ -143,7 +143,9 @@ export default function HardcoverImportScreen() {
           </Text>
         </View>
       ) : (
-        <FlatList
+        <Animated.FlatList
+        onScroll={onScroll}
+        scrollEventThrottle={16}
           data={visible}
           keyExtractor={(book) => book.id}
           contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
@@ -209,13 +211,6 @@ export default function HardcoverImportScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
-    paddingBottom: spacing.sm,
-  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   message: { paddingHorizontal: spacing.xl, gap: spacing.lg },
   centerText: { textAlign: 'center' },

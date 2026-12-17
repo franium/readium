@@ -122,6 +122,13 @@ export const spacing = {
   xxl: 32,
 } as const
 
+/** One 64dp row for every top app bar. */
+export const TOP_BAR_HEIGHT = 64
+/** Scroll this far before a top app bar takes its scrolled-under container colour. */
+export const SCROLLED_UNDER = 12
+/** Titles in fixed-height bars stop growing here; page content follows the system size freely. */
+export const MAX_BAR_TEXT_SCALE = 1.5
+
 /** Google Sans Flex: the Android 16 / M3 Expressive face. Android needs one family per weight. */
 export const fontFamily = {
   regular: 'GoogleSansFlex_400Regular',

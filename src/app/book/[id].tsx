@@ -27,7 +27,7 @@ import { PressableScale } from '@/ui/PressableScale'
 import { RatingStars } from '@/ui/RatingStars'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
-import { radius, spacing, typescale, useTheme } from '@/ui/theme'
+import { MAX_BAR_TEXT_SCALE, radius, SCROLLED_UNDER, spacing, typescale, useTheme } from '@/ui/theme'
 
 const RATING_LABEL = ['', 'No me gustó', 'Estuvo bien', 'Me gustó', 'Me encantó', 'Imprescindible'] as const
 
@@ -58,12 +58,12 @@ export default function BookScreen() {
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollY.set(event.contentOffset.y)
   })
-  // The bar turns solid and names the book once the hero title has scrolled under it.
+  // The bar turns solid as soon as the cover goes under it, and names the book once the title is gone.
   const titleGone = HERO_COVER_WIDTH * 1.5 + 56
   const barStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       scrollY.get(),
-      [titleGone - 24, titleGone],
+      [0, SCROLLED_UNDER * 2],
       [theme.surfaceContainer + '00', theme.surfaceContainer],
     ),
   }))
@@ -77,7 +77,7 @@ export default function BookScreen() {
       <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={goBack} color={theme.onSurface} />
       <Animated.View style={[styles.flex, barTitle]} importantForAccessibility="no-hide-descendants">
         {title ? (
-          <Text variant="titleLarge" numberOfLines={1}>
+          <Text variant="titleLarge" numberOfLines={1} maxFontSizeMultiplier={MAX_BAR_TEXT_SCALE}>
             {title}
           </Text>
         ) : null}

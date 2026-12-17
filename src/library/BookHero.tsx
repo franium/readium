@@ -15,15 +15,18 @@ import Svg, { Defs, LinearGradient, Rect as SvgRect, Stop } from 'react-native-s
 import { scheduleOnRN } from 'react-native-worklets'
 import { Cover } from '@/ui/Cover'
 import { takeCoverLaunch, type Rect } from '@/ui/cover-flight'
-import { motion, radius, useTheme } from '@/ui/theme'
+import { motion, radius, TOP_BAR_HEIGHT, useTheme } from '@/ui/theme'
 import { largeCoverUrl, type BookInfo } from './book'
 
 export const HERO_COVER_WIDTH = 168
 const HERO_COVER_HEIGHT = HERO_COVER_WIDTH * 1.5
 /** Room the transparent top app bar takes above the cover. */
-export const HERO_BAR = 64
+export const HERO_BAR = TOP_BAR_HEIGHT
 /** How far the tonal backdrop reaches below the bar: past the cover's middle, short of the title. */
 const BACKDROP_BELOW_BAR = 208
+
+/** The cover lags behind the page by less than its gap to the title, so it never covers it. */
+const MAX_COVER_DRIFT = 12
 
 type Flight = { from: Rect; to: Rect }
 
@@ -79,7 +82,7 @@ export function BookHero({ info, scrollY }: Props) {
     }
   })
   const coverDrift = useAnimatedStyle(() => ({
-    transform: [{ translateY: Math.max(0, scrollY.get()) * 0.18 }],
+    transform: [{ translateY: Math.min(Math.max(0, scrollY.get()) * 0.18, MAX_COVER_DRIFT) }],
   }))
   const flying = useAnimatedStyle(() => {
     if (!flight) return { opacity: 0 }
@@ -100,6 +103,8 @@ export function BookHero({ info, scrollY }: Props) {
     <View ref={containerRef} collapsable={false} style={[styles.root, { paddingTop: insets.top + HERO_BAR }]}>
       <Animated.View
         pointerEvents="none"
+        // Android fades each child on its own otherwise, and the image shows through the gradient.
+        needsOffscreenAlphaCompositing
         style={[styles.backdrop, { height: backdropHeight, backgroundColor: theme.primaryContainer }, backdrop]}
       >
         {uri ? (

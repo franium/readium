@@ -131,7 +131,8 @@ export default function LibraryScreen() {
           <ShelfList
             books={visible}
             tools={
-              books.length > 0 ? (
+              // Nothing to find or sort on an empty shelf, unless a search is what emptied it.
+              searching || counts[shelf] > 0 ? (
                 <View style={styles.tools}>
                   <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar en mis libros" />
                   <MenuChip
