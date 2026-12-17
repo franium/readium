@@ -22,16 +22,3 @@ export async function shareTextFile(name: string, text: string, mimeType: string
   await file.write(text)
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle })
 }
-
-/** A picked file whose bytes are read only when needed, one at a time. */
-export type PickedFile = { name: string; bytes: () => Promise<Uint8Array> }
-
-/** Opens the system file picker for several files, or null if the user cancelled. */
-export async function pickFiles(types: string[]): Promise<PickedFile[] | null> {
-  const result = await DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: Platform.OS !== 'android', multiple: true })
-  if (result.canceled) return null
-  return result.assets.map((asset) => ({
-    name: asset.name,
-    bytes: async () => new Uint8Array(await new File(asset.uri).arrayBuffer()),
-  }))
-}

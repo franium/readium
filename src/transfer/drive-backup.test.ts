@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Book } from '../library/book.ts'
+import { createCollections } from '../library/collections.ts'
 import { createSettingsStore, LAST_BACKUP_KEY } from '../library/settings-store.ts'
+import { parseBackup } from './backup.ts'
 import {
   backupFingerprint,
   DRIVE_BACKUP_INTERVAL,
@@ -35,6 +37,8 @@ describe('backupFingerprint', () => {
     assert.equal(backupFingerprint([book('a', 3)], { '2026': 10 }), base)
     assert.notEqual(backupFingerprint([book('a', 4)], { '2026': 10 }), base)
     assert.notEqual(backupFingerprint([book('a', 3)], { '2026': 11 }), base)
+    assert.equal(backupFingerprint([book('a', 3)], { '2026': 10 }, {}), base)
+    assert.notEqual(backupFingerprint([book('a', 3)], { '2026': 10 }, { profile: { name: 'Ana' } }), base)
   })
 })
 
@@ -82,6 +86,23 @@ describe('runDriveBackup', () => {
     assert.equal(settings.text(DRIVE_KEYS.fingerprint), backupFingerprint([book('a', 5)], {}))
     assert.equal(settings.text(DRIVE_KEYS.lastError), null)
     assert.deepEqual(driveStatus(settings), { account: null, lastBackupAt: 42, lastError: null })
+  })
+
+  it('includes the collections and the profile', async () => {
+    const settings = memorySettings()
+    settings.setReaderName('Ana')
+    settings.setReaderPhoto('aGVsbG8=')
+    const { id } = createCollections(settings).create('Verano', ['a'])
+    const uploads: string[] = []
+    await runDriveBackup({
+      client: { upload: async (text) => (uploads.push(text), { modifiedAt: 7 }) },
+      books: [],
+      settings,
+      now: 42,
+    })
+    const uploaded = parseBackup(uploads[0] ?? '')
+    assert.deepEqual(uploaded.profile, { name: 'Ana', photo: 'aGVsbG8=' })
+    assert.deepEqual(uploaded.collections?.map((c) => [c.id, c.bookIds]), [[id, ['a']]])
   })
 
   it('keeps the previous state and records the error when the upload fails', async () => {

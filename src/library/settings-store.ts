@@ -15,6 +15,16 @@ export const goalKey = (year: number) => `goal:${year}`
 export const LAST_BACKUP_KEY = 'backup:lastExportAt'
 export const BACKUP_SNOOZE_KEY = 'backup:reminderSnoozedAt'
 
+/** Light, dark, or whatever the phone uses. */
+export type Appearance = 'auto' | 'light' | 'dark'
+
+const APPEARANCE_KEY = 'appearance'
+const READER_NAME_KEY = 'reader:name'
+const READER_PHOTO_KEY = 'reader:photo'
+
+/** How the reader appears on Perfil: a name and a small JPEG in base64, both optional. */
+export type Profile = { name?: string; photo?: string }
+
 /** Local-first settings, same model as the library store: memory first, writes queued. */
 export function createSettingsStore(
   port: SettingsPort,
@@ -34,6 +44,41 @@ export function createSettingsStore(
 
   function persist(task: () => Promise<void>) {
     writes = writes.then(task).catch(onPersistError)
+  }
+
+  function setText(key: string, value: string) {
+    const next = new Map(values)
+    next.set(key, value)
+    pendingRemovals.delete(key)
+    commit(next)
+    persist(() => port.set(key, value))
+  }
+
+  function clear(key: string) {
+    if (!values.has(key)) return
+    const next = new Map(values)
+    next.delete(key)
+    commit(next)
+    pendingRemovals.add(key)
+    persist(async () => {
+      await port.remove(key)
+      pendingRemovals.delete(key)
+    })
+  }
+
+  const readerName = (): string | null => values.get(READER_NAME_KEY) ?? null
+  const readerPhoto = (): string | null => values.get(READER_PHOTO_KEY) ?? null
+
+  /** A blank name forgets it. */
+  function setReaderName(name: string) {
+    const trimmed = name.trim()
+    if (trimmed) setText(READER_NAME_KEY, trimmed)
+    else clear(READER_NAME_KEY)
+  }
+
+  function setReaderPhoto(photo: string | null) {
+    if (photo) setText(READER_PHOTO_KEY, photo)
+    else clear(READER_PHOTO_KEY)
   }
 
   return {
@@ -87,25 +132,34 @@ export function createSettingsStore(
     text(key: string): string | null {
       return values.get(key) ?? null
     },
-    setText(key: string, value: string) {
-      const next = new Map(values)
-      next.set(key, value)
-      pendingRemovals.delete(key)
-      commit(next)
-      persist(() => port.set(key, value))
+    setText,
+    appearance(): Appearance {
+      const value = values.get(APPEARANCE_KEY)
+      return value === 'light' || value === 'dark' ? value : 'auto'
     },
+    /** Every text stored under keys that start with `prefix`. */
+    textsWithPrefix: (prefix: string): string[] =>
+      [...values].filter(([key]) => key.startsWith(prefix)).map(([, value]) => value),
+    readerName,
+    setReaderName,
+    readerPhoto,
+    setReaderPhoto,
+    profile(): Profile {
+      const name = readerName()
+      const photo = readerPhoto()
+      return { ...(name !== null && { name }), ...(photo !== null && { photo }) }
+    },
+    /** Takes from a backup only what the reader has not set here. Returns whether anything changed. */
+    restoreProfile({ name, photo }: Profile): boolean {
+      const useName = Boolean(name?.trim()) && readerName() === null
+      const usePhoto = Boolean(photo) && readerPhoto() === null
+      if (useName && name) setReaderName(name)
+      if (usePhoto && photo) setReaderPhoto(photo)
+      return useName || usePhoto
+    },
+    setAppearance: (appearance: Appearance) => setText(APPEARANCE_KEY, appearance),
     /** Removes a stored value of any kind. */
-    clear(key: string) {
-      if (!values.has(key)) return
-      const next = new Map(values)
-      next.delete(key)
-      commit(next)
-      pendingRemovals.add(key)
-      persist(async () => {
-        await port.remove(key)
-        pendingRemovals.delete(key)
-      })
-    },
+    clear,
     /** Every yearly goal, by year ("2026" -> 24), for backups. */
     goals(): Record<string, number> {
       const goals: Record<string, number> = {}

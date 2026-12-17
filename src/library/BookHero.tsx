@@ -146,7 +146,7 @@ export function BookHero({ info, scrollY }: Props) {
 const styles = StyleSheet.create({
   root: { alignItems: 'center' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
-  cover: { boxShadow: '0px 12px 32px rgba(0, 26, 65, 0.32)' },
+  cover: { boxShadow: '0px 12px 32px rgba(41, 43, 39, 0.28)' },
   flier: {
     position: 'absolute',
     top: 0,
@@ -156,6 +156,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     overflow: 'hidden',
     transformOrigin: 'left top',
-    boxShadow: '0px 12px 32px rgba(0, 26, 65, 0.32)',
+    boxShadow: '0px 12px 32px rgba(41, 43, 39, 0.28)',
   },
 })

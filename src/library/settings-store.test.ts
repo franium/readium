@@ -119,4 +119,47 @@ describe('goals in backups', () => {
     assert.equal(store.goal(2026), 3)
     assert.deepEqual(store.goals(), { '2026': 3 })
   })
+
+  it('follows the system appearance until the user picks one, and remembers the choice', async () => {
+    const port = fakePort()
+    const store = createSettingsStore(port)
+    await store.load()
+    assert.equal(store.appearance(), 'auto')
+    store.setAppearance('dark')
+    assert.equal(store.appearance(), 'dark')
+    await store.flush()
+    const reopened = createSettingsStore(port)
+    await reopened.load()
+    assert.equal(reopened.appearance(), 'dark')
+    reopened.setAppearance('auto')
+    assert.equal(reopened.appearance(), 'auto')
+  })
+
+  it('treats an unknown stored appearance as following the system', async () => {
+    const store = createSettingsStore(fakePort({ appearance: 'sepia' }))
+    await store.load()
+    assert.equal(store.appearance(), 'auto')
+  })
+
+  it('keeps the reader name trimmed, and forgets it when left blank', async () => {
+    const port = fakePort()
+    const store = createSettingsStore(port)
+    assert.equal(store.readerName(), null)
+    store.setReaderName('  Ana  ')
+    assert.equal(store.readerName(), 'Ana')
+    store.setReaderName('   ')
+    assert.equal(store.readerName(), null)
+    await store.flush()
+    assert.equal(port.rows.size, 0)
+  })
+
+  it('restores only the parts of a profile the reader has not set', () => {
+    const store = createSettingsStore(fakePort())
+    store.setReaderName('Ana')
+    assert.equal(store.restoreProfile({ name: 'Eva', photo: 'aGVsbG8=' }), true)
+    assert.deepEqual(store.profile(), { name: 'Ana', photo: 'aGVsbG8=' })
+    assert.equal(store.restoreProfile({ name: 'Eva', photo: 'b3Ryb3M=' }), false)
+    store.setReaderPhoto(null)
+    assert.deepEqual(store.profile(), { name: 'Ana' })
+  })
 })

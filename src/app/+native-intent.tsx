@@ -5,7 +5,7 @@
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
   try {
     const { hostname, pathname } = new URL(path, 'readium://')
-    if (hostname === 'oauth' || pathname.startsWith('/oauth/')) return initial ? '/transfer' : null
+    if (hostname === 'oauth' || pathname.startsWith('/oauth/')) return initial ? '/hardcover' : null
     return path
   } catch {
     return path

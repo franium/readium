@@ -12,10 +12,13 @@ import {
   lastStartDate,
   goalStatus,
   isValidGoal,
+  homeGreeting,
   homeSummary,
   largeCoverUrl,
   moveToShelf,
   plainDescription,
+  librarySince,
+  readerStats,
   readingProgress,
   setCurrentPage,
   setNotes,
@@ -157,6 +160,108 @@ describe('homeSummary', () => {
     assert.equal(summary.isEmpty, true)
     assert.equal(summary.next, null)
     assert.equal(summary.averageRating, null)
+  })
+})
+
+describe('homeSummary, this month and the waiting list', () => {
+  const now = new Date(2026, 11, 17, 12).getTime()
+
+  it('counts the readings finished this month, re-reads included, but not those dated only by year', () => {
+    const books = [
+      book('a', 'read', { finishedAt: new Date(2026, 11, 1, 9).getTime() }),
+      book('b', 'read', { finishedAt: new Date(2026, 10, 30, 23).getTime() }),
+      book('c', 'read', { finishedAt: new Date(2025, 11, 5).getTime() }),
+      book('d', 'reading', { pastReads: [{ startedAt: null, finishedAt: new Date(2026, 11, 3).getTime() }] }),
+    ]
+    assert.equal(homeSummary(books, now).readThisMonth, 2)
+    const january = new Date(2026, 0, 20).getTime()
+    const yearOnly = book('y', 'read', { finishedAt: new Date(2026, 0, 1, 12).getTime(), finishedYearOnly: true })
+    const pastYearOnly = book('p', 'reading', {
+      pastReads: [{ startedAt: null, finishedAt: new Date(2026, 0, 1, 12).getTime(), finishedYearOnly: true }],
+    })
+    const summary = homeSummary([yearOnly, pastYearOnly], january)
+    assert.equal(summary.readThisMonth, 0)
+    assert.equal(summary.readThisYear, 2)
+  })
+
+  it('lists the books waiting, oldest first and at most 10, while something is being read', () => {
+    const want = Array.from({ length: 12 }, (_, i) => book(`w${i}`, 'want', { addedAt: 100 - i }))
+    const { waiting } = homeSummary([book('r', 'reading'), ...want], now)
+    assert.equal(waiting.length, 10)
+    assert.equal(waiting[0]?.id, 'w11')
+  })
+
+  it('leaves the featured next book out of the waiting list when nothing is being read', () => {
+    const summary = homeSummary([book('w1', 'want', { addedAt: 1 }), book('w2', 'want', { addedAt: 2 })], now)
+    assert.equal(summary.next?.id, 'w1')
+    assert.deepEqual(summary.waiting.map((b) => b.id), ['w2'])
+  })
+})
+
+describe('homeGreeting', () => {
+  const at = (hour: number) => new Date(2026, 11, 17, hour).getTime()
+  const line = (books: Book[], hour = 16) => homeGreeting(homeSummary(books, at(hour)), at(hour))
+
+  it('greets by the time of day', () => {
+    const hello = (hour: number) => line([], hour).split('.')[0]
+    assert.deepEqual([5, 6, 13, 14, 20, 21].map(hello), [
+      'Buenas noches',
+      'Buenos días',
+      'Buenos días',
+      'Buenas tardes',
+      'Buenas tardes',
+      'Buenas noches',
+    ])
+  })
+
+  it('tells how many pages are left', () => {
+    const reading = (currentPage: number | null, pageCount: number | null = 211) =>
+      line([book('La carretera', 'reading', { currentPage, pageCount })])
+    assert.equal(reading(150), 'Buenas tardes.\nTe quedan 61 páginas.')
+    assert.equal(reading(210), 'Buenas tardes.\nTe queda 1 página.')
+    assert.equal(reading(211), 'Buenas tardes.\nHas llegado a la última página.')
+    assert.equal(reading(null), 'Buenas tardes.\nTu lectura te espera.')
+    assert.equal(reading(40, null), 'Buenas tardes.\nTu lectura te espera.')
+  })
+
+  it('names the book when several are being read', () => {
+    const books = [
+      book('Dune', 'reading', { startedAt: 2, currentPage: 100, pageCount: 600 }),
+      book('Emma', 'reading', { startedAt: 1 }),
+    ]
+    assert.equal(line(books), 'Buenas tardes.\nTe quedan 500 páginas de Dune.')
+  })
+
+  it('invites to start a book when none is being read', () => {
+    assert.equal(line([book('w', 'want')]), 'Buenas tardes.\n¿Empezamos un libro?')
+    assert.equal(line([book('r', 'read')]), 'Buenas tardes.\n¿Qué leemos ahora?')
+  })
+})
+
+describe('readerStats', () => {
+  it('counts finished books once, with the pages of every reading and the five-star ones', () => {
+    const books = [
+      book('a', 'read', { finishedAt: null, rating: 5, pageCount: 100 }),
+      book('b', 'read', { finishedAt: 10, rating: 4, pageCount: 200, pastReads: [{ startedAt: null, finishedAt: 5 }] }),
+      book('c', 'reading', { rating: 5, pageCount: 300, pastReads: [{ startedAt: null, finishedAt: 5 }] }),
+      book('d', 'reading', { rating: 5, pageCount: 1000 }),
+      book('e', 'read', { pageCount: null }),
+      book('f', 'want'),
+    ]
+    assert.deepEqual(readerStats(books), { finished: 4, pages: 800, fiveStars: 2 })
+  })
+
+  it('is all zeros for an empty library', () => {
+    assert.deepEqual(readerStats([]), { finished: 0, pages: 0, fiveStars: 0 })
+  })
+})
+
+describe('librarySince', () => {
+  it('is the month of the oldest known addition, ignoring imports without a date', () => {
+    const march = new Date(2019, 2, 5).getTime()
+    const books = [book('a', 'read', { addedAt: 0 }), book('b', 'want', { addedAt: march }), book('c', 'want', { addedAt: T0 })]
+    assert.equal(librarySince(books), 'marzo de 2019')
+    assert.equal(librarySince([book('a', 'read', { addedAt: 0 })]), null)
   })
 })
 

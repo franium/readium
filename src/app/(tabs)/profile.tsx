@@ -1,0 +1,305 @@
+import Constants from 'expo-constants'
+import { useRouter } from 'expo-router'
+import * as WebBrowser from 'expo-web-browser'
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { StyleSheet, View } from 'react-native'
+import Animated from 'react-native-reanimated'
+import { Avatar } from '@/library/Avatar'
+import { formatReadingDate, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
+import { GoalDialog } from '@/library/GoalDialog'
+import { useAppearance, useBooks, useCollectionList, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
+import { useHardcoverStatus } from '@/search/hardcover-auth'
+import { driveStatus } from '@/transfer/drive-backup'
+import { Button } from '@/ui/Button'
+import { ButtonGroup } from '@/ui/ButtonGroup'
+import { Icon, type IconName } from '@/ui/Icon'
+import { PressableScale } from '@/ui/PressableScale'
+import { ProgressBar } from '@/ui/ProgressBar'
+import { Screen, useScreenScroll } from '@/ui/Screen'
+import { Text } from '@/ui/Text'
+import { fontFamily, radius, spacing, useTheme } from '@/ui/theme'
+import { useNow } from '@/ui/useNow'
+
+const REPOSITORY = 'https://github.com/franium/readium'
+const PRIVACY_POLICY = `${REPOSITORY}/blob/main/PRIVACY.md`
+
+const APPEARANCES = [
+  { value: 'auto', label: 'Sistema' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Oscuro' },
+] as const
+
+/** The reader's own place: who they are, what they have read, and how Readium is set up. */
+export default function ProfileScreen() {
+  return (
+    <Screen title="Perfil">
+      <ProfileContent />
+    </Screen>
+  )
+}
+
+function ProfileContent() {
+  const router = useRouter()
+  const { inset, onScroll } = useScreenScroll()
+  const books = useBooks()
+  const settings = useSettings()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  const drive = driveStatus(settings)
+  const hardcover = useHardcoverStatus()
+  const collections = useCollectionList()
+  const [appearance, setAppearance] = useAppearance()
+
+  return (
+    <Animated.ScrollView
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      style={{ marginTop: -inset }}
+      contentContainerStyle={[styles.content, { paddingTop: inset + spacing.sm }]}
+    >
+      <Reader books={books} />
+      <Figures books={books} />
+      <GoalCard books={books} />
+
+      <Section title="Mi lectura">
+        <Row
+          icon="history"
+          label="Historial de lectura"
+          detail="Los libros que has terminado"
+          onPress={() => router.navigate({ pathname: '/library', params: { shelf: 'read' } })}
+        />
+        <Row
+          icon="collections_bookmark"
+          label="Colecciones"
+          detail={
+            collections.length === 0
+              ? 'Agrupa tus libros a tu manera'
+              : collections.length === 1
+                ? '1 colección'
+                : `${collections.length} colecciones`
+          }
+          onPress={() => router.push('/collections')}
+        />
+        <Row
+          icon="sync"
+          label="Hardcover"
+          detail={hardcover?.connected ? 'Conectado' : 'Valoraciones y progreso de Readest'}
+          onPress={() => router.push('/hardcover')}
+          last
+        />
+      </Section>
+
+      <Section title="Apariencia">
+        <View style={styles.appearance}>
+          <ButtonGroup options={APPEARANCES} value={appearance} onChange={setAppearance} accessibilityLabel="Tema" />
+        </View>
+      </Section>
+
+      <Section title="Datos y privacidad">
+        <Row
+          icon={drive.account && !drive.lastError ? 'cloud_upload' : 'cloud_off'}
+          label="Copias de seguridad"
+          detail={
+            !drive.account
+              ? 'Tus libros solo están en este teléfono'
+              : drive.lastError
+                ? 'La última copia no se pudo guardar'
+                : drive.lastBackupAt
+                  ? `Google Drive, ${formatReadingDate(drive.lastBackupAt)}`
+                  : 'Google Drive conectado'
+          }
+          warn={!drive.account || drive.lastError !== null}
+          onPress={() => router.push('/backup')}
+        />
+        <Row
+          icon="import_export"
+          label="Importar de Goodreads"
+          detail="Estantes, puntuaciones y fechas"
+          onPress={() => router.push('/goodreads-import')}
+        />
+        <Row icon="shield" label="Privacidad" detail="Qué guarda Readium y dónde" onPress={() => openPage(PRIVACY_POLICY)} />
+        <Row
+          icon="info"
+          label="Acerca de Readium"
+          detail={`Versión ${Constants.expoConfig?.version ?? '—'}`}
+          onPress={() => openPage(REPOSITORY)}
+          last
+        />
+      </Section>
+    </Animated.ScrollView>
+  )
+}
+
+function openPage(url: string) {
+  WebBrowser.openBrowserAsync(url).catch(() => {})
+}
+
+/** Who reads here. Photo and name are optional. */
+function Reader({ books }: { books: Book[] }) {
+  const router = useRouter()
+  const theme = useTheme()
+  const { name } = useProfile()
+  const since = useMemo(() => librarySince(books), [books])
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={name ? `${name}, editar perfil` : 'Editar perfil'}
+      onPress={() => router.push('/edit-profile')}
+      pressedScale={0.98}
+      rippleColor={theme.ripple}
+      style={styles.reader}
+    >
+      <Avatar size={72} />
+      <View style={styles.flex}>
+        <Text variant="headlineSmall" numberOfLines={2}>
+          {name ?? 'Tu nombre'}
+        </Text>
+        {since ? (
+          <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+            Tu biblioteca, desde {since}
+          </Text>
+        ) : null}
+      </View>
+      <Icon name="edit" />
+    </PressableScale>
+  )
+}
+
+const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
+
+/** All-time reading, open on the page between two hairlines. The year itself is told on Inicio. */
+function Figures({ books }: { books: Book[] }) {
+  const theme = useTheme()
+  const { finished, pages, fiveStars } = useMemo(() => readerStats(books), [books])
+  return (
+    <View style={[styles.figures, { borderColor: theme.outlineVariant }]}>
+      <Figure value={finished} label={finished === 1 ? 'libro leído' : 'libros leídos'} />
+      <Figure value={pages} label={pages === 1 ? 'página' : 'páginas'} />
+      <Figure value={fiveStars} label="con 5 estrellas" />
+    </View>
+  )
+}
+
+function Figure({ value, label }: { value: number; label: string }) {
+  const theme = useTheme()
+  return (
+    <View accessible style={styles.flex}>
+      <Text variant="headlineSmall" color={theme.primary} style={styles.figure}>
+        {NUMBER_FORMAT.format(value)}
+      </Text>
+      <Text variant="bodySmall" color={theme.onSurfaceVariant}>
+        {label}
+      </Text>
+    </View>
+  )
+}
+
+/** The one card on the page: this year's goal. */
+function GoalCard({ books }: { books: Book[] }) {
+  const theme = useTheme()
+  const now = useNow()
+  const year = new Date(now).getFullYear()
+  const read = useMemo(() => homeSummary(books, now).readThisYear, [books, now])
+  const [goal] = useGoal(year)
+  const [editing, setEditing] = useState(false)
+  return (
+    <View style={[styles.goal, { backgroundColor: theme.primaryContainer }]}>
+      <View style={styles.goalHeader}>
+        <Text variant="titleLarge" color={theme.onPrimaryContainer} accessibilityRole="header" style={styles.flex}>
+          Objetivo {year}
+        </Text>
+        {goal !== null ? (
+          <Text variant="titleMedium" color={theme.onPrimaryContainer}>
+            {Math.round((read / goal) * 100)} %
+          </Text>
+        ) : null}
+      </View>
+      {goal !== null ? (
+        <ProgressBar
+          value={read / goal}
+          label={`Meta de ${year}: ${read} de ${goal}`}
+          trackColor={theme.surface}
+          growIn
+        />
+      ) : null}
+      <View style={styles.goalFooter}>
+        <Text variant="bodyMedium" color={theme.onPrimaryContainer} style={styles.flex}>
+          {goal !== null ? `${read} de ${goal} ${goal === 1 ? 'libro' : 'libros'}` : '¿Cuántos libros quieres leer este año?'}
+        </Text>
+        <Button label={goal !== null ? 'Cambiar meta' : 'Ponerme una meta'} variant="text" onPress={() => setEditing(true)} style={styles.goalAction} />
+      </View>
+      {editing ? <GoalDialog year={year} onClose={() => setEditing(false)} /> : null}
+    </View>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View>
+      <Text variant="titleLarge" accessibilityRole="header" style={styles.sectionTitle}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  )
+}
+
+/** A line that opens something, parted from the next by a hairline instead of sitting in a card. */
+function Row({
+  icon,
+  label,
+  detail,
+  onPress,
+  warn = false,
+  last = false,
+}: {
+  icon: IconName
+  label: string
+  detail: string
+  onPress: () => void
+  /** The detail asks for attention. */
+  warn?: boolean
+  last?: boolean
+}) {
+  const theme = useTheme()
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${detail}`}
+      onPress={onPress}
+      pressedScale={0.98}
+      rippleColor={theme.ripple}
+      style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.outlineVariant }]}
+    >
+      <Icon name={icon} color={theme.primary} />
+      <View style={styles.flex}>
+        <Text variant="titleMedium">{label}</Text>
+        <Text variant="bodyMedium" color={warn ? theme.error : theme.onSurfaceVariant}>
+          {detail}
+        </Text>
+      </View>
+      <Icon name="chevron_right" />
+    </PressableScale>
+  )
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
+  reader: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  figures: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  figure: { fontFamily: fontFamily.bold },
+  goal: { borderRadius: radius.lg, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
+  goalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  goalFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // The text button's own padding would push its label in from the card's edge.
+  goalAction: { marginRight: -spacing.md },
+  sectionTitle: { paddingBottom: spacing.sm },
+  appearance: { paddingTop: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 72, paddingVertical: spacing.md },
+})

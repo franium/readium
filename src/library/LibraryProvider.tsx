@@ -1,11 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Appearance as SystemAppearance } from 'react-native'
 import type { Book } from './book'
+import { createCollections, type Collection, type Collections } from './collections'
 import { createLibraryStore, type LibraryStore } from './library-store'
-import { BACKUP_SNOOZE_KEY, createSettingsStore, LAST_BACKUP_KEY, type SettingsStore } from './settings-store'
+import { BACKUP_SNOOZE_KEY, createSettingsStore, LAST_BACKUP_KEY, type Appearance, type SettingsStore } from './settings-store'
 import { openSqliteStorage } from './sqlite-port'
 import { createStorageHealth, type StorageHealth, type StorageStatus } from './storage-health'
 
-type LibraryContextValue = { store: LibraryStore; settings: SettingsStore; health: StorageHealth; ready: boolean }
+type LibraryContextValue = {
+  store: LibraryStore
+  settings: SettingsStore
+  collections: Collections
+  health: StorageHealth
+  ready: boolean
+}
 
 const LibraryContext = createContext<LibraryContextValue | null>(null)
 
@@ -18,7 +26,7 @@ function inMemoryStores(): LibraryContextValue {
     remove: async () => {},
   })
   const settings = createSettingsStore({ loadAll: async () => ({}), set: async () => {}, remove: async () => {} })
-  return { store, settings, health, ready: true }
+  return { store, settings, collections: createCollections(settings), health, ready: true }
 }
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
@@ -32,7 +40,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         const store = createLibraryStore(ports.library, Date.now, (error) => health.reportFailure('library', error))
         const settings = createSettingsStore(ports.settings, (error) => health.reportFailure('settings', error))
         await Promise.all([store.load(), settings.load()])
-        if (!cancelled) setState({ store, settings, health, ready: true })
+        // Before the first frame, so a chosen theme never flashes the system one.
+        if (settings.appearance() !== 'auto') SystemAppearance.setColorScheme(settings.appearance())
+        if (!cancelled) setState({ store, settings, collections: createCollections(settings), health, ready: true })
       })
       .catch((error: unknown) => {
         console.warn('[library] failed to open database', error)
@@ -99,6 +109,41 @@ export function useGoal(year: number): [number | null, (goal: number | null) => 
   const { settings } = useStores()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   return [settings.goal(year), (goal) => settings.setGoal(year, goal)]
+}
+
+/** The chosen theme, and a setter that repaints the app (native dialogs included) at once. */
+export function useAppearance(): [Appearance, (appearance: Appearance) => void] {
+  const { settings } = useStores()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  return [
+    settings.appearance(),
+    (appearance) => {
+      settings.setAppearance(appearance)
+      SystemAppearance.setColorScheme(appearance)
+    },
+  ]
+}
+
+/** The reader's name and photo, with their setters (a blank name or a null photo clears it). */
+export function useProfile() {
+  const { settings } = useStores()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  return {
+    name: settings.readerName(),
+    photo: settings.readerPhoto(),
+    setName: settings.setReaderName,
+    setPhoto: settings.setReaderPhoto,
+  }
+}
+
+/** The store of collections; pair it with `useCollectionList` to follow its changes. */
+export function useCollections(): Collections {
+  return useStores().collections
+}
+
+export function useCollectionList(): readonly Collection[] {
+  const { settings, collections } = useStores()
+  return useSyncExternalStore(settings.subscribe, collections.all)
 }
 
 /** Last backup export and reminder snooze, with setters. */

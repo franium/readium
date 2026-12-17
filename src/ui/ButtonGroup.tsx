@@ -56,11 +56,11 @@ function Segment<T extends string>({
 }) {
   const theme = useTheme()
   const progress = useDerivedValue(() => withSpring(selected ? 1 : 0, motion.fastSpatial))
-  const outer = radius.full
+  // Not radius.full: Android shrinks every corner in proportion when two on a side exceed it.
+  const outer = HEIGHT / 2
   const inner = radius.sm
   const shape = useAnimatedStyle(() => {
-    const pill = HEIGHT / 2
-    const lerp = (from: number) => from + (pill - from) * progress.value
+    const lerp = (from: number) => from + (outer - from) * progress.value
     return {
       borderTopLeftRadius: first ? outer : lerp(inner),
       borderBottomLeftRadius: first ? outer : lerp(inner),

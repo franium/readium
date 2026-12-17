@@ -1,6 +1,6 @@
 import type { Book } from '../library/book.ts'
 import { LAST_BACKUP_KEY, type SettingsStore } from '../library/settings-store.ts'
-import { serializeBackup, type Goals } from './backup.ts'
+import { personalData, serializeBackup, type Goals, type Personal } from './backup.ts'
 import type { DriveClient } from './drive.ts'
 
 /** Minimum time between automatic Drive uploads. */
@@ -16,8 +16,8 @@ export const DRIVE_KEYS = {
 } as const
 
 /** A cheap content hash (FNV-1a, 32 bit) of what a backup would contain. */
-export function backupFingerprint(books: readonly Book[], goals: Goals): string {
-  const text = JSON.stringify({ books, goals })
+export function backupFingerprint(books: readonly Book[], goals: Goals, personal: Personal = {}): string {
+  const text = JSON.stringify({ books, goals, ...personal })
   let hash = 0x811c9dc5
   for (let i = 0; i < text.length; i += 1) {
     hash ^= text.charCodeAt(i)
@@ -68,14 +68,15 @@ export async function runDriveBackup({
   now: number
 }): Promise<boolean> {
   const goals = settings.goals()
+  const personal = personalData(settings)
   try {
-    await client.upload(serializeBackup(books, now, goals))
+    await client.upload(serializeBackup(books, now, goals, personal))
   } catch (error) {
     settings.setText(DRIVE_KEYS.lastError, error instanceof Error ? error.message : String(error))
     return false
   }
   settings.setTime(DRIVE_KEYS.lastBackupAt, now)
-  settings.setText(DRIVE_KEYS.fingerprint, backupFingerprint(books, goals))
+  settings.setText(DRIVE_KEYS.fingerprint, backupFingerprint(books, goals, personal))
   settings.setTime(LAST_BACKUP_KEY, now)
   settings.clear(DRIVE_KEYS.lastError)
   return true

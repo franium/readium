@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#005AC1",
+        "backgroundColor": "#315345",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -33,9 +33,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F9F9FF",
+          "backgroundColor": "#F6F3EC",
           "dark": {
-            "backgroundColor": "#111318"
+            "backgroundColor": "#151B18"
           },
           "image": "./assets/splash-icon.png",
           "imageWidth": 160
@@ -55,6 +55,29 @@
         {
           "cameraPermission": "Readium usa la cámara para leer el código de barras de tus libros.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Readium usa la foto que elijas solo para tu perfil.",
+          "microphonePermission": false,
+          "colors": {
+            "cropToolbarColor": "#E9E3D8",
+            "cropToolbarIconColor": "#292B27",
+            "cropToolbarActionTextColor": "#315345",
+            "cropBackButtonIconColor": "#292B27",
+            "cropBackgroundColor": "#F6F3EC"
+          },
+          "dark": {
+            "colors": {
+              "cropToolbarColor": "#202A24",
+              "cropToolbarIconColor": "#EAE6DC",
+              "cropToolbarActionTextColor": "#A8C6AE",
+              "cropBackButtonIconColor": "#EAE6DC",
+              "cropBackgroundColor": "#151B18"
+            }
+          }
         }
       ]
     ],

@@ -18,22 +18,27 @@ import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 
+/** Finds new books online. Opens ready to type, since its button sits at the far top corner. */
 export default function SearchScreen() {
   const router = useRouter()
   const [query, setQuery] = useState('')
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const { state, retry } = useBookSearch(query)
 
   return (
     <Screen
-      title="Buscar"
       below={
         <View style={styles.searchBar}>
-          <SearchBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Título, autor o ISBN"
-            onScan={() => router.push('/scan')}
-          />
+          <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={close} />
+          <View style={styles.flex}>
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Título, autor o ISBN"
+              autoFocus
+              onScan={() => router.push('/scan')}
+            />
+          </View>
         </View>
       }
     >
@@ -128,7 +133,7 @@ function Results({ results }: { results: BookInfo[] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  searchBar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.lg, paddingVertical: spacing.sm },
   center: { alignItems: 'center', paddingTop: spacing.xxl * 2 },
   list: { paddingBottom: 120 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },

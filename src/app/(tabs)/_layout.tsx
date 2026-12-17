@@ -25,8 +25,8 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
-      <Tabs.Screen name="search" options={{ title: 'Buscar' }} />
-      <Tabs.Screen name="library" options={{ title: 'Mis libros' }} />
+      <Tabs.Screen name="library" options={{ title: 'Biblioteca' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Perfil' }} />
     </Tabs>
   )
 }

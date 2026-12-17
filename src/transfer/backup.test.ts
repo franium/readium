@@ -137,3 +137,40 @@ describe('backup reminder', () => {
     assert.equal(backupReminderDue(10, null, NOW - 10 * DAY, NOW), false)
   })
 })
+
+describe('collections and profile in backups', () => {
+  const collection = { id: 'c1', name: 'Verano', bookIds: ['a', 'b'], createdAt: 1, updatedAt: 2 }
+  const profile = { name: 'Ana', photo: 'aGVsbG8=' }
+
+  it('round-trips them', () => {
+    const parsed = parseBackup(serializeBackup([], 5, {}, { collections: [collection], profile }))
+    assert.deepEqual(parsed, { books: [], goals: {}, collections: [collection], profile })
+  })
+
+  it('drops unknown fields and accepts a profile with only a name', () => {
+    const text = JSON.stringify({
+      format: 'readium-backup',
+      version: 2,
+      books: [],
+      collections: [{ ...collection, extra: 1 }],
+      profile: { name: 'Ana', extra: 1 },
+    })
+    assert.deepEqual(parseBackup(text), { books: [], goals: {}, collections: [collection], profile: { name: 'Ana' } })
+  })
+
+  it('rejects invalid collections and profiles', () => {
+    const doc = (extra: object) => JSON.stringify({ format: 'readium-backup', version: 2, books: [], ...extra })
+    for (const extra of [
+      { collections: {} },
+      { collections: [{ ...collection, id: '' }] },
+      { collections: [{ ...collection, name: ' ' }] },
+      { collections: [{ ...collection, bookIds: [1] }] },
+      { collections: [{ ...collection, updatedAt: 'x' }] },
+      { profile: [] },
+      { profile: { name: 3 } },
+      { profile: { photo: 'https://example.com/a.jpg' } },
+    ]) {
+      assert.throws(() => parseBackup(doc(extra)), BackupError, JSON.stringify(extra))
+    }
+  })
+})

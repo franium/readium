@@ -31,7 +31,7 @@ export function useScreenScroll(): ScreenScroll {
 }
 
 type Props = {
-  title?: string
+  title?: ReactNode
   children: ReactNode
   trailing?: ReactNode
   /** Pinned under the title (tabs, a search bar): stays put when the title collapses. */

@@ -1,12 +1,13 @@
 # Política de privacidad de Readium
 
-Última actualización: 14 de diciembre de 2026
+Última actualización: 17 de diciembre de 2026
 
 Readium es una app para llevar tu registro de lecturas. Está hecha para que tus datos se queden en tu teléfono.
 
 ## Qué datos guarda y dónde
 
-- **Tu biblioteca** (libros, estantes, puntuaciones, fechas de lectura, página actual, notas privadas y metas anuales) se guarda solo en tu teléfono, en una base de datos local.
+- **Tu biblioteca** (libros, estantes, puntuaciones, fechas de lectura, página actual, notas privadas y metas anuales), tus colecciones, y tu nombre y tu foto, si los pones en Perfil, se guardan solo en tu teléfono, en una base de datos local. También van en las copias de seguridad que tú hagas o actives.
+- **Tu foto de perfil**: Readium solo ve la foto que elijas, no el resto de tu galería, y guarda una versión reducida.
 - Readium **no tiene cuentas ni servidores propios**. No recogemos, vendemos ni compartimos tus datos con nadie.
 - **Sin publicidad ni analítica**: la app no incluye anuncios ni herramientas de seguimiento.
 
@@ -15,8 +16,8 @@ Readium es una app para llevar tu registro de lecturas. Está hecha para que tus
 - **Búsquedas**: cuando buscas un libro o escaneas un código de barras, el texto buscado o el ISBN se envía a [Google Books](https://policies.google.com/privacy) y, si no responde, a [Open Library](https://openlibrary.org/privacy) para obtener los resultados. Esas peticiones no incluyen nada de tu biblioteca.
 - **Portadas**: las imágenes de las portadas se descargan de esos mismos servicios.
 - **Copia automática de Android**: si tienes activada la copia de seguridad de Google en tu teléfono, Android puede incluir los datos de Readium en ella, cifrada y asociada a tu cuenta de Google. Puedes desactivarla en los ajustes de Android.
-- **Copia en Google Drive (opcional)**: si conectas Google Drive en *Importar y exportar*, Readium guarda una copia de tu biblioteca (el mismo contenido que una copia exportada) en la carpeta privada de la app dentro de tu Drive. Solo pide el permiso `drive.appdata`, que da acceso a esa carpeta y no al resto de tus archivos. La copia va directamente de tu teléfono a tu cuenta de Google, sin pasar por ningún servidor de Readium. Al desconectar Drive, Readium pierde el acceso; la copia que ya estaba en tu Drive sigue ahí y puedes borrarla desde la gestión de apps conectadas de tu Drive.
-- **Hardcover (opcional)**: si conectas tu cuenta de Hardcover en *Importar y exportar*, Readium envía a [Hardcover](https://hardcover.app/pages/faq) el ISBN de los libros que abres, para mostrar la valoración de su comunidad, y el ISBN de los libros que tienes en *Leyendo*, para traer la página por la que vas (por ejemplo, la que sincroniza Readest). Readium solo pide permisos de lectura: el catálogo, tu biblioteca y tu progreso, y tu identificador de usuario (no tu email). Nunca escribe nada en tu cuenta de Hardcover. La sesión se guarda cifrada en el almacén seguro de Android, no se incluye en ninguna copia y se borra al desconectar, que además la revoca en Hardcover.
+- **Copia en Google Drive (opcional)**: si conectas Google Drive en *Perfil → Copias de seguridad*, Readium guarda una copia de tu biblioteca (el mismo contenido que una copia exportada) en la carpeta privada de la app dentro de tu Drive. Solo pide el permiso `drive.appdata`, que da acceso a esa carpeta y no al resto de tus archivos. La copia va directamente de tu teléfono a tu cuenta de Google, sin pasar por ningún servidor de Readium. Al desconectar Drive, Readium pierde el acceso; la copia que ya estaba en tu Drive sigue ahí y puedes borrarla desde la gestión de apps conectadas de tu Drive.
+- **Hardcover (opcional)**: si conectas tu cuenta de Hardcover en *Perfil → Hardcover*, Readium envía a [Hardcover](https://hardcover.app/pages/faq) el ISBN de los libros que abres, para mostrar la valoración de su comunidad, y el ISBN de los libros que tienes en *Leyendo*, para traer la página por la que vas (por ejemplo, la que sincroniza Readest). Readium solo pide permisos de lectura: el catálogo, tu biblioteca y tu progreso, y tu identificador de usuario (no tu email). Nunca escribe nada en tu cuenta de Hardcover. La sesión se guarda cifrada en el almacén seguro de Android, no se incluye en ninguna copia y se borra al desconectar, que además la revoca en Hardcover.
 - **Copias que exportas tú**: el archivo de copia o importación solo va donde tú elijas (Drive, tus archivos, etc.).
 
 ## Cámara

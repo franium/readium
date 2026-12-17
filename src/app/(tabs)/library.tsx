@@ -25,6 +25,7 @@ import type { IconName } from '@/ui/Icon'
 import { enterFromSide } from '@/ui/motion'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { RatingStars } from '@/ui/RatingStars'
+import { IconButton } from '@/ui/IconButton'
 import { MenuChip } from '@/ui/Menu'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { SearchBar } from '@/ui/SearchBar'
@@ -114,7 +115,13 @@ export default function LibraryScreen() {
 
   return (
     <Screen
-      title="Mis libros"
+      title="Biblioteca"
+      trailing={
+        <>
+          <IconButton icon="collections_bookmark" accessibilityLabel="Colecciones" onPress={() => router.push('/collections')} />
+          <IconButton icon="add" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
+        </>
+      }
       below={
         <View style={styles.group}>
           <Tabs
@@ -159,7 +166,7 @@ export default function LibraryScreen() {
                   icon={empty.icon}
                   title={empty.title}
                   body={empty.body}
-                  action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.navigate('/search')} />}
+                  action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.push('/search')} />}
                 />
               )
             }

@@ -9,6 +9,14 @@ import { useTheme } from './theme'
 export type IconName =
   | 'home'
   | 'search'
+  | 'person'
+  | 'edit'
+  | 'add_a_photo'
+  | 'collections_bookmark'
+  | 'history'
+  | 'sync'
+  | 'shield'
+  | 'info'
   | 'book_2'
   | 'star'
   | 'bookmark'
@@ -37,13 +45,14 @@ export type IconName =
   | 'flag'
   | 'sort'
   | 'arrow_drop_down'
-  | 'settings'
   | 'save'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {
   star: 'm233-120 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Z',
   home: 'M160-120v-480l320-240 320 240v480H560v-280H400v280H160Z',
+  person:
+    'M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Z',
   book_2:
     'M300-80q-58 0-99-41t-41-99v-520q0-58 41-99t99-41h500v600q-25 0-42.5 17.5T740-220q0 25 17.5 42.5T800-160v80H300Zm20-280h80v-440h-80v440Zm-20 200h373q-6-14-9.5-28.5T660-220q0-16 3-31t10-29H300q-26 0-43 17.5T240-220q0 26 17 43t43 17Z',
   check_circle:

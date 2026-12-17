@@ -1,0 +1,43 @@
+# Readium editorial identity
+
+Objective: replace the blue Material 3 Expressive look with the "Editorial Contemporánea" identity (phase 1 of the user's proposal).
+Branch: `main` (user preference, ask before committing) · Runner: `pnpm test`, `pnpm typecheck`, `npx expo lint`, device captures via adb.
+
+## Specs
+
+- S1 — Colours. "Light Theme — Paper & Ink": Background `#F6F3EC`, Surface `#E9E3D8`, Primary `#315345`, Text `#292B27`, Secondary text `#77766E`, Ochre `#B88B62`, Terracotta `#A96855`. "Dark Theme — Midnight Library": Background `#151B18`, Surface `#202A24`, Primary `#A8C6AE`, Text `#EAE6DC`, Secondary text `#A9ADA6`, Ochre `#C5A77D`, Terracotta `#CE927D`. Agreed correction: light secondary text is darkened to reach 4.5:1; ochre never carries text.
+- S2 — Type. "Playfair Display: titulares, títulos destacados y elementos editoriales"; "Manrope: textos funcionales, navegación, botones y estadísticas". Playfair only at large sizes.
+- S3 — "Logotipo en minúsculas: `readium.`"
+- S4 — "Permitir seleccionar tema claro, oscuro o automático según el sistema."
+- S5 — Three tabs: Inicio, Biblioteca, Perfil. No Explorar or Actividad. Search is a full screen with Back and the keyboard ready, opened from a magnifier on Inicio and a "+" on Biblioteca. Perfil holds all-time figures, the goal, and the former Ajustes.
+- S6 — App icon, splash and native calendar follow the new colours.
+- S7 — Inicio, agreed order: wordmark and settings; one Playfair greeting with the reader's own data; current book with a larger cover, progress and "Lo terminé"; "Por leer" as a row of covers (hidden when empty); "Tu 2026" with the books of the month; "Últimos leídos". No search entry (it is a tab) and no pages of the month (no history is stored).
+- S8 — Perfil: reader (initial, optional local name, "Tu biblioteca, desde …"), all-time figures (books, pages, five-star books standing in for favourites), one card for the yearly goal, then hairline rows: "Mi lectura" (history → Leídos, Hardcover), "Apariencia", "Datos y privacidad" (copies, Goodreads, privacy, about). Backup, Goodreads and Hardcover each have their own page.
+- S8, left out because nothing in Readium backs them: sign out, notifications, language, reading preferences, personal collections, a photo, terms of use, and the five-tab bar (S5 stands).
+- S9 — Collections: named groups across shelves, one book in several; created from Biblioteca, Perfil or a book; grid of covers inside. Kept in the settings store as `collection:<id>` records, so no schema change.
+- S10 — Profile photo: "el usuario pueda poner su foto de perfil aunque se guarde en local y en la copia de seguridad". 384px JPEG in the settings store; backups carry photo, name and collections as optional fields of v2. A restore fills only what is missing and never deletes.
+
+Later phases, not authorized in detail yet: cover grid, "Abandonados" shelf, progress history.
+
+## Tasks
+
+| ID | Specs | Route | Status |
+| --- | --- | --- | --- |
+| T1 | S1, S2, S3, S5 | inline | done — contrast test for both themes; seen on device, light and dark |
+| T2 | S4 | inline | done — RED 2 fail → GREEN; device: switches at once, survives a cold start |
+| T3 | S6 | inline | done — icon, splash and calendar seen on device after a rebuild (light theme) |
+| T4 | S7 | inline | done — RED → GREEN; seen on device except the "Por leer" row (that shelf is empty there) |
+| T5 | S5 (revised) | inline | done — RED → GREEN for the figures; device: search from both buttons, keyboard up, Back returns |
+| T6 | S8 | inline | done — RED → GREEN; seen on device, light and dark |
+| T7 | S9, S10 | inline | in progress — code and tests done, native build running |
+
+## Log
+
+- L1 (2026-12-17): the user pasted a full UI/UX proposal and asked for an opinion; the reply proposed four phases (1: "Identidad: colores, fuentes, logotipo y selector de tema").
+- L2 (2026-12-17): asked to confirm dropping the blue Expressive look and starting phase 1, the user answered: "Si. De hecho por el momento descartemos el tab de Actividad".
+- L3 (2026-12-17): decisions: light secondary text `#5A5A52`; ochre tints `secondaryContainer`; terracotta (`accent`) only on the wordmark's period; the native splash follows the phone, not the in-app theme, because it is drawn before any setting loads.
+- L4 (2026-12-17): fixed on the way: `ButtonGroup` end segments used radius 9999, so Android shrank their other corners and the selected segment never became a pill.
+- L5 (2026-12-17): the user proposed a seven-block Inicio; the reply suggested the order in S7 and asked "¿Lo implemento así?". User: "Si".
+- L6 (2026-12-17): "Podriamos poner en vez del icono del engranaje la lupa de buscar y que el tab de buscar fuese Perfil? Asi mantenemos solo 3 tabs abajo y ganamos Perfil (ahora irian los ajustes)". The reply added the "+" on Biblioteca and the reading figures on Perfil; user: "Si".
+- L7 (2026-12-17): the user pasted a Perfil brief ("Diseñar una pantalla de perfil elegante y minimalista…": personal profile, reading summary, yearly goal, "Mi experiencia", "Personalización", "Datos y privacidad"; "Evitar demasiadas tarjetas").
+- L8 (2026-12-17): "Crea el .env con las exclusiones adecuadas. Vamos ahora por colecciones y estaria bien que el usuario pueda poner su foto de perfil aunque se guarde en local y en la copia de seguridad". The first part was read as the `.gitignore`: `.env` already exists and holds real values.

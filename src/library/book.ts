@@ -192,13 +192,44 @@ export function shelfCounts(books: readonly Book[]): Record<Shelf, number> {
   return counts
 }
 
+/** Average of the books that have a rating, one decimal. */
+function averageRatingOf(books: readonly Book[]): number | null {
+  const ratings = books.map((b) => b.rating).filter((r): r is number => r !== null)
+  return ratings.length === 0 ? null : Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
+}
+
+/** All-time figures for Perfil. A book counts once; its pages count every time it was read. */
+export function readerStats(books: readonly Book[]): { finished: number; pages: number; fiveStars: number } {
+  const stats = { finished: 0, pages: 0, fiveStars: 0 }
+  for (const book of books) {
+    const readings = book.pastReads.length + (book.shelf === 'read' ? 1 : 0)
+    if (readings === 0) continue
+    stats.finished += 1
+    stats.pages += readings * (book.pageCount ?? 0)
+    if (book.rating === 5) stats.fiveStars += 1
+  }
+  return stats
+}
+
+const MONTH_FORMAT = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
+
+/** The month the library began ("marzo de 2019"). Imported books keep their original date, or 0 without one. */
+export function librarySince(books: readonly Book[]): string | null {
+  const dates = books.map((b) => b.addedAt).filter((date) => date > 0)
+  return dates.length === 0 ? null : MONTH_FORMAT.format(dates.reduce((a, b) => Math.min(a, b)))
+}
+
 export type HomeSummary = {
   isEmpty: boolean
   /** Books being read, most recently started first. */
   reading: Book[]
   /** The oldest book waiting on "Por leer". */
   next: Book | null
+  /** Books waiting on "Por leer", oldest first, without `next` while Inicio features it. */
+  waiting: Book[]
   readThisYear: number
+  /** Readings finished this month; those dated only by year cannot count. */
+  readThisMonth: number
   /** Average rating of the rated books read this year, one decimal. */
   averageRating: number | null
   wantCount: number
@@ -207,7 +238,7 @@ export type HomeSummary = {
   undatedRead: number
 }
 
-const LAST_READ_LIMIT = 10
+const HOME_ROW_LIMIT = 10
 
 export function homeSummary(books: readonly Book[], now: number): HomeSummary {
   const year = new Date(now).getFullYear()
@@ -215,24 +246,40 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
   const want = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
   const read = books.filter((b) => b.shelf === 'read').sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
   const inYear = (date: number) => new Date(date).getFullYear() === year
+  const inMonth = (date: number) => new Date(date).getMonth() === new Date(now).getMonth()
   // Every reading finished this year counts, re-reads included; a book's rating counts once.
   const finishedThisYear = books.map((b) => finishDates(b).filter(inYear).length)
   const readThisYear = finishedThisYear.reduce((sum, n) => sum + n, 0)
   const thisYear = books.filter((_, i) => (finishedThisYear[i] ?? 0) > 0)
-  const ratings = thisYear.map((b) => b.rating).filter((r): r is number => r !== null)
-  const averageRating =
-    ratings.length === 0 ? null : Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
+  const readThisMonth = books
+    .flatMap((b) => (b.shelf === 'read' ? [...b.pastReads, b] : b.pastReads))
+    .filter((r) => r.finishedAt !== null && !r.finishedYearOnly && inYear(r.finishedAt) && inMonth(r.finishedAt)).length
 
   return {
     isEmpty: books.length === 0,
     reading,
     next: want[0] ?? null,
+    waiting: want.slice(reading.length === 0 ? 1 : 0).slice(0, HOME_ROW_LIMIT),
     readThisYear,
-    averageRating,
+    readThisMonth,
+    averageRating: averageRatingOf(thisYear),
     wantCount: want.length,
-    lastRead: read.slice(0, LAST_READ_LIMIT),
+    lastRead: read.slice(0, HOME_ROW_LIMIT),
     undatedRead: read.filter((b) => b.finishedAt === null).length,
   }
+}
+
+/** What opens Inicio, in two lines: a greeting for the hour, and where the reader is. */
+export function homeGreeting({ reading, next }: Pick<HomeSummary, 'reading' | 'next'>, now: number): string {
+  const hour = new Date(now).getHours()
+  const hello = hour >= 6 && hour < 14 ? 'Buenos días' : hour >= 14 && hour < 21 ? 'Buenas tardes' : 'Buenas noches'
+  const current = reading[0]
+  if (!current) return `${hello}.\n${next ? '¿Empezamos un libro?' : '¿Qué leemos ahora?'}`
+  if (current.currentPage === null || !current.pageCount) return `${hello}.\nTu lectura te espera.`
+  const left = current.pageCount - current.currentPage
+  const of = reading.length > 1 ? ` de ${current.title}` : ''
+  if (left <= 0) return `${hello}.\nHas llegado a la última página${of}.`
+  return `${hello}.\n${left === 1 ? 'Te queda 1 página' : `Te quedan ${left} páginas`}${of}.`
 }
 
 const normalizeKey = (text: string) =>

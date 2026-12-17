@@ -1,5 +1,5 @@
 import { Text as RNText, type TextProps } from 'react-native'
-import { typescale, useTheme, type TypeRole } from './theme'
+import { emphasizedFamily, typescale, useTheme, type TypeRole } from './theme'
 
 type Props = TextProps & {
   variant?: TypeRole
@@ -12,7 +12,7 @@ export function Text({ variant = 'bodyMedium', color, emphasized, style, ...rest
   return (
     <RNText
       {...rest}
-      style={[typescale[variant], { color: color ?? theme.onSurface }, emphasized && typescale.emphasized, style]}
+      style={[typescale[variant], { color: color ?? theme.onSurface }, emphasized && { fontFamily: emphasizedFamily(variant) }, style]}
     />
   )
 }

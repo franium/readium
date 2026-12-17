@@ -1,7 +1,12 @@
 import { isValidGoal, isValidRating, SHELVES, type Book, type PastRead, type Shelf } from '../library/book.ts'
+import { createCollections, isCollection, type Collection } from '../library/collections.ts'
+import type { Profile, SettingsStore } from '../library/settings-store.ts'
 
 const FORMAT = 'readium-backup'
-/** v2 adds yearly goals, past readings and ISBN; v1 files still restore. */
+/**
+ * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections and the profile
+ * came later as optional fields, so the app versions that do not know them still read the books.
+ */
 const VERSION = 2
 const SUPPORTED = [1, 2]
 
@@ -12,10 +17,22 @@ export class BackupError extends Error {
 /** Yearly reading goals by year ("2026" -> 24). */
 export type Goals = Record<string, number>
 
-export type Backup = { books: Book[]; goals: Goals }
+/** What makes the library the reader's own, left out when there is none. */
+export type Personal = { collections?: Collection[]; profile?: Profile }
 
-export function serializeBackup(books: readonly Book[], now: number, goals: Goals = {}): string {
-  return JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now, books, goals })
+export type Backup = { books: Book[]; goals: Goals } & Personal
+
+export function serializeBackup(books: readonly Book[], now: number, goals: Goals = {}, personal: Personal = {}): string {
+  return JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now, books, goals, ...personal })
+}
+
+export function personalData(settings: SettingsStore): Personal {
+  const collections = createCollections(settings).all()
+  const profile = settings.profile()
+  return {
+    ...(collections.length > 0 && { collections: [...collections] }),
+    ...(Object.keys(profile).length > 0 && { profile }),
+  }
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -126,6 +143,24 @@ function toGoals(raw: unknown): Goals {
   return goals
 }
 
+function toCollections(raw: unknown): Collection[] {
+  if (!Array.isArray(raw)) throw new BackupError('The collections are invalid')
+  return raw.map((c: unknown, index) => {
+    if (!isCollection(c)) throw new BackupError(`Collection ${index + 1} is invalid`)
+    return { id: c.id, name: c.name, bookIds: c.bookIds, createdAt: c.createdAt, updatedAt: c.updatedAt }
+  })
+}
+
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
+
+function toProfile(raw: unknown): Profile {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new BackupError('The profile is invalid')
+  const { name, photo } = raw as Json
+  if (name !== undefined && !isString(name)) throw new BackupError('The profile name is invalid')
+  if (photo !== undefined && !(isString(photo) && BASE64.test(photo))) throw new BackupError('The profile photo is invalid')
+  return { ...(name !== undefined && { name }), ...(photo !== undefined && { photo }) }
+}
+
 /** Parses a backup file. Anything invalid rejects the whole file, so nothing partial is restored. */
 export function parseBackup(text: string): Backup {
   let doc: unknown
@@ -137,8 +172,13 @@ export function parseBackup(text: string): Backup {
   if (typeof doc !== 'object' || doc === null || (doc as Json).format !== FORMAT) {
     throw new BackupError('The file is not a Readium backup')
   }
-  const { version, books, goals } = doc as Json
+  const { version, books, goals, collections, profile } = doc as Json
   if (!SUPPORTED.includes(version as number)) throw new BackupError(`Unsupported backup version ${String(version)}`)
   if (!Array.isArray(books)) throw new BackupError('The backup has no book list')
-  return { books: books.map(toBook), goals: toGoals(goals) }
+  return {
+    books: books.map(toBook),
+    goals: toGoals(goals),
+    ...(collections !== undefined && { collections: toCollections(collections) }),
+    ...(profile !== undefined && { profile: toProfile(profile) }),
+  }
 }

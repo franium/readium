@@ -7,12 +7,12 @@ import { haptic } from './haptics'
 import { Icon, type IconName } from './Icon'
 import { PressableScale } from './PressableScale'
 import { Text } from './Text'
-import { motion, radius, spacing, useTheme } from './theme'
+import { fontFamily, motion, radius, spacing, useTheme } from './theme'
 
 export const TAB_ICONS: Record<string, IconName> = {
   index: 'home',
-  search: 'search',
   library: 'book_2',
+  profile: 'person',
 }
 
 /** M3 Expressive navigation bar: the active indicator pill grows out from the icon on a spatial spring. */
@@ -96,5 +96,5 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', gap: spacing.xs, minHeight: 56 },
   iconSlot: { width: 56, height: 32, alignItems: 'center', justifyContent: 'center' },
   indicator: { ...StyleSheet.absoluteFill, borderRadius: radius.full },
-  labelActive: { fontFamily: 'GoogleSansFlex_700Bold' },
+  labelActive: { fontFamily: fontFamily.bold },
 })

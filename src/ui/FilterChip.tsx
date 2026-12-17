@@ -4,12 +4,20 @@ import { PressableScale } from './PressableScale'
 import { Text } from './Text'
 import { radius, spacing, useTheme } from './theme'
 
+type Props = {
+  label: string
+  selected: boolean
+  onPress: () => void
+  /** `checkbox` when several can be on at once. */
+  role?: 'radio' | 'checkbox'
+}
+
 /** M3 filter chip: outlined when off, secondary container with a check when on. */
-export function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function FilterChip({ label, selected, onPress, role = 'radio' }: Props) {
   const theme = useTheme()
   return (
     <PressableScale
-      accessibilityRole="radio"
+      accessibilityRole={role}
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       onPress={onPress}

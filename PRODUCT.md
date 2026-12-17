@@ -28,17 +28,23 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 
 ## Capabilities and Constraints
 
-- Search books online (Google Books API, no key).
+- Search books online (Google Books, then Open Library).
 - Save books to a personal library.
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
-- Tabs: Inicio, Buscar, Mis libros.
-- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional read-only Hardcover connection: community ratings, and reading progress for books already on the reading shelf (moves forward only; this is how Readest progress arrives), plus an on-demand import where the user picks which of its Reading and Read books to add (Hardcover cannot tell which came from Readest); saved books are never touched. Import EPUB files' own metadata into "Por leer" (the file is not copied), for books in Readest that never reached Hardcover. Two-way sync is out of scope until there is a real multi-device need.
+- Collections: named groups of books that cut across shelves; a book can be in several.
+- Optional profile: a name and a photo, kept on the phone and in the user's own backups.
+- Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.
+- Theme: follows the system, or fixed to light or dark in Perfil.
+- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional read-only Hardcover connection: community ratings, and reading progress for books already on the reading shelf (moves forward only; this is how Readest progress arrives), plus an on-demand import where the user picks which of its Reading and Read books to add (Hardcover cannot tell which came from Readest); saved books are never touched. Two-way sync is out of scope until there is a real multi-device need.
 
 ## Brand Commitments
 
 - Name: Readium.
-- Android 16 design language (Material 3 Expressive) with blue colors and Android 16 motion, as requested by the user.
+- Identity: "Editorial Contemporánea", a premium literary diary rather than a productivity dashboard. Replaces the earlier blue Material 3 Expressive look (user decision, 2026-12-17); Material 3 roles, components and motion stay underneath.
+- Logotype: `readium.` in lowercase Playfair Display, with a terracotta period.
+- Colors: "Paper & Ink" (light) and "Midnight Library" (dark), in `src/ui/palette.ts`.
+- Type: Playfair Display for titles from 22sp up; Manrope for everything else, figures included.
 - Sibling reference for the design-system approach: `../nutripets-mobile` (own M3 tokens and motion springs, not a component library).
 - UI copy in Spanish (the user's language).
 

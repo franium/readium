@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
 import { useLibrary, useSettings } from '@/library/LibraryProvider'
+import { personalData } from './backup'
 import { createDriveClient } from './drive'
 import { backupFingerprint, DRIVE_KEYS, driveBackupDue, runDriveBackup } from './drive-backup'
 import { googleDriveAuth } from './google-drive-auth'
@@ -23,7 +24,7 @@ export function DriveAutoBackup() {
       const due = driveBackupDue({
         now,
         bookCount: books.length,
-        fingerprint: backupFingerprint(books, settings.goals()),
+        fingerprint: backupFingerprint(books, settings.goals(), personalData(settings)),
         lastAt: settings.time(DRIVE_KEYS.lastBackupAt),
         lastFingerprint: settings.text(DRIVE_KEYS.fingerprint),
       })

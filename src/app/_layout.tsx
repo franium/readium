@@ -1,10 +1,6 @@
-import {
-  GoogleSansFlex_400Regular,
-  GoogleSansFlex_500Medium,
-  GoogleSansFlex_600SemiBold,
-  GoogleSansFlex_700Bold,
-} from '@expo-google-fonts/google-sans-flex'
+import { Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from '@expo-google-fonts/manrope'
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular'
+import { PlayfairDisplay_600SemiBold, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router/stack'
 import * as SplashScreen from 'expo-splash-screen'
@@ -24,10 +20,12 @@ SplashScreen.preventAutoHideAsync().catch(() => {})
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    GoogleSansFlex_400Regular,
-    GoogleSansFlex_500Medium,
-    GoogleSansFlex_600SemiBold,
-    GoogleSansFlex_700Bold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    PlayfairDisplay_600SemiBold,
+    PlayfairDisplay_700Bold,
     MaterialSymbols_400Regular,
   })
 
@@ -76,7 +74,14 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="(tabs)" />
         {/* Fades so the cover can fly from the list into the hero (see cover-flight). */}
         <Stack.Screen name="book/[id]" options={{ animation: 'fade' }} />
-        <Stack.Screen name="transfer" />
+        <Stack.Screen name="search" />
+        <Stack.Screen name="collections" />
+        <Stack.Screen name="collection/[id]" />
+        <Stack.Screen name="collection-books" />
+        <Stack.Screen name="edit-profile" />
+        <Stack.Screen name="backup" />
+        <Stack.Screen name="goodreads-import" />
+        <Stack.Screen name="hardcover" />
         <Stack.Screen name="hardcover-import" />
         <Stack.Screen name="mark-read" />
         <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />

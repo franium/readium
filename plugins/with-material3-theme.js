@@ -1,6 +1,6 @@
 // The Material 3 date picker (src/ui/pickDate.ts) crashes the app unless the native theme inherits
 // from Material 3; Expo's template uses AppCompat. The calendar gets Readium's own colors, which
-// mirror src/ui/theme.ts: keep both in sync.
+// mirror src/ui/palette.ts: keep both in sync.
 const {
   withAndroidColors,
   withAndroidColorsNight,
@@ -13,13 +13,13 @@ const CALENDAR_THEME = 'ThemeOverlay.Readium.MaterialCalendar';
 
 // Material color role -> [color resource, light, dark]
 const COLORS = {
-  colorPrimary: ['calendar_primary', '#005AC1', '#ADC6FF'],
-  colorOnPrimary: ['calendar_on_primary', '#FFFFFF', '#002E69'],
-  colorSurfaceContainerHigh: ['calendar_surface', '#E7E8EE', '#282A2F'],
-  colorOnSurface: ['calendar_on_surface', '#1A1B20', '#E2E2E9'],
-  colorOnSurfaceVariant: ['calendar_on_surface_variant', '#44474F', '#C4C6D0'],
-  colorOutline: ['calendar_outline', '#74777F', '#8E9099'],
-  colorOutlineVariant: ['calendar_outline_variant', '#C4C6D0', '#44474F'],
+  colorPrimary: ['calendar_primary', '#315345', '#A8C6AE'],
+  colorOnPrimary: ['calendar_on_primary', '#F6F3EC', '#173225'],
+  colorSurfaceContainerHigh: ['calendar_surface', '#E2DBCE', '#2A352E'],
+  colorOnSurface: ['calendar_on_surface', '#292B27', '#EAE6DC'],
+  colorOnSurfaceVariant: ['calendar_on_surface_variant', '#5A5A52', '#A9ADA6'],
+  colorOutline: ['calendar_outline', '#7A786E', '#868C84'],
+  colorOutlineVariant: ['calendar_outline_variant', '#CDC5B6', '#3F4A43'],
 };
 
 function assignColors(xml, index) {

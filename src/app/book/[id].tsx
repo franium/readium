@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, SHELVES, type Book, type BookInfo, type Shelf } from '@/library/book'
+import { BookCollections } from '@/library/BookCollections'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
@@ -184,6 +185,12 @@ export default function BookScreen() {
               {saved?.rating ? RATING_LABEL[saved.rating] : 'Toca una estrella para puntuar'}
             </Text>
           </View>
+
+          {saved ? (
+            <Section title="Colecciones">
+              <BookCollections bookId={saved.id} />
+            </Section>
+          ) : null}
 
           {saved ? (
             <Section title="Notas privadas">
