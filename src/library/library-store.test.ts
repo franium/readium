@@ -394,3 +394,40 @@ describe('editDetails', () => {
     assert.deepEqual(store.get('v1'), { ...before, ...details })
   })
 })
+
+describe('markRead', () => {
+  const day = (year: number) => new Date(year, 5, 1, 12).getTime()
+  function setup() {
+    const port = fakePort()
+    const store = createLibraryStore(port, () => day(2026))
+    for (const id of ['want', 'reading', 'dated', 'undated']) store.add({ ...info, id }, id === 'reading' ? 'reading' : id === 'want' ? 'want' : 'read')
+    store.restore({ ...(store.get('undated') as Book), finishedAt: null })
+    return { port, store, all: ['want', 'reading', 'dated', 'undated'] }
+  }
+  it('puts them in the year, without a day, and keeps the dates there were', () => {
+    const { port, store, all } = setup()
+    const batches = port.batches
+    const snapshot = store.getSnapshot()
+    const before = store.markRead(all, 2026)
+    assert.deepEqual(before.map((b) => b.id), ['want', 'reading', 'undated'])
+    for (const { id } of before) {
+      const book = store.get(id)
+      assert.deepEqual([book?.shelf, book?.finishedYearOnly, new Date(book?.finishedAt ?? 0).getFullYear()], ['read', true, 2026], id)
+    }
+    assert.equal(store.get('dated')?.finishedYearOnly, undefined)
+    store.restoreMany(before)
+    assert.deepEqual(store.getSnapshot(), snapshot)
+    return store.flush().then(() => assert.equal(port.batches, batches + 2))
+  })
+  it('leaves them without a date when nobody remembers', () => {
+    const { store, all } = setup()
+    assert.deepEqual(store.markRead(all, null).map((b) => b.id), ['want', 'reading'])
+    assert.deepEqual([store.get('want')?.shelf, store.get('want')?.finishedAt], ['read', null])
+    assert.deepEqual(store.markRead(all, null), [])
+  })
+  it('gives no year to a book started later', () => {
+    const { store } = setup()
+    store.markRead(['reading'], 2020)
+    assert.deepEqual([store.get('reading')?.shelf, store.get('reading')?.finishedAt], ['read', null])
+  })
+})

@@ -1,5 +1,6 @@
 import {
   canFinishInYear,
+  markAsRead,
   moveToShelf,
   newBook,
   rateBook,
@@ -154,6 +155,17 @@ export function createLibraryStore(
       const now = clock()
       putMany(before.map((book) => setFinishedYear(book, year, now)))
       return before
+    },
+    /** Moves several books to Leídos, read in `year` or some day (null). Returns the changed ones as they were, for undo. */
+    markRead(ids: readonly string[], year: number | null): Book[] {
+      const now = clock()
+      const changes = ids.flatMap((id) => {
+        const before = books.get(id)
+        const after = before && markAsRead(before, year, now)
+        return before && after && after !== before ? [{ before, after }] : []
+      })
+      putMany(changes.map(({ after }) => after))
+      return changes.map(({ before }) => before)
     },
     setCurrentPage(id: string, page: number) {
       update(id, (book) => (book.currentPage === page ? book : setCurrentPage(book, page, clock())))

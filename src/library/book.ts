@@ -186,6 +186,16 @@ export function setFinishedYear(book: Book, year: number, now: number): Book {
   return { ...book, finishedAt, finishedYearOnly: true, updatedAt: now }
 }
 
+/**
+ * Puts in Leídos a book read before Readium knew: some time in `year`, or nobody remembers when
+ * (null). One already there keeps the date it has.
+ */
+export function markAsRead(book: Book, year: number | null, now: number): Book {
+  if (book.shelf === 'read' && (book.finishedAt !== null || year === null)) return book
+  const undated: Book = book.shelf === 'read' ? book : { ...moveToShelf(book, 'read', now), finishedAt: null }
+  return year !== null && canFinishInYear(undated, year) ? setFinishedYear(undated, year, now) : undated
+}
+
 /** The latest start date a book accepts: its finish day, or the end of the year when only that is known. */
 export function lastStartDate(book: Pick<Book, 'finishedAt' | 'finishedYearOnly'>, now: number): number {
   if (book.finishedAt === null) return now

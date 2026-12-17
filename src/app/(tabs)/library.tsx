@@ -22,7 +22,7 @@ import { useBooks, useLibrary, useLibraryView } from '@/library/LibraryProvider'
 import { librarySelection } from '@/library/selection'
 import { commonTopics, TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
 import { Button } from '@/ui/Button'
-import { ConfirmDialog } from '@/ui/Dialog'
+import { ConfirmDialog, Dialog } from '@/ui/Dialog'
 import { EmptyState } from '@/ui/EmptyState'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
@@ -36,6 +36,7 @@ import { useSnackbar } from '@/ui/Snackbar'
 import { Tabs } from '@/ui/Tabs'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
+import { useNow } from '@/ui/useNow'
 
 const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
   reading: {
@@ -283,7 +284,7 @@ export default function LibraryScreen() {
           />
         </Animated.View>
       </GestureDetector>
-      {choosing && chosen.length > 0 ? <SelectionBar /> : null}
+      {choosing && chosen.length > 0 ? <SelectionBar chosen={chosen} /> : null}
       {confirming && chosen ? (
         <ConfirmDialog
           title={`¿Eliminar ${chosen.length} libros?`}
@@ -312,20 +313,53 @@ function GroupLinks() {
 }
 
 /** Where the chosen books can go. */
-function SelectionBar() {
+function SelectionBar({ chosen }: { chosen: readonly string[] }) {
   const router = useRouter()
   const theme = useTheme()
+  const library = useLibrary()
+  const showSnackbar = useSnackbar()
+  const [asking, setAsking] = useState(false)
+  const year = new Date(useNow()).getFullYear()
+  const markRead = (when: number | null) => {
+    haptic.confirm()
+    setAsking(false)
+    const before = library.markRead(chosen, when)
+    librarySelection.clear()
+    if (before.length === 0) return showSnackbar('Ya estaban en Leídos, con su fecha')
+    showSnackbar(`${before.length === 1 ? '1 libro' : `${before.length} libros`} en Leídos`, {
+      label: 'Deshacer',
+      onPress: () => library.restoreMany(before),
+    })
+  }
   const assign = (kind: 'series' | 'topics' | 'collection') => router.push({ pathname: '/assign', params: { kind } })
   return (
     <Animated.View entering={enterUp()} exiting={exitDown()} style={[styles.selectionBar, { backgroundColor: theme.surfaceContainer }]}>
-      <Text variant="labelLarge" color={theme.onSurfaceVariant}>
-        Añadir a
-      </Text>
+      <View style={styles.selectionHeader}>
+        <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+          Añadir a
+        </Text>
+        <Button label="Marcar como leídos" variant="text" icon="done_all" onPress={() => setAsking(true)} style={styles.selectionRead} />
+      </View>
       <View style={styles.selectionActions}>
         <Button label="Serie" variant="tonal" onPress={() => assign('series')} style={styles.selectionAction} />
         <Button label="Temas" variant="tonal" onPress={() => assign('topics')} style={styles.selectionAction} />
         <Button label="Colección" variant="tonal" onPress={() => assign('collection')} style={styles.selectionAction} />
       </View>
+      {asking ? (
+        <Dialog
+          title={chosen.length === 1 ? '¿Cuándo lo leíste?' : '¿Cuándo los leíste?'}
+          supporting="Los que ya están en Leídos con fecha se quedan como están."
+          onDismiss={() => setAsking(false)}
+        >
+          {(leave) => (
+            <View style={styles.whenRead}>
+              <Button label={`En ${year}, sin día exacto`} variant="tonal" onPress={() => leave(() => markRead(year))} />
+              <Button label="No recuerdo cuándo" variant="tonal" onPress={() => leave(() => markRead(null))} />
+              <Button label="Cancelar" variant="text" onPress={() => leave(() => setAsking(false))} />
+            </View>
+          )}
+        </Dialog>
+      ) : null}
     </Animated.View>
   )
 }
@@ -405,6 +439,10 @@ const styles = StyleSheet.create({
   add: { marginLeft: spacing.xs, marginRight: spacing.md },
   actions: { flexDirection: 'row', alignItems: 'center' },
   selectionBar: { gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  // One under the other with large text.
+  selectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
+  selectionRead: { marginRight: -spacing.md },
+  whenRead: { gap: spacing.sm },
   selectionActions: { flexDirection: 'row', gap: spacing.sm },
   selectionAction: { flex: 1, paddingHorizontal: spacing.sm },
   groupLinks: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter },
