@@ -272,3 +272,48 @@ describe('undo and failed writes', () => {
     assert.equal(port.rows.has('v1'), true)
   })
 })
+
+describe('markReadInYear', () => {
+  const now = new Date(2026, 11, 17, 10).getTime()
+  async function storeWith(books: Book[]) {
+    const port = fakePort(books)
+    const store = createLibraryStore(port, () => now)
+    await store.load()
+    return { port, store }
+  }
+  const seed = createLibraryStore(fakePort(), () => 1)
+  seed.add(info, 'read')
+  const read: Book = { ...seed.get('v1')!, finishedAt: null }
+
+  it('dates many books at once, with one notification and one write', async () => {
+    const { port, store } = await storeWith([read, { ...read, id: 'v2' }, { ...read, id: 'v3' }])
+    let notified = 0
+    store.subscribe(() => notified++)
+    const before = store.markReadInYear(['v1', 'v2'], 2026)
+    await store.flush()
+    assert.deepEqual(before.map((b) => b.id), ['v1', 'v2'])
+    assert.equal(notified, 1)
+    assert.equal(port.batches, 1)
+    assert.equal(new Date(port.rows.get('v2')!.finishedAt!).getFullYear(), 2026)
+    assert.equal(port.rows.get('v3')!.finishedAt, null)
+  })
+
+  it('leaves dated, unread and unknown books alone', async () => {
+    const dated = { ...read, id: 'v2', finishedAt: 5 }
+    const want: Book = { ...read, id: 'v3', shelf: 'want' }
+    const { port, store } = await storeWith([dated, want])
+    assert.deepEqual(store.markReadInYear(['v2', 'v3', 'nope'], 2026), [])
+    await store.flush()
+    assert.equal(port.batches, 0)
+    assert.deepEqual(store.get('v2'), dated)
+  })
+
+  it('undoes everything in one step', async () => {
+    const { port, store } = await storeWith([read, { ...read, id: 'v2' }])
+    const original = store.getSnapshot()
+    store.restoreMany(store.markReadInYear(['v1', 'v2'], 2026))
+    await store.flush()
+    assert.deepEqual(store.getSnapshot(), original)
+    assert.deepEqual([...port.rows.values()], original)
+  })
+})

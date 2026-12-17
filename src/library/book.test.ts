@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   booksOnShelf,
+  canFinishInYear,
   findDuplicate,
   finishDates,
   filterBooks,
   sortBooks,
+  formatFinishDate,
   formatReadingDate,
+  lastStartDate,
   goalStatus,
   isValidGoal,
   homeSummary,
@@ -20,6 +23,7 @@ import {
   newBook,
   rateBook,
   setFinishedAt,
+  setFinishedYear,
   setStartedAt,
   type Book,
   type BookInfo,
@@ -436,5 +440,84 @@ describe('findDuplicate', () => {
   it('ignores the book itself and different works', () => {
     assert.equal(findDuplicate(saved, { id: 'g1', title: 'Dune', authors: ['Frank Herbert'], isbn: '9780441013593' }), undefined)
     assert.equal(findDuplicate(saved, { id: 'n', title: 'Emma', authors: ['Otra autora'], isbn: null }), undefined)
+  })
+})
+
+describe('canFinishInYear', () => {
+  it('takes read books without a finish date that did not start after that year', () => {
+    const undated = { finishedAt: null, startedAt: null }
+    assert.equal(canFinishInYear(book('a', 'read', undated), 2026), true)
+    assert.equal(canFinishInYear(book('a', 'read', { ...undated, startedAt: T0 }), 2026), true)
+    assert.equal(canFinishInYear(book('a', 'read', { ...undated, startedAt: T0 }), 2025), false)
+    assert.equal(canFinishInYear(book('a', 'read', { finishedAt: T1 }), 2026), false)
+    assert.equal(canFinishInYear(book('a', 'want', undated), 2026), false)
+  })
+})
+
+describe('finished in a year, day unknown', () => {
+  const now = new Date(2026, 11, 17, 10).getTime()
+  const undated = (extra: Partial<Book> = {}) => book('a', 'read', { startedAt: null, finishedAt: null, ...extra })
+
+  it('counts in that year and shows only the year', () => {
+    const marked = setFinishedYear(undated({ rating: 4 }), 2026, now)
+    assert.equal(marked.finishedYearOnly, true)
+    assert.equal(marked.updatedAt, now)
+    assert.equal(formatFinishDate(marked), '2026')
+    const summary = homeSummary([marked], now)
+    assert.equal(summary.readThisYear, 1)
+    assert.equal(summary.averageRating, 4)
+    assert.equal(summary.undatedRead, 0)
+  })
+
+  it('sorts after the books with an exact day in the same year', () => {
+    const exact = book('b', 'read', { finishedAt: new Date(2026, 1, 3).getTime() })
+    const marked = setFinishedYear(undated(), 2026, now)
+    assert.deepEqual(homeSummary([marked, exact], now).lastRead.map((b) => b.id), ['b', 'a'])
+  })
+
+  it('never finishes before the start date', () => {
+    const startedAt = new Date(2026, 4, 2, 12).getTime()
+    assert.equal(setFinishedYear(undated({ startedAt }), 2026, now).finishedAt, startedAt)
+    assert.throws(() => setFinishedYear(undated({ startedAt }), 2025, now), RangeError)
+  })
+
+  it('rejects future years and books that are not read', () => {
+    assert.throws(() => setFinishedYear(undated(), 2027, now), RangeError)
+    assert.throws(() => setFinishedYear(book('a', 'reading'), 2026, now), RangeError)
+  })
+
+  it('accepts a start date later in the same year, but not in a later year', () => {
+    const marked = setFinishedYear(undated(), 2026, now)
+    const startedAt = new Date(2026, 4, 2, 12).getTime()
+    const started = setStartedAt(marked, startedAt, now)
+    assert.equal(started.startedAt, startedAt)
+    assert.equal(started.finishedAt, startedAt)
+    assert.equal(formatFinishDate(started), '2026')
+    const older = setFinishedYear(undated(), 2025, now)
+    assert.throws(() => setStartedAt(older, startedAt, now), RangeError)
+  })
+
+  it('offers start dates up to the finish day, the end of its year or today', () => {
+    const exact = new Date(2026, 1, 3).getTime()
+    assert.equal(lastStartDate(undated(), now), now)
+    assert.equal(lastStartDate(undated({ finishedAt: exact }), now), exact)
+    assert.equal(lastStartDate(setFinishedYear(undated(), 2026, now), now), now)
+    assert.equal(new Date(lastStartDate(setFinishedYear(undated(), 2025, now), now)).getFullYear(), 2025)
+  })
+
+  it('becomes an exact date when the reader sets the day', () => {
+    const day = new Date(2026, 2, 5, 12).getTime()
+    const exact = setFinishedAt(setFinishedYear(undated(), 2026, now), day, now)
+    assert.equal('finishedYearOnly' in exact, false)
+    assert.equal(formatFinishDate(exact), '5 mar 2026')
+  })
+
+  it('keeps the year in the history of a re-read, and dates the new reading exactly', () => {
+    const marked = setFinishedYear(undated(), 2026, now)
+    const reread = moveToShelf(marked, 'reading', now)
+    assert.equal('finishedYearOnly' in reread, false)
+    assert.deepEqual(reread.pastReads, [{ startedAt: null, finishedAt: marked.finishedAt, finishedYearOnly: true }])
+    assert.equal(formatFinishDate(reread.pastReads[0]!), '2026')
+    assert.equal('finishedYearOnly' in moveToShelf(reread, 'read', now), false)
   })
 })

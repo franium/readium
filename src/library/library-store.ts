@@ -1,9 +1,11 @@
 import {
+  canFinishInYear,
   moveToShelf,
   newBook,
   rateBook,
   setCurrentPage,
   setFinishedAt,
+  setFinishedYear,
   setNotes,
   setStartedAt,
   withBookDefaults,
@@ -57,6 +59,18 @@ export function createLibraryStore(
     persist(() => port.save(book))
   }
 
+  /** Saves many books with one notification and one write. */
+  function putMany(changed: readonly Book[]) {
+    if (changed.length === 0) return
+    const next = new Map(books)
+    for (const book of changed) {
+      next.set(book.id, book)
+      pendingRemovals.delete(book.id)
+    }
+    commit(next)
+    persist(() => port.saveMany([...changed]))
+  }
+
   function update(id: string, change: (book: Book) => Book) {
     const current = books.get(id)
     if (!current) return
@@ -95,6 +109,18 @@ export function createLibraryStore(
     },
     setFinishedAt(id: string, date: number) {
       update(id, (book) => setFinishedAt(book, date, clock()))
+    },
+    /**
+     * Records that these read books were finished in `year`, day unknown. Books that already have a
+     * finish date are left alone. Returns the changed books as they were, for undo.
+     */
+    markReadInYear(ids: readonly string[], year: number): Book[] {
+      const before = ids
+        .map((id) => books.get(id))
+        .filter((book): book is Book => book !== undefined && canFinishInYear(book, year))
+      const now = clock()
+      putMany(before.map((book) => setFinishedYear(book, year, now)))
+      return before
     },
     setCurrentPage(id: string, page: number) {
       update(id, (book) => (book.currentPage === page ? book : setCurrentPage(book, page, clock())))
@@ -151,6 +177,10 @@ export function createLibraryStore(
     /** Puts a removed book back exactly as it was (undo). */
     restore(book: Book) {
       put(book)
+    },
+    /** Puts several books back exactly as they were (undo of a bulk change). */
+    restoreMany(previous: readonly Book[]) {
+      putMany(previous)
     },
     /**
      * Writes the whole in-memory library again (after a failed write). Rejects if it fails again,

@@ -7,7 +7,7 @@ import { PressableScale } from '@/ui/PressableScale'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
-import { formatReadingDate, type Book, type BookInfo } from './book'
+import { formatFinishDate, formatReadingDate, lastStartDate, type Book, type BookInfo } from './book'
 import { PageProgress } from './PageProgress'
 import { useLibrary } from './LibraryProvider'
 
@@ -48,7 +48,7 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
         ? {
             title: 'Empezaste a leerlo el',
             value: saved.startedAt ?? saved.finishedAt ?? now,
-            maximum: saved.finishedAt ?? now,
+            maximum: lastStartDate(saved, now),
           }
         : {
             title: 'Lo terminaste el',
@@ -88,7 +88,7 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
       <DateRow
         icon="edit_calendar"
         label="Empezado"
-        value={saved.startedAt}
+        value={saved.startedAt === null ? null : formatReadingDate(saved.startedAt)}
         placeholder="Añadir fecha"
         onPress={() => edit('start')}
       />
@@ -96,7 +96,7 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
         <DateRow
           icon="event_available"
           label="Terminado"
-          value={saved.finishedAt}
+          value={formatFinishDate(saved)}
           placeholder="Añadir fecha"
           onPress={() => edit('finish')}
         />
@@ -116,10 +116,11 @@ export function ReadingSection({ info, saved }: { info: BookInfo; saved: Book | 
 /** Earlier readings of the same book, newest first. */
 function PastReads({ book }: { book: Book }) {
   const theme = useTheme()
-  const dates = [...book.pastReads].reverse().map((r) => formatReadingDate(r.finishedAt))
+  const reads = [...book.pastReads].reverse()
+  const dates = reads.map(formatFinishDate)
   return (
     <Text variant="bodyMedium" color={theme.onSurfaceVariant} style={styles.history}>
-      {dates.length === 1 ? `También lo leíste: terminado el ${dates[0]}` : `Lecturas anteriores: ${dates.join(' · ')}`}
+      {dates.length === 1 ? `También lo leíste: terminado ${reads[0]?.finishedYearOnly ? 'en' : 'el'} ${dates[0]}` : `Lecturas anteriores: ${dates.join(' · ')}`}
     </Text>
   )
 }
@@ -133,12 +134,12 @@ function DateRow({
 }: {
   icon: IconName
   label: string
-  value: number | null
+  value: string | null
   placeholder: string
   onPress: () => void
 }) {
   const theme = useTheme()
-  const text = value === null ? placeholder : formatReadingDate(value)
+  const text = value ?? placeholder
   return (
     <PressableScale
       accessibilityRole="button"

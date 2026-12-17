@@ -2,21 +2,18 @@ import { useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { authorsLine, type Book } from '@/library/book'
+import { type Book } from '@/library/book'
+import { BookCheckRow } from '@/library/BookCheckRow'
 import { useLibrary } from '@/library/LibraryProvider'
 import { hardcoverSession } from '@/search/hardcover-auth'
 import { HardcoverSignedOutError } from '@/search/hardcover-session'
 import { fetchHardcoverLibrary, fromHardcoverLibrary, onlyNewBooks, readYear, readYearsOf } from '@/transfer/hardcover-import'
 import { HardcoverScopeError } from '@/transfer/hardcover-progress'
 import { Button } from '@/ui/Button'
-import { Cover } from '@/ui/Cover'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
-import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
-import { PressableScale } from '@/ui/PressableScale'
-import { RatingStars } from '@/ui/RatingStars'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
@@ -189,41 +186,10 @@ export default function HardcoverImportScreen() {
               </View>
             </View>
           }
-          renderItem={({ item }) => {
-            const checked = selected.has(item.id)
-            return (
-              <PressableScale
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked }}
-                accessibilityLabel={`${item.title}, ${authorsLine(item.authors)}, ${shelfLine(item)}${item.rating ? `, ${item.rating} de 5` : ''}`}
-                onPress={() => toggle(item.id)}
-                pressedScale={0.98}
-                rippleColor={theme.ripple}
-                style={styles.row}
-              >
-                <Cover uri={item.coverUrl} title={item.title} width={48} />
-                <View style={styles.text}>
-                  <Text variant="titleMedium" numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                  <Text variant="bodyMedium" color={theme.onSurfaceVariant} numberOfLines={1}>
-                    {authorsLine(item.authors)}
-                  </Text>
-                  <View style={styles.meta}>
-                    <Text variant="bodySmall" color={theme.onSurfaceVariant}>
-                      {shelfLine(item)}
-                    </Text>
-                    {item.rating ? <RatingStars value={item.rating} size={14} /> : null}
-                  </View>
-                </View>
-                {checked ? (
-                  <Icon name="check_circle" size={28} color={theme.primary} filled />
-                ) : (
-                  <View style={[styles.unchecked, { borderColor: theme.outline }]} />
-                )}
-              </PressableScale>
-            )
-          }}
+          extraData={selected}
+          renderItem={({ item }) => (
+            <BookCheckRow book={item} checked={selected.has(item.id)} onToggle={toggle} detail={shelfLine(item)} />
+          )}
         />
       )}
 
@@ -257,16 +223,5 @@ const styles = StyleSheet.create({
   intro: { paddingHorizontal: spacing.lg },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 88,
-  },
-  text: { flex: 1, gap: 2 },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  unchecked: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, margin: 2 },
   bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
 })

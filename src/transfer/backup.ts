@@ -68,6 +68,7 @@ function toBook(raw: unknown, index: number): Book {
   if (!isNumber(b.updatedAt)) fail('updatedAt')
   if (!orNull(isNumber)(b.startedAt)) fail('startedAt')
   if (!orNull(isNumber)(b.finishedAt)) fail('finishedAt')
+  if (!isYearOnly(b.finishedYearOnly)) fail('finishedYearOnly')
   // Added after version 1 shipped: older backups do not have them.
   const currentPage = b.currentPage ?? null
   const notes = b.notes ?? null
@@ -93,17 +94,25 @@ function toBook(raw: unknown, index: number): Book {
     updatedAt: b.updatedAt as number,
     startedAt: b.startedAt as number | null,
     finishedAt: b.finishedAt as number | null,
+    ...(b.finishedYearOnly === true && { finishedYearOnly: true }),
     currentPage: currentPage as number | null,
     notes: notes as string | null,
-    pastReads: (pastReads as PastRead[]).map((r) => ({ startedAt: r.startedAt, finishedAt: r.finishedAt })),
+    pastReads: (pastReads as PastRead[]).map((r) => ({
+      startedAt: r.startedAt,
+      finishedAt: r.finishedAt,
+      ...(r.finishedYearOnly && { finishedYearOnly: true }),
+    })),
     isbn: isbn as string | null,
   }
 }
 
+/** Optional mark, only ever written as `true`. */
+const isYearOnly = (v: unknown): v is true | undefined => v === undefined || v === true
+
 function isPastRead(v: unknown): v is PastRead {
   if (typeof v !== 'object' || v === null) return false
   const r = v as Json
-  return isNumber(r.finishedAt) && orNull(isNumber)(r.startedAt)
+  return isNumber(r.finishedAt) && orNull(isNumber)(r.startedAt) && isYearOnly(r.finishedYearOnly)
 }
 
 function toGoals(raw: unknown): Goals {

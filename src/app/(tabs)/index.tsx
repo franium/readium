@@ -321,6 +321,7 @@ function YearCard({
   /** Read books with no finish date: they exist but no year counts them. */
   undated: number
 }) {
+  const router = useRouter()
   const theme = useTheme()
   const [goal, setGoal] = useGoal(year)
   const [editing, setEditing] = useState(false)
@@ -376,14 +377,29 @@ function YearCard({
         )}
       </Text>
       {undated > 0 ? (
-        <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-          {undated === 1
-            ? '1 libro de Leídos no tiene fecha de fin y no cuenta en ningún año. Pónsela desde su ficha.'
-            : `${undated} libros de Leídos no tienen fecha de fin y no cuentan en ningún año. Pónsela desde su ficha.`}
-        </Text>
+        <View style={styles.undated}>
+          <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+            {undated === 1
+              ? '1 libro de Leídos no tiene fecha de fin y no cuenta en ningún año.'
+              : `${undated} libros de Leídos no tienen fecha de fin y no cuentan en ningún año.`}
+          </Text>
+          <Button
+            label={`Marcar los de ${year}`}
+            variant="tonal"
+            icon="event_available"
+            onPress={() => router.push('/mark-read')}
+            style={styles.alignStart}
+          />
+        </View>
       ) : null}
       {goal === null ? (
-        <Button label="Ponerme una meta" variant="tonal" icon="flag" onPress={() => setEditing(true)} style={styles.alignStart} />
+        <Button
+          label="Ponerme una meta"
+          variant={undated > 0 ? 'text' : 'tonal'}
+          icon="flag"
+          onPress={() => setEditing(true)}
+          style={styles.alignStart}
+        />
       ) : null}
       {editing ? (
         <NumberDialog
@@ -418,6 +434,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   emptyActions: { alignItems: 'center', gap: spacing.sm },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
+  undated: { gap: spacing.sm },
   alignStart: { alignSelf: 'flex-start' },
   section: { gap: spacing.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },

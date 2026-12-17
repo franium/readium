@@ -107,6 +107,24 @@ describe('backup v2', () => {
   })
 })
 
+describe('backup of books finished in a year, day unknown', () => {
+  it('round-trips the mark on the book and its past readings', () => {
+    const marked: Book = {
+      ...book,
+      finishedYearOnly: true,
+      pastReads: [{ startedAt: null, finishedAt: 1, finishedYearOnly: true }],
+    }
+    assert.deepEqual(parseBackup(serializeBackup([marked], NOW)).books, [marked])
+  })
+
+  it('rejects an invalid mark', () => {
+    const doc = (extra: object) =>
+      JSON.stringify({ format: 'readium-backup', version: 2, exportedAt: NOW, books: [{ ...book, ...extra }] })
+    assert.throws(() => parseBackup(doc({ finishedYearOnly: 'yes' })), BackupError)
+    assert.throws(() => parseBackup(doc({ pastReads: [{ startedAt: null, finishedAt: 1, finishedYearOnly: 1 }] })), BackupError)
+  })
+})
+
 describe('backup reminder', () => {
   const DAY = 24 * 60 * 60 * 1000
   it('asks for a copy once the library has 10 books and there was none in 60 days', () => {

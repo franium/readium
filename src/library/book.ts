@@ -30,6 +30,8 @@ export type Book = BookInfo & {
   updatedAt: number
   startedAt: number | null
   finishedAt: number | null
+  /** Set when only the year of `finishedAt` is known; its month and day mean nothing. */
+  finishedYearOnly?: true
   /** Page reached in the current reading (Leyendo). */
   currentPage: number | null
   /** Private notes or review. */
@@ -40,7 +42,7 @@ export type Book = BookInfo & {
   isbn: string | null
 }
 
-export type PastRead = { startedAt: number | null; finishedAt: number }
+export type PastRead = { startedAt: number | null; finishedAt: number; finishedYearOnly?: true }
 
 export function newBook(info: BookInfo, shelf: Shelf, now: number): Book {
   return {
@@ -73,13 +75,17 @@ export function withBookDefaults(book: Omit<Book, LaterFields> & Partial<Pick<Bo
 
 export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
   if (book.shelf === shelf) return book
+  const { finishedYearOnly, ...rest } = book
   // Leaving Leídos (a re-read, or back to Por leer) keeps the finished reading in the history.
   const archived =
     book.shelf === 'read' && book.finishedAt !== null
-      ? [...book.pastReads, { startedAt: book.startedAt, finishedAt: book.finishedAt }]
+      ? [
+          ...book.pastReads,
+          { startedAt: book.startedAt, finishedAt: book.finishedAt, ...(finishedYearOnly && { finishedYearOnly }) },
+        ]
       : book.pastReads
   return {
-    ...book,
+    ...rest,
     pastReads: archived,
     shelf,
     updatedAt: now,
@@ -107,10 +113,14 @@ function assertNotFuture(date: number, now: number) {
 /** Changes when the reading started; it cannot be after the finish date. */
 export function setStartedAt(book: Book, startedAt: number, now: number): Book {
   assertNotFuture(startedAt, now)
-  if (book.finishedAt !== null && startedAt > book.finishedAt) {
+  const finishedAt =
+    book.finishedYearOnly && book.finishedAt !== null
+      ? yearOnlyDate(new Date(book.finishedAt).getFullYear(), startedAt)
+      : book.finishedAt
+  if (finishedAt !== null && startedAt > finishedAt) {
     throw new RangeError('Start date cannot be after the finish date')
   }
-  return { ...book, startedAt, updatedAt: now }
+  return { ...book, startedAt, finishedAt, updatedAt: now }
 }
 
 /** Changes when a read book was finished; it cannot be before the start date. */
@@ -120,13 +130,56 @@ export function setFinishedAt(book: Book, finishedAt: number, now: number): Book
   if (book.startedAt !== null && finishedAt < book.startedAt) {
     throw new RangeError('Finish date cannot be before the start date')
   }
-  return { ...book, finishedAt, updatedAt: now }
+  const { finishedYearOnly: _yearOnly, ...rest } = book
+  return { ...rest, finishedAt, updatedAt: now }
+}
+
+/**
+ * The stored date when only the year is known: its first day, so exact dates of that year sort as
+ * more recent, or the start date when the reading began later that year.
+ */
+function yearOnlyDate(year: number, startedAt: number | null): number {
+  const firstDay = new Date(year, 0, 1, 12).getTime()
+  return startedAt !== null && new Date(startedAt).getFullYear() === year ? Math.max(firstDay, startedAt) : firstDay
+}
+
+/** Records that a read book was finished some time in `year`, when the reader does not know the day. */
+export function setFinishedYear(book: Book, year: number, now: number): Book {
+  if (book.shelf !== 'read') throw new RangeError('Only read books have a finish date')
+  if (year > new Date(now).getFullYear()) throw new RangeError('Reading dates cannot be in the future')
+  const finishedAt = yearOnlyDate(year, book.startedAt)
+  if (book.startedAt !== null && finishedAt < book.startedAt) {
+    throw new RangeError('Finish date cannot be before the start date')
+  }
+  return { ...book, finishedAt, finishedYearOnly: true, updatedAt: now }
+}
+
+/** The latest start date a book accepts: its finish day, or the end of the year when only that is known. */
+export function lastStartDate(book: Pick<Book, 'finishedAt' | 'finishedYearOnly'>, now: number): number {
+  if (book.finishedAt === null) return now
+  if (!book.finishedYearOnly) return book.finishedAt
+  return Math.min(now, new Date(new Date(book.finishedAt).getFullYear(), 11, 31, 12).getTime())
+}
+
+/** Whether `year` can be recorded as the finish year: a read book with no finish date, not started later. */
+export function canFinishInYear(book: Pick<Book, 'shelf' | 'startedAt' | 'finishedAt'>, year: number): boolean {
+  return (
+    book.shelf === 'read' &&
+    book.finishedAt === null &&
+    (book.startedAt === null || new Date(book.startedAt).getFullYear() <= year)
+  )
 }
 
 const DATE_FORMAT = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export function formatReadingDate(date: number): string {
   return DATE_FORMAT.format(date).replace('.', '')
+}
+
+/** A finish date as the reader knows it: the exact day, just the year, or null without one. */
+export function formatFinishDate(read: { finishedAt: number | null; finishedYearOnly?: true }): string | null {
+  if (read.finishedAt === null) return null
+  return read.finishedYearOnly ? String(new Date(read.finishedAt).getFullYear()) : formatReadingDate(read.finishedAt)
 }
 
 export function booksOnShelf(books: readonly Book[], shelf: Shelf): Book[] {
