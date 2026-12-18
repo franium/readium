@@ -3,6 +3,7 @@ import { needsDetails } from '@/library/book'
 import { useLibrary } from '@/library/LibraryProvider'
 import type { LibraryStore } from '@/library/library-store'
 import { searchClient } from '@/search/useBookSearch'
+import { coverFinder } from '@/search/useMissingCover'
 import { enrichBooks } from './enrich'
 
 /** Books already looked up this session, so a miss is not retried on every visit. */
@@ -17,6 +18,7 @@ export function fillDetailsInBackground(library: LibraryStore, ids: readonly str
   for (const book of books) attempted.add(book.id)
   return enrichBooks(books, {
     search: (query) => searchClient.search(query),
+    findCover: (book) => coverFinder.find(book),
     apply: (id, info) => library.fillDetails(id, info),
   })
 }

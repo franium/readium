@@ -7,7 +7,7 @@ import { radius, useTheme } from './theme'
 
 type Props = {
   uri?: string | null
-  /** Shown when `uri` fails to load, such as a smaller copy already on the phone. */
+  /** Shown while `uri` loads and when it fails, such as a smaller copy already on the phone. */
   fallbackUri?: string | null
   title: string
   width: number
@@ -46,6 +46,8 @@ export function Cover({ uri, fallbackUri, title, width, style, ref }: Props) {
           source={{ uri: shown }}
           onError={() => setFailed((before) => [...before, shown])}
           style={StyleSheet.absoluteFill}
+          placeholder={fallbackUri && fallbackUri !== shown && !failed.includes(fallbackUri) ? { uri: fallbackUri } : undefined}
+          placeholderContentFit="cover"
           contentFit="cover"
           transition={160}
           cachePolicy="memory-disk"

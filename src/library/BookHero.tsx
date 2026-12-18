@@ -124,7 +124,7 @@ export function BookHero({ info, scrollY }: Props) {
 
       <Animated.View style={coverDrift}>
         <View ref={coverRef} collapsable={false} onLayout={measureTarget} style={{ opacity: landed ? 1 : 0 }}>
-          <Cover uri={uri} title={info.title} width={HERO_COVER_WIDTH} style={styles.cover} />
+          <Cover uri={uri} fallbackUri={info.coverUrl} title={info.title} width={HERO_COVER_WIDTH} style={styles.cover} />
         </View>
       </Animated.View>
 
@@ -134,6 +134,8 @@ export function BookHero({ info, scrollY }: Props) {
             source={{ uri: uri ?? undefined }}
             placeholder={{ uri: launch?.uri ?? undefined }}
             contentFit="cover"
+            // The default, scale-down, shows the thumbnail at its own small size in the middle.
+            placeholderContentFit="cover"
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>

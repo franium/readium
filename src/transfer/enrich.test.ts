@@ -104,3 +104,26 @@ describe('enrichBooks', () => {
     assert.deepEqual(applied, [['gr:1', 'g:abc']])
   })
 })
+
+describe('covers the search does not have', () => {
+  const run = async (match: BookInfo[], findCover: () => Promise<string | null>) => {
+    const applied: BookInfo[] = []
+    await enrichBooks([imported], {
+      search: async () => match,
+      findCover,
+      apply: (_id, info) => applied.push(info) > 0,
+      delayMs: 0,
+    })
+    return applied
+  }
+  it('looks elsewhere when the match has no cover, or when there is no match', async () => {
+    const [withMatch] = await run([{ ...found, coverUrl: null }], async () => 'ol.jpg')
+    assert.equal(withMatch?.coverUrl, 'ol.jpg')
+    assert.equal(withMatch?.description, found.description)
+    assert.equal((await run([], async () => 'ol.jpg'))[0]?.coverUrl, 'ol.jpg')
+  })
+  it('does not look when the match already has one', async () => {
+    const [info] = await run([found], async () => assert.fail('looked up'))
+    assert.equal(info?.coverUrl, found.coverUrl)
+  })
+})

@@ -31,6 +31,8 @@ export function pickMatch(book: Pick<Book, 'title' | 'authors'>, results: readon
 
 type EnrichOptions = {
   search: (query: string) => Promise<BookInfo[]>
+  /** Finds a cover elsewhere when the search has none. */
+  findCover?: (book: Book) => Promise<string | null>
   /** Saves the match; returns whether the book actually gained a field. */
   apply: (id: string, info: BookInfo) => boolean
   /** Pause between lookups so a large import stays within the search quota. */
@@ -38,13 +40,14 @@ type EnrichOptions = {
 }
 
 /** Looks up, one by one, the books that need details. Returns how many gained a field. */
-export async function enrichBooks(books: readonly Book[], { search, apply, delayMs = 300 }: EnrichOptions): Promise<number> {
+export async function enrichBooks(books: readonly Book[], { search, findCover, apply, delayMs = 300 }: EnrichOptions): Promise<number> {
   let filled = 0
   for (const book of books) {
     if (!needsDetails(book)) continue
     try {
       const match = pickMatch(book, await search(lookupQuery(book)))
-      if (match && apply(book.id, match)) filled += 1
+      const coverUrl = book.coverUrl ?? match?.coverUrl ?? (await findCover?.(book)) ?? null
+      if ((match || coverUrl) && apply(book.id, { ...(match ?? book), coverUrl })) filled += 1
     } catch {
       // One failed lookup (quota, offline) must not stop the rest.
     }

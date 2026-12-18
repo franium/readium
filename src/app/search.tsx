@@ -2,11 +2,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { SHELF_LABEL, type BookInfo } from '@/library/book'
+import { SHELF_LABEL, type BookInfo, type Shelf } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
 import { useBooks, useLibrary } from '@/library/LibraryProvider'
 import { toIsbn13 } from '@/search/isbn'
 import { useBookSearch } from '@/search/useBookSearch'
+import { useMissingCover } from '@/search/useMissingCover'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
@@ -101,9 +102,7 @@ function AddByHand({ query, prominent = false }: { query: string; prominent?: bo
 
 function Results({ results, query, searching = false }: { results: BookInfo[]; query: string; searching?: boolean }) {
   const theme = useTheme()
-  const library = useLibrary()
   const books = useBooks()
-  const showSnackbar = useSnackbar()
   const { inset, onScroll } = useScreenScroll()
   const savedShelf = new Map(books.map((b) => [b.id, b.shelf]))
 
@@ -128,42 +127,49 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
             <AddByHand query={query} />
           </View>
         }
-        renderItem={({ item }) => {
-          const shelf = savedShelf.get(item.id)
-          return (
-            <BookRow
-              book={item}
-              meta={
-                shelf ? (
-                  <View style={styles.saved}>
-                    <Icon name="bookmark_added" size={16} color={theme.primary} />
-                    <Text variant="labelMedium" color={theme.primary}>
-                      {SHELF_LABEL[shelf]}
-                    </Text>
-                  </View>
-                ) : null
-              }
-              trailing={
-                shelf ? null : (
-                  <IconButton
-                    icon="bookmark_add"
-                    variant="tonal"
-                    accessibilityLabel={`Añadir ${item.title} a Por leer`}
-                    onPress={() => {
-                      library.add(item, 'want')
-                      showSnackbar('Añadido a Por leer', {
-                        label: 'Deshacer',
-                        onPress: () => library.remove(item.id),
-                      })
-                    }}
-                  />
-                )
-              }
-            />
-          )
-        }}
+        renderItem={({ item }) => <ResultRow result={item} shelf={savedShelf.get(item.id)} />}
       />
     </Animated.View>
+  )
+}
+
+type ResultRowProps = { result: BookInfo; shelf: Shelf | undefined }
+
+function ResultRow({ result, shelf }: ResultRowProps) {
+  const theme = useTheme()
+  const library = useLibrary()
+  const showSnackbar = useSnackbar()
+  const book = useMissingCover(result)
+  return (
+    <BookRow
+      book={book}
+      meta={
+        shelf ? (
+          <View style={styles.metaItem}>
+            <Icon name="bookmark_added" size={16} color={theme.primary} />
+            <Text variant="labelMedium" color={theme.primary}>
+              {SHELF_LABEL[shelf]}
+            </Text>
+          </View>
+        ) : null
+      }
+      trailing={
+        shelf ? null : (
+          <IconButton
+            icon="bookmark_add"
+            variant="tonal"
+            accessibilityLabel={`Añadir ${book.title} a Por leer`}
+            onPress={() => {
+              library.add(book, 'want')
+              showSnackbar('Añadido a Por leer', {
+                label: 'Deshacer',
+                onPress: () => library.remove(book.id),
+              })
+            }}
+          />
+        )
+      }
+    />
   )
 }
 
@@ -176,5 +182,5 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.55 },
   errorActions: { alignItems: 'center', gap: spacing.sm },
   footer: { alignItems: 'center', paddingTop: spacing.lg },
-  saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
 })

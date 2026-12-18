@@ -23,6 +23,7 @@ import { titleInSeries, volumeLabel } from '@/library/series'
 import { ratingLine } from '@/search/community-rating'
 import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
+import { useMissingCover } from '@/search/useMissingCover'
 import { needsDetails, useFillMissingDetails } from '@/transfer/fill-details'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
@@ -48,7 +49,8 @@ export default function BookScreen() {
   const library = useLibrary()
   const saved = useBook(id)
   const showSnackbar = useSnackbar()
-  const info: BookInfo | undefined = saved ?? (id ? searchClient.remembered(id) : undefined)
+  const result = useMissingCover(id && !saved ? searchClient.remembered(id) : undefined)
+  const info: BookInfo | undefined = saved ?? result
   useFillMissingDetails(saved?.id, saved ? needsDetails(saved) : false)
   useSharperCover(saved?.id)
   const community = useCommunityRating(info)
