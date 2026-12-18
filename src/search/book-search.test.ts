@@ -271,3 +271,51 @@ describe('ISBN on results', () => {
     assert.equal(client.remembered('26-19')?.title, 'T')
   })
 })
+
+describe('speed', () => {
+  const later = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
+  const answer = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 503, json: async () => body })
+  const googleBody = { items: [volume] }
+  const olBody = { docs: [{ key: '/works/OL1W', title: 'Dune' }] }
+  function client(googleMs: number, olMs: number, { googleOk = true, olOk = true } = {}) {
+    const calls: string[] = []
+    const aborted: string[] = []
+    const fetchFn = (url: string, init?: { signal?: AbortSignal }) => {
+      const source = url.startsWith('https://www.googleapis.com') ? 'google' : 'ol'
+      calls.push(source)
+      init?.signal?.addEventListener('abort', () => aborted.push(source))
+      return source === 'google' ? later(googleMs, answer(googleBody, googleOk)) : later(olMs, answer(olBody, olOk))
+    }
+    return { calls, aborted, search: createSearchClient(fetchFn, { patienceMs: 20, timeoutMs: 200 }) }
+  }
+  it('does not ask Open Library while Google answers in time', async () => {
+    const { calls, search } = client(5, 5)
+    assert.equal((await search.search('dune'))[0]?.id, 'abc')
+    await later(30, null)
+    assert.deepEqual(calls, ['google'])
+  })
+  it('takes Open Library when Google keeps it waiting, and leaves Google', async () => {
+    const { calls, aborted, search } = client(150, 5)
+    assert.equal((await search.search('dune'))[0]?.id, 'ol:OL1W')
+    assert.deepEqual([calls, aborted], [['google', 'ol'], ['google', 'ol']])
+  })
+  it('keeps Google when it answers first after all', async () => {
+    const { search } = client(30, 100)
+    assert.equal((await search.search('dune'))[0]?.id, 'abc')
+  })
+  it('gives up on one that never answers', async () => {
+    const { search } = client(1000, 1000)
+    await assert.rejects(search.search('dune'), { name: 'SearchError' })
+  })
+  it('falls back at once when Google fails before the wait is over', async () => {
+    const { calls, search } = client(1, 1, { googleOk: false })
+    assert.equal((await search.search('dune'))[0]?.id, 'ol:OL1W')
+    assert.deepEqual(calls, ['google', 'ol'])
+  })
+  it('answers from the cache without asking', async () => {
+    const { search } = client(1, 1)
+    await search.search('dune')
+    assert.equal(search.cached('  DUNE ')?.[0]?.id, 'abc')
+    assert.equal(search.cached('emma'), undefined)
+  })
+})

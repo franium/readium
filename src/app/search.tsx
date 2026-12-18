@@ -50,6 +50,9 @@ export default function SearchScreen() {
           body="Escribe un título, un autor o un ISBN, o escanea el código de barras. Lo que guardes queda en tu teléfono."
           action={<Button label="Escanear código" variant="tonal" icon="barcode_scanner" onPress={() => router.push('/scan')} />}
         />
+      ) : state.status === 'loading' && state.previous ? (
+        // The last results stay while the new ones come: the list does not blink at every letter.
+        <Results results={state.previous.results} query={state.previous.query} searching />
       ) : state.status === 'loading' ? (
         <View style={styles.center}>
           <LoadingIndicator label="Buscando libros" />
@@ -94,7 +97,7 @@ function AddByHand({ query, prominent = false }: { query: string; prominent?: bo
   )
 }
 
-function Results({ results, query }: { results: BookInfo[]; query: string }) {
+function Results({ results, query, searching = false }: { results: BookInfo[]; query: string; searching?: boolean }) {
   const theme = useTheme()
   const library = useLibrary()
   const books = useBooks()
@@ -113,7 +116,8 @@ function Results({ results, query }: { results: BookInfo[]; query: string }) {
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.list, { paddingTop: inset + spacing.sm }]}
+        contentContainerStyle={[styles.list, { paddingTop: inset + spacing.sm }, searching && styles.stale]}
+        accessibilityState={{ busy: searching }}
         ListFooterComponent={
           <View style={styles.footer}>
             <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
@@ -166,6 +170,8 @@ const styles = StyleSheet.create({
   searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.gutter, paddingVertical: spacing.sm },
   center: { alignItems: 'center', paddingTop: spacing.xxl * 2 },
   list: { paddingBottom: 120 },
+  // Dimmed while they are being replaced.
+  stale: { opacity: 0.55 },
   errorActions: { alignItems: 'center', gap: spacing.sm },
   footer: { alignItems: 'center', paddingTop: spacing.lg },
   saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },

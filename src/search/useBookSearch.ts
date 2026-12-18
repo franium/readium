@@ -7,11 +7,12 @@ export const searchClient = createSearchClient((url, init) => fetch(url, init), 
   googleApiKey: process.env.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY,
 })
 
-const DEBOUNCE_MS = 280
+const DEBOUNCE_MS = 250
 
 export type SearchState =
   | { status: 'idle' }
-  | { status: 'loading'; query: string }
+  /** `previous`: what the last search found, shown meanwhile. */
+  | { status: 'loading'; query: string; previous: { query: string; results: BookInfo[] } | null }
   | { status: 'done'; query: string; results: BookInfo[] }
   | { status: 'error'; query: string }
 
@@ -27,6 +28,7 @@ export function useBookSearch(query: string): { state: SearchState; retry: () =>
   useEffect(() => {
     if (!searchable) return
     const controller = new AbortController()
+    // A query already searched, such as one typed again after a typo, needs no wait.
     const timer = setTimeout(() => {
       searchClient
         .search(key, controller.signal)
@@ -35,18 +37,19 @@ export function useBookSearch(query: string): { state: SearchState; retry: () =>
           if (error instanceof Error && error.name === 'AbortError') return
           setResolved({ key, state: { status: 'error', query: key } })
         })
-    }, DEBOUNCE_MS)
+    }, searchClient.cached(key) ? 0 : DEBOUNCE_MS)
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
   }, [key, searchable, attempt])
 
+  const previous = resolved?.state.status === 'done' ? { query: resolved.state.query, results: resolved.state.results } : null
   const state: SearchState = !searchable
     ? { status: 'idle' }
     : resolved && resolved.key === key
       ? resolved.state
-      : { status: 'loading', query: key }
+      : { status: 'loading', query: key, previous: previous && previous.results.length > 0 ? previous : null }
 
   return {
     state,

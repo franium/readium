@@ -13,6 +13,10 @@ type FetchLike = (
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>
 
 const CACHE_SIZE = 50
+/** Waiting for Google longer than this, Open Library is asked too. */
+const PATIENCE_MS = 1500
+/** A catalogue that has not answered by then is not going to. */
+const TIMEOUT_MS = 8000
 /** Books remembered for the detail screen: a few pages of results, oldest dropped first. */
 const SEEN_SIZE = 500
 
@@ -30,11 +34,12 @@ function isAbort(error: unknown): boolean {
 }
 
 /**
- * Book search: Google Books first (fast, rich data), Open Library when Google fails
+ * Book search: Google Books first (fast, rich data), Open Library when Google fails or is slow
  * (keyless quota is shared per IP and often answers 429). Recent queries are cached in an LRU,
  * and every result is remembered by id so the detail screen opens instantly.
  */
-export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?: string } = {}) {
+export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?: string; patienceMs?: number; timeoutMs?: number } = {}) {
+  const { patienceMs = PATIENCE_MS, timeoutMs = TIMEOUT_MS } = options
   const cache = new Map<string, BookInfo[]>()
   const seen = new Map<string, BookInfo>()
 
@@ -44,27 +49,95 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
     return response.json()
   }
 
-  async function fetchBooks(query: string, signal?: AbortSignal): Promise<BookInfo[]> {
+  /**
+   * Google Books first. Open Library is asked as well when Google fails, has no result for an ISBN,
+   * or keeps the reader waiting: then whichever answers first with books wins. Neither may hang.
+   */
+  function fetchBooks(query: string, signal?: AbortSignal): Promise<BookInfo[]> {
     const googleUrl = buildSearchUrl(query, options.googleApiKey)
-    if (!googleUrl) return []
-    const openLibrary = async () => {
-      try {
-        const body = await fetchJson(buildOpenLibraryUrl(query, MAX_RESULTS), signal)
-        return parseOpenLibraryResponse(body as Parameters<typeof parseOpenLibraryResponse>[0])
-      } catch (fallbackError) {
-        if (isAbort(fallbackError)) throw fallbackError
-        throw new SearchError('No search provider answered', { cause: fallbackError })
+    if (!googleUrl) return Promise.resolve([])
+    const isbn = /^isbn:/i.test(query.trim())
+    const google = new AbortController()
+    const openLibrary = new AbortController()
+    const timers: ReturnType<typeof setTimeout>[] = []
+    const stop = () => {
+      google.abort()
+      openLibrary.abort()
+    }
+    signal?.addEventListener('abort', stop, { once: true })
+    if (signal?.aborted) stop()
+    // A catalogue that does not answer in time counts as failed, even if its request never ends.
+    const timed = <T,>(request: Promise<T>, controller: AbortController) =>
+      Promise.race([
+        request,
+        new Promise<never>((_, reject) =>
+          timers.push(
+            setTimeout(() => {
+              controller.abort()
+              reject(new SearchError('Search timed out'))
+            }, timeoutMs),
+          ),
+        ),
+      ])
+
+    return new Promise<BookInfo[]>((resolve, reject) => {
+      let settled = false
+      let googleState: 'pending' | 'failed' | 'empty' = 'pending'
+      let openLibraryState: 'idle' | 'pending' | 'failed' | 'empty' = 'idle'
+      const finish = (books: BookInfo[] | null, cause?: unknown) => {
+        if (settled) return
+        settled = true
+        for (const timer of timers) clearTimeout(timer)
+        signal?.removeEventListener('abort', stop)
+        // The other one is not needed any more.
+        stop()
+        if (books) resolve(books)
+        else if (signal?.aborted || isAbort(cause)) reject(Object.assign(new Error('Search aborted'), { name: 'AbortError' }))
+        else reject(new SearchError('No search provider answered', { cause }))
       }
-    }
-    let books: BookInfo[]
-    try {
-      books = parseSearchResponse((await fetchJson(googleUrl, signal)) as { items?: Volume[] })
-    } catch (error) {
-      if (isAbort(error)) throw error
-      return openLibrary()
-    }
-    // Google misses many editions (scanned barcodes especially); Open Library often has them.
-    return books.length === 0 && /^isbn:/i.test(query.trim()) ? openLibrary() : books
+      // Once neither can bring books any more: nothing found, or nobody answered.
+      const neither = (cause?: unknown) => {
+        if (googleState === 'pending' || openLibraryState === 'pending' || openLibraryState === 'idle') return
+        finish(googleState === 'failed' && openLibraryState === 'failed' ? null : [], cause)
+      }
+      const askOpenLibrary = () => {
+        if (settled || openLibraryState !== 'idle') return
+        openLibraryState = 'pending'
+        timed(fetchJson(buildOpenLibraryUrl(query, MAX_RESULTS), openLibrary.signal), openLibrary)
+          .then((body) => parseOpenLibraryResponse(body as Parameters<typeof parseOpenLibraryResponse>[0]))
+          .then(
+            (books) => {
+              if (books.length > 0) return finish(books)
+              openLibraryState = 'empty'
+              neither()
+            },
+            (error: unknown) => {
+              if (signal?.aborted || isAbort(error)) return finish(null, error)
+              openLibraryState = 'failed'
+              neither(error)
+            },
+          )
+      }
+
+      timed(fetchJson(googleUrl, google.signal), google)
+        .then((body) => parseSearchResponse(body as { items?: Volume[] }))
+        .then(
+          (books) => {
+            // Google misses many editions (scanned barcodes especially); Open Library often has them.
+            if (books.length > 0 || !isbn) return finish(books)
+            googleState = 'empty'
+            askOpenLibrary()
+            neither()
+          },
+          (error: unknown) => {
+            if (signal?.aborted || isAbort(error)) return finish(null, error)
+            googleState = 'failed'
+            askOpenLibrary()
+            neither(error)
+          },
+        )
+      timers.push(setTimeout(askOpenLibrary, patienceMs))
+    })
   }
 
   return {
@@ -98,6 +171,8 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
       }
       return books
     },
+    /** The results of a query already searched, at once; undefined when it has to be asked. */
+    cached: (typed: string): BookInfo[] | undefined => cache.get(normalizeQuery(asIsbnQuery(typed))),
     /** Lets the detail screen open a book that came from elsewhere, such as the next one of a series. */
     remember: (book: BookInfo) => void seen.set(book.id, book),
     /** A book that appeared in a previous search result. */
