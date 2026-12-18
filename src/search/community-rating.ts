@@ -94,6 +94,18 @@ export function fromHardcoverSearch(body: HardcoverSearchResponse | null | undef
   return best
 }
 
+type OpenLibraryWork = { id: string; title: string | null }
+type SearchDoc = { key?: string; title?: string; author_name?: string[]; editions?: { docs?: { title?: string }[] } }
+type SearchBody = { docs?: SearchDoc[] }
+
+/** An Open Library result is the book when an author is the same and the work or the edition found has its title. */
+function isSameBook(doc: SearchDoc, book: Pick<BookInfo, 'title' | 'authors'>): boolean {
+  const title = normalizeTitle(book.title)
+  const authors = book.authors.map(normalizeTitle)
+  const titles = [doc.title, ...(doc.editions?.docs ?? []).map((edition) => edition.title)].flatMap((t) => (t ? [normalizeTitle(t)] : []))
+  return titles.includes(title) && (doc.author_name ?? []).some((name) => authors.includes(normalizeTitle(name)))
+}
+
 /** The sources rate different readers, so their averages are not mixed: the one with more votes wins. */
 export function pickRating(ratings: readonly (CommunityRating | null)[]): CommunityRating | null {
   return ratings.reduce<CommunityRating | null>((best, r) => (r && (!best || r.count > best.count) ? r : best), null)
@@ -135,16 +147,39 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
     return fromGoogle(body.items?.[0])
   }
 
-  async function openLibrary(book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
-    let workId = book.id.startsWith('ol:') ? book.id.slice(3) : null
-    if (!workId && book.isbn) {
-      const body = (await json(`${OPEN_LIBRARY}/search.json?isbn=${book.isbn}&fields=key&limit=1`, signal)) as {
-        docs?: { key?: string }[]
-      }
-      workId = body.docs?.[0]?.key?.split('/').pop() ?? null
+  /**
+   * The Open Library work of the book, with its title, which is usually the original one ("The
+   * Invincible" for "El invencible"). By id, by ISBN or, failing both, by title and author.
+   */
+  async function openLibraryWork(book: BookInfo, signal?: AbortSignal): Promise<OpenLibraryWork | null> {
+    if (book.id.startsWith('ol:')) return { id: book.id.slice(3), title: null }
+    const workOf = (doc: SearchDoc | undefined) => {
+      const id = doc?.key?.split('/').pop()
+      return id ? { id, title: doc?.title ?? null } : null
     }
-    if (!workId) return null
-    return fromOpenLibrary((await json(`${OPEN_LIBRARY}/works/${workId}/ratings.json`, signal)) as OpenLibraryRatings)
+    if (book.isbn) {
+      const body = (await json(`${OPEN_LIBRARY}/search.json?isbn=${book.isbn}&fields=key,title&limit=1`, signal)) as SearchBody
+      const work = workOf(body.docs?.[0])
+      if (work) return work
+    }
+    const author = book.authors[0]
+    if (!author || !book.title) return null
+    const params = `title=${encodeURIComponent(normalizeTitle(book.title))}&author=${encodeURIComponent(author)}`
+    const body = (await json(`${OPEN_LIBRARY}/search.json?${params}&fields=key,title,author_name,editions,editions.title&limit=5`, signal)) as SearchBody
+    return workOf(body.docs?.find((doc) => isSameBook(doc, book)))
+  }
+
+  /** The work's own title, asked for only when a search by the book's title found nothing. */
+  async function originalTitle(work: OpenLibraryWork | null, signal?: AbortSignal): Promise<string | null> {
+    if (!work) return null
+    if (work.title) return work.title
+    const body = (await json(`${OPEN_LIBRARY}/works/${work.id}.json`, signal)) as { title?: string }
+    return body.title ?? null
+  }
+
+  async function openLibrary(work: OpenLibraryWork | null, signal?: AbortSignal): Promise<CommunityRating | null> {
+    if (!work) return null
+    return fromOpenLibrary((await json(`${OPEN_LIBRARY}/works/${work.id}/ratings.json`, signal)) as OpenLibraryRatings)
   }
 
   async function hardcoverQuery(token: string, query: string, variables: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
@@ -158,15 +193,23 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
     return body
   }
 
-  async function hardcover(token: string, book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
+  async function hardcover(token: string, book: BookInfo, work: Promise<OpenLibraryWork | null>, signal?: AbortSignal): Promise<CommunityRating | null> {
     if (book.isbn) {
       const byIsbn = fromHardcover((await hardcoverQuery(token, HARDCOVER_QUERY, { isbn: book.isbn }, signal)) as HardcoverResponse)
       if (byIsbn) return byIsbn
     }
     const author = book.authors[0]
     if (!author || !book.title) return null
-    const query = `${normalizeTitle(book.title)} ${author}`
-    return fromHardcoverSearch((await hardcoverQuery(token, HARDCOVER_SEARCH, { query }, signal)) as HardcoverSearchResponse, book)
+    const search = async (title: string) =>
+      fromHardcoverSearch(
+        (await hardcoverQuery(token, HARDCOVER_SEARCH, { query: `${normalizeTitle(title)} ${author}` }, signal)) as HardcoverSearchResponse,
+        { title, authors: book.authors },
+      )
+    const byTitle = await search(book.title)
+    if (byTitle) return byTitle
+    // Translations Hardcover does not know by their title: by the original one.
+    const original = await originalTitle(await work.catch(() => null), signal).catch(() => null)
+    return original && normalizeTitle(original) !== normalizeTitle(book.title) ? search(original) : null
   }
 
   return {
@@ -174,8 +217,9 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
       const token = options.hardcover ? await options.hardcover.accessToken().catch(() => null) : null
       const key = token ? `${book.id}|hardcover` : book.id
       if (cache.has(key)) return cache.get(key) ?? null
-      const lookups = [google(book, signal), openLibrary(book, signal)]
-      if (token) lookups.push(hardcover(token, book, signal))
+      const work = openLibraryWork(book, signal)
+      const lookups = [google(book, signal), work.then((found) => openLibrary(found, signal))]
+      if (token) lookups.push(hardcover(token, book, work, signal))
       const settled = await Promise.allSettled(lookups)
       if (signal?.aborted) throw Object.assign(new Error('Rating lookup aborted'), { name: 'AbortError' })
       const rating = pickRating(settled.map((r) => (r.status === 'fulfilled' ? r.value : null)))

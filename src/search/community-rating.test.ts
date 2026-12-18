@@ -77,7 +77,8 @@ describe('createRatingClient', () => {
   it('does not ask Google for the id of a book imported or added by hand', async () => {
     const { fetchFn, calls } = fakeFetch({})
     assert.equal(await createRatingClient(fetchFn).lookup(book('own:1')), null)
-    assert.deepEqual(calls, [])
+    // Without an ISBN, only Open Library is asked, by title and author.
+    assert.deepEqual(calls.map((url) => url.split('?')[0]), ['https://openlibrary.org/search.json'])
   })
 
   it('caches answers but retries when a source failed', async () => {
@@ -93,7 +94,8 @@ describe('createRatingClient', () => {
     const retrying = createRatingClient(failing.fetchFn)
     assert.equal(await retrying.lookup(book('abc')), null)
     await retrying.lookup(book('abc'))
-    assert.equal(failing.calls.length, 2)
+    // Google by its id and Open Library by title, twice.
+    assert.equal(failing.calls.length, 4)
   })
 })
 
@@ -210,5 +212,42 @@ describe('Hardcover', () => {
     token = 'hc_at_token'
     assert.equal((await client.lookup(withIsbn))?.source, 'Hardcover')
     assert.equal(calls.filter((c) => c.url === HARDCOVER).length, 1)
+  })
+})
+
+describe('translations', () => {
+  const HC = 'https://api.hardcover.app/v1/graphql'
+  const OL = 'https://openlibrary.org'
+  const spanish: BookInfo = { id: 'g1', title: 'El invencible', authors: ['Stanisław Lem'], coverUrl: null, publishedYear: 2021, pageCount: null, description: null, isbn: null }
+  const hit = (title: string, count: number) => ({ document: { title, author_names: ['Stanisław Lem'], rating: 4.1, ratings_count: count } })
+  function client() {
+    const calls: { url: string; query?: string }[] = []
+    const fetchFn = async (url: string, init?: { body?: string }) => {
+      const query = init?.body ? (JSON.parse(init.body) as { variables: { query?: string } }).variables.query : undefined
+      calls.push({ url, query })
+      const ok = (body: unknown) => ({ ok: true, json: async () => body })
+      if (url.startsWith(HC)) return ok({ data: { search: { results: { hits: query?.includes('invincible') ? [hit('The Invincible', 800)] : [] } } } })
+      if (url.startsWith(`${OL}/search.json?title=`)) {
+        return ok({ docs: [
+          { key: '/works/OL2W', title: 'Solaris', author_name: ['Stanisław Lem'], editions: { docs: [{ title: 'Solaris' }] } },
+          { key: '/works/OL1W', title: 'The Invincible', author_name: ['Stanisław Lem'], editions: { docs: [{ title: 'El invencible' }] } },
+        ] })
+      }
+      if (url.startsWith(`${OL}/works/OL1W/ratings.json`)) return ok({ summary: { average: 4, count: 2 } })
+      if (url.startsWith('https://www.googleapis.com')) return ok({ volumeInfo: {} })
+      return { ok: false, json: async () => null }
+    }
+    return { calls, rating: createRatingClient(fetchFn, { hardcover: { accessToken: async () => 'token' } }) }
+  }
+  it('finds the work by title and author, and asks Hardcover by its original title', async () => {
+    const { calls, rating } = client()
+    assert.deepEqual(await rating.lookup(spanish), { average: 4.1, count: 800, source: 'Hardcover' })
+    assert.deepEqual(calls.filter((c) => c.url.startsWith(HC)).map((c) => c.query), ['el invencible Stanisław Lem', 'the invincible Stanisław Lem'])
+    assert.ok(calls.some((c) => c.url.startsWith(`${OL}/works/OL1W/ratings.json`)))
+  })
+  it('asks for the title of a work known only by its id', async () => {
+    const { calls, rating } = client()
+    await rating.lookup({ ...spanish, id: 'ol:OL1W' }).catch(() => null)
+    assert.ok(calls.some((c) => c.url === `${OL}/works/OL1W.json`))
   })
 })
