@@ -1,25 +1,65 @@
-<img src="assets/icon.png" alt="" width="96" />
+<p align="center">
+  <img src="assets/icon.png" alt="" width="96" />
+</p>
 
-# Readium
+<h1 align="center">Readium</h1>
 
-A personal reading log for Android that answers instantly. Your library lives on your phone, so opening, rating or moving a book never waits for the network. There are no accounts, ads or analytics.
+<p align="center">
+  <strong>Your reading log, on your phone. Instant, private and free.</strong><br />
+  For Android · Interface in Spanish · No accounts, no ads, no tracking
+</p>
 
-The interface is in Spanish.
+<p align="center">
+  <a href="https://github.com/franium/readium/releases"><strong>Download for Android</strong></a>
+  ·
+  <a href="#what-you-can-do">What you can do</a>
+  ·
+  <a href="PRIVACY.md">Privacy</a>
+</p>
 
-## What it does
+<p align="center">
+  <img src="docs/screenshots/home.jpg" alt="Inicio: the next book to read and the week's reading streak" width="250" />
+  <img src="docs/screenshots/library.jpg" alt="Biblioteca: the books waiting on Por leer, as covers, in dark mode" width="250" />
+  <img src="docs/screenshots/series.jpg" alt="Series: the sagas being followed and those not started yet" width="250" />
+</p>
 
-| Area | Features |
-| --- | --- |
-| **Library** | Shelves for reading, to read, read and unfinished. Ratings, dates, current page, re-reads and private notes. |
-| **Organisation** | Series and topics found automatically and editable by hand, plus your own collections. |
-| **Home** | What you are reading, the next volume of a saga you follow, and your yearly goal. |
-| **Widget** | The book in your hands, your streak and a shortcut to note the page, on the Android home screen. |
-| **Adding books** | Search by title, author or ISBN, scan a barcode, or import from Goodreads. |
-| **Backups** | Export to a file, or copy automatically to your own Google Drive. Restoring never deletes a book. |
+## Why Readium
 
-[PRIVACY.md](PRIVACY.md) (in Spanish) lists exactly what leaves the phone and when.
+- **It never makes you wait.** Your library lives on your phone, so opening, rating or moving a book is instant, even offline.
+- **It is yours.** No account to create, no ads and no analytics. [PRIVACY.md](PRIVACY.md) (in Spanish) lists exactly what leaves the phone and when.
+- **It keeps your books safe.** Copy them automatically to your own Google Drive, or to a file wherever you like. Restoring never deletes a book.
 
-## Run it locally
+## What you can do
+
+**Add books in seconds.** Search by title, author or ISBN, scan the barcode with the camera, share a book from Amazon, Goodreads or a bookshop straight to Readium, or bring your whole Goodreads library.
+
+**Keep track of your reading.** Shelves for Leyendo, Por leer, Leídos and the books you left unfinished. Note where you are by page, by percentage for ebooks or by time for audiobooks, and Readium tells you when you will finish.
+
+**Stay on a streak.** A daily reminder if you want one, a reading streak, encouraging messages and a yearly goal, all on Inicio and on a home screen widget.
+
+**Follow your sagas.** Series are found on their own and named in Spanish. Readium suggests the next volume, shows the ones you are missing and lets you know when a new one comes out.
+
+**Remember what you read.** Half-star ratings, private notes, favourite quotes, re-reads, your full history and statistics year by year, with your year as a picture to share.
+
+**Look after your own copies.** Paper, ebook or audiobook, a wish list of books you want to get, and who you lent each book to, with a reminder when it has been away too long.
+
+<p align="center">
+  <img src="docs/screenshots/year.jpg" alt="Tu 2026: nine of ten books read this year, on pace, in dark mode" width="250" />
+  <img src="docs/screenshots/profile.jpg" alt="Perfil: books read, pages, five-star books and the yearly goal" width="250" />
+  <img src="docs/screenshots/backup.jpg" alt="Copias de seguridad: automatic copy to Google Drive, or to a file" width="250" />
+</p>
+
+## Install it
+
+1. Open [Releases](https://github.com/franium/readium/releases) on your Android phone and download the latest `.apk` file.
+2. Open it. Android may ask you to allow installing apps from your browser or file manager: allow it for that app only.
+3. Open Readium and add your first book. To move from another phone, restore a copy from Google Drive or from a file.
+
+Readium needs Android 7 or later. It is not on Google Play yet.
+
+## For developers
+
+### Run it locally
 
 You need Node 24, pnpm 12, JDK 17 and the Android SDK, with a device or emulator connected.
 
@@ -30,7 +70,7 @@ pnpm android
 
 The first build compiles native code and can take a long time. After that, `pnpm start` is enough unless a native dependency changes. Expo Go does not work, because the app uses native modules it does not include.
 
-### Optional keys
+#### Optional keys
 
 The app runs without any of these. To use them, put them in `.env.local`, which Git ignores.
 
@@ -41,7 +81,7 @@ The app runs without any of these. To use them, put them in `.env.local`, which 
 
 `EXPO_PUBLIC_` values are built into the app and can be read from it. Restrict the API key in Google Cloud, and never put a secret in one of these variables.
 
-## Check a change
+### Check a change
 
 ```bash
 pnpm test
@@ -51,7 +91,7 @@ pnpm lint
 
 CI runs the same three checks on every push and pull request.
 
-## Find your way around
+### Find your way around
 
 | Path | Contents |
 | --- | --- |
@@ -71,7 +111,7 @@ Three rules explain most of the code:
 
 [PRODUCT.md](PRODUCT.md) covers the product decisions and visual identity.
 
-## Release
+### Release
 
 Pushing a tag such as `v1.2.0` builds a signed Android App Bundle, publishes it to GitHub Releases and, if configured, uploads it to Google Play. The required secrets are described at the top of [android-build.yml](.github/workflows/android-build.yml).
 
