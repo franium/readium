@@ -10,6 +10,8 @@ import {
   setFinishedAt,
   setFinishedYear,
   setFormat,
+  setListened,
+  setWanted,
   setLoan,
   setNextUp,
   setNotes,
@@ -177,6 +179,16 @@ export function createLibraryStore(
     },
     setFormat(id: string, format: BookFormat | null) {
       update(id, (book) => ((book.format ?? null) === format ? book : setFormat(book, format, clock())))
+    },
+    /** Puts the book on the wish list, or takes it off. */
+    setWanted(id: string, wanted: boolean) {
+      update(id, (book) => ((book.wanted ?? false) === wanted ? book : setWanted(book, wanted, clock())))
+    },
+    /** Minutes listened to an audiobook out of its length. */
+    setListened(id: string, listened: number, duration: number) {
+      update(id, (book) =>
+        book.listened === listened && book.duration === duration ? book : setListened(book, listened, duration, clock()),
+      )
     },
     /** Lends the reader's copy; null has it back. */
     setLoan(id: string, name: string | null) {

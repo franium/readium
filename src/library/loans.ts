@@ -16,3 +16,22 @@ export function lentFor(at: number, now: number): string {
 /** The books lent, the longest away first. */
 export const lentBooks = (books: readonly Book[]): Book[] =>
   books.filter((b) => b.lentTo).sort((a, b) => (a.lentTo?.at ?? 0) - (b.lentTo?.at ?? 0))
+
+/** Lent for this long, the reader may well have forgotten it. */
+export const LONG_LOAN_DAYS = 60
+
+export const isLongLoan = (at: number, now: number): boolean => now - at >= LONG_LOAN_DAYS * DAY_MS
+
+/**
+ * When to remind the reader of each loan: the morning it turns long, at 11:00. Only those still
+ * ahead; the ones already long show on Prestados.
+ */
+export function loanReminders(books: readonly Book[], now: number): { id: string; date: number; title: string; name: string }[] {
+  return lentBooks(books).flatMap((book) => {
+    const loan = book.lentTo
+    if (!loan) return []
+    const day = new Date(loan.at + LONG_LOAN_DAYS * DAY_MS)
+    const date = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 11).getTime()
+    return date > now ? [{ id: book.id, date, title: book.title, name: loan.name }] : []
+  })
+}

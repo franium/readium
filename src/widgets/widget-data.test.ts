@@ -23,4 +23,11 @@ describe('widgetData', () => {
     assert.deepEqual([next.eyebrow, next.noteUrl, next.progress, next.streak], ['Tu próxima lectura', '', -1, 0])
     assert.equal(widgetData([], [], now).url, 'readium://search')
   })
+  it('carries the yearly goal and names the button by how the book is noted', () => {
+    const read = book('r', 'read', { finishedAt: now - 1000 })
+    const audio = book('a', 'reading', { format: 'audio', duration: 600, listened: 300 })
+    const data = widgetData([read, audio], [], now, 30)
+    assert.deepEqual([data.goal, data.goalYear, data.noteLabel, data.progress], ['1/30 en 2026', 2026, 'Anotar tiempo', 0.5])
+    assert.equal(widgetData([read], [], now).goal, '')
+  })
 })

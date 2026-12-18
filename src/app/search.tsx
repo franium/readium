@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
@@ -22,7 +22,9 @@ import { spacing, useTheme } from '@/ui/theme'
 /** Finds new books online. Opens ready to type, since its button sits at the far top corner. */
 export default function SearchScreen() {
   const router = useRouter()
-  const [query, setQuery] = useState('')
+  // Text shared from another app arrives already turned into a search.
+  const { q } = useLocalSearchParams<{ q?: string }>()
+  const [query, setQuery] = useState(q ?? '')
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const { state, retry } = useBookSearch(query)
 

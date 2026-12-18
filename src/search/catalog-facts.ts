@@ -120,6 +120,16 @@ function volumeIn(doc: Doc, seriesKey: string): number | null {
   return /^[1-9]\d*$/.test(text) ? Number(text) : null
 }
 
+/** Every whole-numbered volume Open Library knows of a series, with its title: one request, no lookups per volume. */
+export async function fetchSeriesVolumes(seriesKey: string, getJson: GetJson): Promise<Map<number, string>> {
+  const volumes = new Map<number, string>()
+  for (const doc of await searchDocs(getJson, `series_key:${seriesKey}`, 100)) {
+    const position = volumeIn(doc, seriesKey)
+    if (position !== null && doc.title && !volumes.has(position)) volumes.set(position, doc.title)
+  }
+  return volumes
+}
+
 /** The volumes of a series that are not among the `owned` ones; only the first `limit` are looked up in full. */
 export async function fetchMissingVolumes(
   seriesKey: string,

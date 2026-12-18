@@ -1,4 +1,4 @@
-import { authorsLine, homeSummary, pageCounter, readingProgress, type Book } from '../library/book.ts'
+import { authorsLine, homeSummary, pageCounter, progressUnit, readingProgress, type Book } from '../library/book.ts'
 import { dayKey, readingWeek } from '../library/month.ts'
 
 /** What the widget shows. Plain values, no nulls: they cross to another JavaScript runtime. */
@@ -20,6 +20,11 @@ export type WidgetData = {
   /** The streak as it stood on `lastDay` ("2026-12-17"): whoever draws it knows whether it still holds. */
   streak: number
   lastDay: string
+  /** "12/30 en 2026" while the year of `goalYear` lasts, or empty without a goal. */
+  goal: string
+  goalYear: number
+  /** The button's words: the page, the share or the time, as the book is noted. */
+  noteLabel: string
 }
 
 export function widgetBook(books: readonly Book[], now: number): Book | null {
@@ -27,12 +32,22 @@ export function widgetBook(books: readonly Book[], now: number): Book | null {
   return reading[0] ?? next
 }
 
-export function widgetData(books: readonly Book[], readDays: readonly string[], now: number): Omit<WidgetData, 'cover'> {
+const NOTE_LABEL = { pages: 'Anotar página', percent: 'Anotar %', time: 'Anotar tiempo' } as const
+
+export function widgetData(
+  books: readonly Book[],
+  readDays: readonly string[],
+  now: number,
+  yearGoal: number | null = null,
+): Omit<WidgetData, 'cover'> {
   const book = widgetBook(books, now)
+  const summary = homeSummary(books, now)
+  const goalYear = new Date(now).getFullYear()
+  const goal = yearGoal ? `${summary.readThisYear}/${yearGoal} en ${goalYear}` : ''
   const lastDay = readDays.filter((day) => day <= dayKey(now)).sort().at(-1) ?? ''
   const { streak } = readingWeek(readDays, now)
   if (!book) {
-    return { eyebrow: 'Readium', title: '¿Qué leemos ahora?', author: 'Busca tu próximo libro', pages: '', progress: -1, url: 'readium://search', noteUrl: '', streak, lastDay }
+    return { eyebrow: 'Readium', title: '¿Qué leemos ahora?', author: 'Busca tu próximo libro', pages: '', progress: -1, url: 'readium://search', noteUrl: '', streak, lastDay, goal, goalYear, noteLabel: '' }
   }
   const reading = book.shelf === 'reading'
   const url = `readium://book/${encodeURIComponent(book.id)}`
@@ -41,10 +56,13 @@ export function widgetData(books: readonly Book[], readDays: readonly string[], 
     title: book.title,
     author: authorsLine(book.authors),
     pages: reading ? (pageCounter(book) ?? '') : '',
-    progress: reading && book.pageCount ? (readingProgress(book) ?? 0) : -1,
+    progress: reading ? (readingProgress(book) ?? (book.pageCount ? 0 : -1)) : -1,
     url,
     noteUrl: reading ? `${url}?note=1` : '',
     streak,
     lastDay,
+    goal,
+    goalYear,
+    noteLabel: NOTE_LABEL[progressUnit(book)],
   }
 }

@@ -8,6 +8,7 @@ import { useFinishBook } from '@/library/FinishCelebration'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useBackupTimes, useBooks, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
 import { NextInSeries } from '@/library/NextInSeries'
+import { SagaNewsCard } from '@/library/SagaNews'
 import { dayKey, monthLead, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
 import { forecastLine } from '@/library/pace'
 import { BookProgress, PageSheet } from '@/library/PageProgress'
@@ -92,6 +93,8 @@ export default function HomeScreen() {
         <Animated.View entering={enterUp(80)}>
           <MonthCard summary={month} now={now} />
         </Animated.View>
+
+        <SagaNewsCard now={now} />
 
         <NextInSeries books={books} now={now}>
           {(rows) => <Section title="Sigue la saga">{rows}</Section>}

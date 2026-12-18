@@ -84,6 +84,7 @@ export default function LibraryScreen() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<BookSort>('date')
   const [topic, setTopic] = useState<Topic | typeof ALL_TOPICS>(ALL_TOPICS)
+  const [onlyWanted, setOnlyWanted] = useState(false)
   const [selected, setSelected] = useState<{ shelf: Shelf; direction: 'forward' | 'back' } | null>(null)
   // A new shelf link (from Inicio) wins over the last manual choice.
   const [linkedShelf, setLinkedShelf] = useState(params.shelf)
@@ -97,6 +98,9 @@ export default function LibraryScreen() {
   const shelfBooks = useMemo(() => books.filter((b) => b.shelf === shelf), [books, shelf])
   const topics = useMemo(() => TOPICS.filter((t) => shelfBooks.some((b) => b.topics?.includes(t))), [shelfBooks])
   const mainTopics = useMemo(() => commonTopics(shelfBooks, TOPIC_CHIPS), [shelfBooks])
+  // The wish list is a part of Por leer; the chip shows only while it has something.
+  const hasWanted = shelf === 'want' && shelfBooks.some((b) => b.wanted)
+  const wantedOnly = onlyWanted && hasWanted
   // The last book of the chosen topic may have just left it, or it is not on this shelf.
   const activeTopic = topic !== ALL_TOPICS && topics.includes(topic) ? topic : ALL_TOPICS
   const matching = useMemo(
@@ -112,11 +116,11 @@ export default function LibraryScreen() {
   const visible = useMemo(
     () =>
       sortBooks(
-        matching.filter((b) => b.shelf === shelf),
+        matching.filter((b) => b.shelf === shelf && (!wantedOnly || b.wanted)),
         sort,
         shelf,
       ),
-    [matching, sort, shelf],
+    [matching, sort, shelf, wantedOnly],
   )
   const [view, setView] = useLibraryView()
   // What is being read is a few books, each with a card of its own.
@@ -237,6 +241,14 @@ export default function LibraryScreen() {
                         label: BOOK_SORT_LABEL[value],
                       }))}
                     />
+                    {hasWanted ? (
+                      <FilterChip
+                        role="checkbox"
+                        label="Por conseguir"
+                        selected={wantedOnly}
+                        onPress={() => setOnlyWanted(!wantedOnly)}
+                      />
+                    ) : null}
                     {topics.length > 0 ? (
                       <MenuChip
                         label="Tema"

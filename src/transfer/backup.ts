@@ -9,7 +9,7 @@ import { keepSeriesName, keptSeriesNames } from './translate-series.ts'
 const FORMAT = 'readium-backup'
 /**
  * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
- * series, topics, daily pages, quotes, format, loans and the next book came later as optional fields, so the app versions that do not know them still
+ * series, topics, daily pages, quotes, format, loans, the next book, the wish list and audiobook time came later as optional fields, so the app versions that do not know them still
  * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
@@ -125,6 +125,9 @@ function toBook(raw: unknown, index: number): Book {
   if (!(b.nextUp === undefined || isNumber(b.nextUp))) fail('nextUp')
   if (!(b.format === undefined || (FORMATS as readonly unknown[]).includes(b.format))) fail('format')
   if (!(b.lentTo === undefined || isLoan(b.lentTo))) fail('lentTo')
+  if (!(b.wanted === undefined || b.wanted === true)) fail('wanted')
+  if (!(b.duration === undefined || isNumber(b.duration))) fail('duration')
+  if (!(b.listened === undefined || isNumber(b.listened))) fail('listened')
   if (!(b.quotes === undefined || (Array.isArray(b.quotes) && b.quotes.every(isQuote)))) fail('quotes')
   const series = b.series as Book['series']
 
@@ -157,6 +160,9 @@ function toBook(raw: unknown, index: number): Book {
     }),
     ...(b.nextUp !== undefined && { nextUp: b.nextUp as number }),
     ...(b.format !== undefined && { format: b.format as BookFormat }),
+    ...(b.wanted === true && { wanted: true as const }),
+    ...(b.duration !== undefined && { duration: b.duration as number }),
+    ...(b.listened !== undefined && { listened: b.listened as number }),
     ...(b.lentTo !== undefined && { lentTo: { name: (b.lentTo as Loan).name, at: (b.lentTo as Loan).at } }),
     ...(b.quotes !== undefined && {
       quotes: (b.quotes as Quote[]).map(({ id, text, page }) => ({ id, text, page })),

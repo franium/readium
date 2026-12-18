@@ -319,3 +319,17 @@ describe('speed', () => {
     assert.equal(search.cached('emma'), undefined)
   })
 })
+
+describe('Spanish editions', () => {
+  it('come first from Google, the rest keeping their order', () => {
+    const v = (id: string, language: string) => ({ id, volumeInfo: { title: id, language } })
+    const books = parseSearchResponse({ items: [v('a', 'en'), v('b', 'es'), v('c', 'fr'), v('d', 'es')] })
+    assert.deepEqual(books.map((b) => b.id), ['b', 'd', 'a', 'c'])
+  })
+  it('come first from Open Library too', () => {
+    const books = parseOpenLibraryResponse({
+      docs: [{ key: '/works/OL1W', title: 'A', language: ['eng'] }, { key: '/works/OL2W', title: 'B', language: ['eng', 'spa'] }],
+    })
+    assert.deepEqual(books.map((b) => b.id), ['ol:OL2W', 'ol:OL1W'])
+  })
+})

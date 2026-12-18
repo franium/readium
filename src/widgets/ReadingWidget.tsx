@@ -22,6 +22,9 @@ function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12)
   const alive = data.streak > 0 && (data.lastDay === key(today) || data.lastDay === key(yesterday))
   const streak = alive ? (data.streak === 1 ? 'Racha de 1 día' : `Racha de ${data.streak} días`) : ''
+  // Last year's goal says nothing in January.
+  const goal = data.goal && data.goalYear === today.getFullYear() ? data.goal : ''
+  const top = [streak, goal].filter((part) => part).join(' · ')
 
   return (
     <Box
@@ -35,7 +38,7 @@ function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
         {data.cover ? <Spacer modifiers={[width(14)]} /> : null}
         <Column modifiers={[fillMaxWidth()]}>
           <Text color={streak ? colors.accent : colors.muted} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
-            {streak || data.eyebrow}
+            {top || data.eyebrow}
           </Text>
           <Text color={colors.text} maxLines={2} style={{ fontSize: 16, fontWeight: 'bold' }}>
             {data.title}
@@ -52,7 +55,7 @@ function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
           {data.noteUrl ? (
             <Box modifiers={[background(colors.button), cornerRadius(16), openURL(data.noteUrl), padding(14, 6, 14, 6)]}>
               <Text color={colors.onButton} maxLines={1} style={{ fontSize: 13, fontWeight: '500' }}>
-                Anotar página
+                {data.noteLabel || 'Anotar página'}
               </Text>
             </Box>
           ) : null}
@@ -74,6 +77,9 @@ const EMPTY: WidgetData = {
   noteUrl: '',
   streak: 0,
   lastDay: '',
+  goal: '',
+  goalYear: 0,
+  noteLabel: '',
 }
 
 export const readingWidget = createWidget('ReadingWidget', ReadingWidget, EMPTY)

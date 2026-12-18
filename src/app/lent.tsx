@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { BookRow } from '@/library/BookRow'
 import { useBooks, useLibrary } from '@/library/LibraryProvider'
-import { lentBooks, lentFor } from '@/library/loans'
+import { isLongLoan, lentBooks, lentFor } from '@/library/loans'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { haptic } from '@/ui/haptics'
@@ -45,8 +45,9 @@ export default function LentScreen() {
             book={item}
             meta={
               item.lentTo ? (
-                <Text variant="labelLarge" color={theme.primary} numberOfLines={2}>
-                  {`${item.lentTo.name}, ${lentFor(item.lentTo.at, now)}`}
+                // A loan of months stands out: it may be time to ask for it back.
+                <Text variant="labelLarge" color={isLongLoan(item.lentTo.at, now) ? theme.error : theme.primary} numberOfLines={2}>
+                  {`${item.lentTo.name}, ${lentFor(item.lentTo.at, now)}${isLongLoan(item.lentTo.at, now) ? ' · ¿Te lo devolvió?' : ''}`}
                 </Text>
               ) : null
             }

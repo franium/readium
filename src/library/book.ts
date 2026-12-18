@@ -55,6 +55,12 @@ export type Book = BookInfo & {
   format?: BookFormat
   /** Who has the reader's copy, and since when. */
   lentTo?: Loan
+  /** The reader wants it but has no copy yet: the wish list of Por leer. */
+  wanted?: true
+  /** Length of the audiobook in minutes, when the copy is one. */
+  duration?: number
+  /** Minutes of the audiobook listened to in the current reading. */
+  listened?: number
   /** Passages the reader copied, in the order they were added; absent until the first one. */
   quotes?: Quote[]
   /** When the reader left it unfinished (Dejados). */
@@ -114,7 +120,8 @@ export function withBookDefaults(book: Omit<Book, LaterFields> & Partial<Pick<Bo
 export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
   if (book.shelf === shelf) return book
   // Being the next one only means something while it waits.
-  const { finishedYearOnly, droppedAt: _droppedAt, nextUp: _nextUp, ...rest } = book
+  // Reading or having read it means the reader got hold of a copy: it leaves the wish list.
+  const { finishedYearOnly, droppedAt: _droppedAt, nextUp: _nextUp, wanted, listened, ...rest } = book
   // Picking up a book left unfinished goes on where it was; any other start is a new reading.
   const resumes = shelf === 'reading' && book.shelf === 'dropped'
   // Leaving Leídos (a re-read, or back to Por leer) keeps the finished reading in the history.
@@ -133,6 +140,8 @@ export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
     startedAt: shelf === 'reading' && !(resumes && book.startedAt !== null) ? now : book.startedAt,
     finishedAt: shelf === 'read' ? now : null,
     currentPage: shelf === 'reading' && !resumes ? null : book.currentPage,
+    ...(listened !== undefined && !(shelf === 'reading' && !resumes) && { listened }),
+    ...(wanted && shelf !== 'reading' && shelf !== 'read' && { wanted }),
     ...(shelf === 'dropped' && { droppedAt: now }),
   }
 }
@@ -449,13 +458,21 @@ export function setCurrentPage(book: Book, page: number, now: number): Book {
 const isSameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
 
 /** Share of the book read, from 0 to 1, or null without a page or page count. */
-export function readingProgress(book: Pick<Book, 'currentPage' | 'pageCount'>): number | null {
+export function readingProgress(book: ProgressFields): number | null {
+  // An audiobook's own clock is exact; its page is only a proportion of it.
+  if (book.format === 'audio' && book.duration && book.listened !== undefined) return Math.min(1, book.listened / book.duration)
   if (book.currentPage === null || !book.pageCount) return null
   return Math.min(1, book.currentPage / book.pageCount)
 }
 
 /** "190 / 760 pág. · 25 %"; null when neither the page nor the total is known. */
-export function pageCounter(book: Pick<Book, 'currentPage' | 'pageCount'>): string | null {
+export function pageCounter(book: ProgressFields): string | null {
+  const unit = progressUnit({ format: book.format, pageCount: book.pageCount })
+  if (unit !== 'pages') {
+    const line = progressLine(book)
+    const progress = readingProgress(book)
+    return unit === 'time' && line && progress !== null ? `${line} · ${Math.round(progress * 100)} %` : line
+  }
   const page = book.currentPage ?? 0
   if (!book.pageCount) return page > 0 ? `Pág. ${page}` : null
   return `${page} / ${book.pageCount} pág. · ${Math.round(Math.min(1, page / book.pageCount) * 100)} %`
@@ -469,8 +486,77 @@ export function setNextUp(book: Book, chosen: boolean, now: number): Book {
 }
 
 export function setFormat(book: Book, format: BookFormat | null, now: number): Book {
-  const { format: _format, ...rest } = book
-  return { ...rest, ...(format && { format }), updatedAt: now }
+  // Having it in some format is having it; the time listened only means something for an audiobook.
+  const { format: _format, wanted: _wanted, duration, listened, ...rest } = book
+  const audio = format === 'audio'
+  return {
+    ...rest,
+    ...(format && { format }),
+    ...(audio && duration !== undefined && { duration }),
+    ...(audio && listened !== undefined && { listened }),
+    updatedAt: now,
+  }
+}
+
+/** Puts the book on the wish list (no copy yet, so no format and nobody holding it), or takes it off. */
+export function setWanted(book: Book, wanted: boolean, now: number): Book {
+  if (!wanted) {
+    const { wanted: _wanted, ...rest } = book
+    return { ...rest, updatedAt: now }
+  }
+  const { format: _format, lentTo: _lentTo, duration: _duration, listened: _listened, ...rest } = book
+  return { ...rest, wanted: true, updatedAt: now }
+}
+
+/** Longest audiobook accepted: a week. */
+export const DURATION_MAX = 7 * 24 * 60
+
+/**
+ * Time listened to an audiobook out of its length, both in minutes. With the page count known it also
+ * moves the page in proportion, so streaks, pace and statistics count it like any other reading.
+ */
+export function setListened(book: Book, listened: number, duration: number, now: number): Book {
+  if (book.shelf !== 'reading') throw new RangeError('Only books being read have a current position')
+  if (!Number.isInteger(duration) || duration < 1 || duration > DURATION_MAX) throw new RangeError(`Invalid duration ${duration}`)
+  if (!Number.isInteger(listened) || listened < 0 || listened > duration) throw new RangeError(`Invalid time ${listened}`)
+  const timed = { ...book, duration, listened, updatedAt: now }
+  if (!book.pageCount) return timed
+  const page = Math.round((listened / duration) * book.pageCount)
+  return page === book.currentPage ? timed : { ...setCurrentPage(timed, page, now), duration, listened }
+}
+
+/** "3 h 20 min", "45 min", "9 h". */
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
+/** How the reader notes their progress in this book: by page, by share (ebooks) or by time (audiobooks). */
+export type ProgressUnit = 'pages' | 'percent' | 'time'
+export function progressUnit(book: Pick<Book, 'format' | 'pageCount'>): ProgressUnit {
+  if (book.format === 'audio') return 'time'
+  // A share needs a total to turn into pages; without one the page is all there is.
+  return book.format === 'ebook' && book.pageCount ? 'percent' : 'pages'
+}
+
+type ProgressFields = Pick<Book, 'currentPage' | 'pageCount'> & Partial<Pick<Book, 'format' | 'duration' | 'listened'>>
+
+/**
+ * The progress in the book's own unit: "Página 202 de 240" ("202 / 240 pág." compact), "45 %"
+ * or "3 h 20 min de 9 h"; null when there is nothing to say yet.
+ */
+export function progressLine(book: ProgressFields, compact = false): string | null {
+  const page = book.currentPage ?? 0
+  const unit = progressUnit({ format: book.format, pageCount: book.pageCount })
+  if (unit === 'time') {
+    if (book.listened === undefined) return book.duration ? `Dura ${formatDuration(book.duration)}` : null
+    return book.duration ? `${formatDuration(book.listened)} de ${formatDuration(book.duration)}` : formatDuration(book.listened)
+  }
+  if (unit === 'percent') return `${Math.round((readingProgress(book) ?? 0) * 100)} % leído`
+  if (!book.pageCount) return page > 0 ? `Página ${page}` : null
+  return compact ? `${page} / ${book.pageCount} pág.` : `Página ${page} de ${book.pageCount}`
 }
 
 /** Lends the reader's copy to someone, or (null) has it back. */

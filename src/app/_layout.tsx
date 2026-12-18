@@ -17,6 +17,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { FinishProvider } from '@/library/FinishCelebration'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
 import { ReadingReminder } from '@/library/ReadingReminder'
+import { SagaWatcher } from '@/library/SagaNews'
+import { LoanReminders } from '@/library/LoanReminders'
 import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
 import { OverlayProvider } from '@/ui/Overlay'
@@ -73,6 +75,8 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
       <ClassifyLibrary />
       <DriveAutoBackup />
       <ReadingReminder />
+      <LoanReminders />
+      <SagaWatcher />
       <HomeWidget />
       <Stack
         screenOptions={{

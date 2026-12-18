@@ -22,7 +22,7 @@ export function HomeWidget() {
       const mine = turn
       const now = Date.now()
       const books = library.getSnapshot()
-      const data = { ...widgetData(books, settings.readDays(), now), cover: await widgetCover(widgetBook(books, now)) }
+      const data = { ...widgetData(books, settings.readDays(), now, settings.goal(new Date(now).getFullYear())), cover: await widgetCover(widgetBook(books, now)) }
       const next = JSON.stringify(data)
       // A later change may have overtaken a cover still on its way.
       if (mine !== turn || next === shown) return

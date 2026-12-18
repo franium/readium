@@ -6,7 +6,7 @@ import { Linking, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
 import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
-import { lentBooks } from '@/library/loans'
+import { isLongLoan, lentBooks } from '@/library/loans'
 import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
 import { useAppearance, useBooks, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
@@ -52,7 +52,10 @@ function ProfileContent() {
   const settings = useSettings()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
-  const lent = useMemo(() => lentBooks(books).length, [books])
+  const now = useNow()
+  const lentList = useMemo(() => lentBooks(books), [books])
+  const lent = lentList.length
+  const longLent = lentList.filter((b) => b.lentTo && isLongLoan(b.lentTo.at, now)).length
   const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
   const hardcover = useHardcoverConnected()
   const [appearance, setAppearance] = useAppearance()
@@ -82,7 +85,9 @@ function ProfileContent() {
           <Row
             icon="book_2"
             label="Prestados"
-            detail={lent === 1 ? '1 libro fuera de casa' : `${lent} libros fuera de casa`}
+            detail={`${lent === 1 ? '1 libro fuera de casa' : `${lent} libros fuera de casa`}${
+              longLent === 0 ? '' : longLent === lent ? ', desde hace tiempo' : `, ${longLent} desde hace tiempo`
+            }`}
             onPress={() => router.push('/lent')}
           />
         ) : null}

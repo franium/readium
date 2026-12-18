@@ -42,7 +42,15 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-sharing",
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["text/plain"]
+          }
+        }
+      ],
       "expo-web-browser",
       [
         "expo-secure-store",
@@ -87,6 +95,7 @@
           "color": "#315345"
         }
       ],
+      "./plugins/with-app-shortcuts",
       "./plugins/with-widget-refresh",
       [
         "expo-widgets",

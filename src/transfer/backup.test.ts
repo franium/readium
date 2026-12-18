@@ -246,6 +246,9 @@ describe('everything the reader owns', () => {
     nextUp: 5,
     format: 'ebook',
     lentTo: { name: 'Elena', at: 6 },
+    wanted: true,
+    duration: 600,
+    listened: 200,
   }
   it('keeps every field of a book, an edited cover, notes and quotes included', () => {
     assert.deepEqual(parseBackup(serializeBackup([full], NOW)).books, [full])

@@ -1,8 +1,8 @@
 import type { BookInfo } from '../library/book.ts'
-import { normalizeQuery } from './google-books.ts'
+import { normalizeQuery, spanishFirst } from './google-books.ts'
 
 const ENDPOINT = 'https://openlibrary.org/search.json'
-const FIELDS = 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i'
+const FIELDS = 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,language'
 
 type Doc = {
   key?: string
@@ -11,6 +11,8 @@ type Doc = {
   first_publish_year?: number
   number_of_pages_median?: number
   cover_i?: number
+  /** MARC codes of the languages it was published in, such as "spa". */
+  language?: string[]
 }
 
 export function buildOpenLibraryUrl(query: string, limit: number): string {
@@ -35,13 +37,13 @@ export function mapDoc(doc: Doc): BookInfo | null {
 
 export function parseOpenLibraryResponse(body: { docs?: Doc[] } | null | undefined): BookInfo[] {
   const seen = new Set<string>()
-  const books: BookInfo[] = []
+  const books: { item: BookInfo; spanish: boolean }[] = []
   for (const doc of body?.docs ?? []) {
     const book = mapDoc(doc)
     if (book && !seen.has(book.id)) {
       seen.add(book.id)
-      books.push(book)
+      books.push({ item: book, spanish: doc.language?.includes('spa') ?? false })
     }
   }
-  return books
+  return spanishFirst(books)
 }
