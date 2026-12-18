@@ -84,17 +84,6 @@ export default function LibraryScreen() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<BookSort>('date')
   const [topic, setTopic] = useState<Topic | typeof ALL_TOPICS>(ALL_TOPICS)
-  const topics = useMemo(() => TOPICS.filter((t) => books.some((b) => b.topics?.includes(t))), [books])
-  const mainTopics = useMemo(() => commonTopics(books, TOPIC_CHIPS), [books])
-  // The last book of the chosen topic may have just left it.
-  const activeTopic = topic !== ALL_TOPICS && topics.includes(topic) ? topic : ALL_TOPICS
-  const matching = useMemo(
-    () => filterBooks(books, query).filter((b) => activeTopic === ALL_TOPICS || b.topics?.includes(activeTopic)),
-    [books, query, activeTopic],
-  )
-  const searching = query.trim() !== '' || activeTopic !== ALL_TOPICS
-  // While searching, counts show where the matches are.
-  const counts = useMemo(() => shelfCounts(searching ? matching : books), [searching, matching, books])
   const [selected, setSelected] = useState<{ shelf: Shelf; direction: 'forward' | 'back' } | null>(null)
   // A new shelf link (from Inicio) wins over the last manual choice.
   const [linkedShelf, setLinkedShelf] = useState(params.shelf)
@@ -103,7 +92,20 @@ export default function LibraryScreen() {
     setSelected(null)
   }
   const shelf: Shelf =
-    selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : counts.reading > 0 ? 'reading' : 'want')
+    selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : books.some((b) => b.shelf === 'reading') ? 'reading' : 'want')
+  // Only the topics of the shelf on screen: a chip with nothing behind it would empty the list.
+  const shelfBooks = useMemo(() => books.filter((b) => b.shelf === shelf), [books, shelf])
+  const topics = useMemo(() => TOPICS.filter((t) => shelfBooks.some((b) => b.topics?.includes(t))), [shelfBooks])
+  const mainTopics = useMemo(() => commonTopics(shelfBooks, TOPIC_CHIPS), [shelfBooks])
+  // The last book of the chosen topic may have just left it, or it is not on this shelf.
+  const activeTopic = topic !== ALL_TOPICS && topics.includes(topic) ? topic : ALL_TOPICS
+  const matching = useMemo(
+    () => filterBooks(books, query).filter((b) => activeTopic === ALL_TOPICS || b.topics?.includes(activeTopic)),
+    [books, query, activeTopic],
+  )
+  const searching = query.trim() !== '' || activeTopic !== ALL_TOPICS
+  // While searching, counts show where the matches are.
+  const counts = useMemo(() => shelfCounts(searching ? matching : books), [searching, matching, books])
   const direction = selected?.direction ?? 'forward'
   // Dejados takes room only once there is something in it.
   const shelves = shelf === 'dropped' || books.some((b) => b.shelf === 'dropped') ? SHELVES : MAIN_SHELVES
