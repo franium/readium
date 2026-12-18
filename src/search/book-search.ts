@@ -1,6 +1,7 @@
 import type { BookInfo } from '../library/book.ts'
 import { buildSearchUrl, isSearchable, MAX_RESULTS, normalizeQuery, parseSearchResponse, type Volume } from './google-books.ts'
-import { buildOpenLibraryUrl, parseOpenLibraryResponse } from './open-library.ts'
+import { fromGoogle, fromOpenLibrary, type CommunityRating } from './community-rating.ts'
+import { buildOpenLibraryUrl, idOf, parseOpenLibraryResponse, type Doc } from './open-library.ts'
 import { toIsbn13 } from './isbn.ts'
 
 export class SearchError extends Error {
@@ -42,6 +43,11 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
   const { patienceMs = PATIENCE_MS, timeoutMs = TIMEOUT_MS } = options
   const cache = new Map<string, BookInfo[]>()
   const seen = new Map<string, BookInfo>()
+  // Apart from the books: a saved book must not carry other readers' rating.
+  const ratings = new Map<string, CommunityRating>()
+  const keepRating = (id: string | null | undefined, rating: CommunityRating | null) => {
+    if (id && rating) ratings.set(id, rating)
+  }
 
   async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
     const response = await fetchFn(url, { signal })
@@ -104,7 +110,13 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
         if (settled || openLibraryState !== 'idle') return
         openLibraryState = 'pending'
         timed(fetchJson(buildOpenLibraryUrl(query, MAX_RESULTS), openLibrary.signal), openLibrary)
-          .then((body) => parseOpenLibraryResponse(body as Parameters<typeof parseOpenLibraryResponse>[0]))
+          .then((answer) => {
+            const body = answer as { docs?: Doc[] } | null
+            for (const doc of body?.docs ?? []) {
+              keepRating(idOf(doc), fromOpenLibrary({ summary: { average: doc.ratings_average, count: doc.ratings_count } }))
+            }
+            return parseOpenLibraryResponse(body)
+          })
           .then(
             (books) => {
               if (books.length > 0) return finish(books)
@@ -120,7 +132,11 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
       }
 
       timed(fetchJson(googleUrl, google.signal), google)
-        .then((body) => parseSearchResponse(body as { items?: Volume[] }))
+        .then((answer) => {
+          const body = answer as { items?: Volume[] } | null
+          for (const volume of body?.items ?? []) keepRating(volume.id, fromGoogle(volume))
+          return parseSearchResponse(body)
+        })
         .then(
           (books) => {
             // Google misses many editions (scanned barcodes especially); Open Library often has them.
@@ -168,6 +184,7 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
         const oldest = seen.keys().next().value
         if (oldest === undefined) break
         seen.delete(oldest)
+        ratings.delete(oldest)
       }
       return books
     },
@@ -175,6 +192,8 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
     cached: (typed: string): BookInfo[] | undefined => cache.get(normalizeQuery(asIsbnQuery(typed))),
     /** Lets the detail screen open a book that came from elsewhere, such as the next one of a series. */
     remember: (book: BookInfo) => void seen.set(book.id, book),
+    /** The rating the source sent along with a result; it costs no request. */
+    rating: (id: string): CommunityRating | null => ratings.get(id) ?? null,
     /** A book that appeared in a previous search result. */
     remembered: (id: string): BookInfo | undefined => seen.get(id),
   }

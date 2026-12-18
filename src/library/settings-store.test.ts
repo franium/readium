@@ -38,6 +38,19 @@ describe('createSettingsStore', () => {
     assert.equal(port.rows.get(goalKey(2026)), '24')
   })
 
+  it('shows ratings in the search until the reader turns them off, and remembers it', async () => {
+    const port = fakePort()
+    const store = createSettingsStore(port)
+    assert.equal(store.searchRatings(), true)
+    store.setSearchRatings(false)
+    await store.flush()
+    const reopened = createSettingsStore(port)
+    await reopened.load()
+    assert.equal(reopened.searchRatings(), false)
+    reopened.setSearchRatings(true)
+    assert.equal(reopened.searchRatings(), true)
+  })
+
   it('shows the library as covers until the reader prefers the list, and remembers it', async () => {
     const port = fakePort()
     const store = createSettingsStore(port)

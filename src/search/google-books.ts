@@ -5,7 +5,7 @@ const ENDPOINT = 'https://www.googleapis.com/books/v1/volumes'
 export const MAX_RESULTS = 20
 const MIN_QUERY_LENGTH = 2
 /** Partial response: only what the app shows, to keep payloads small and fast. */
-const FIELDS = 'items(id,volumeInfo(title,authors,language,publishedDate,pageCount,description,imageLinks/thumbnail,industryIdentifiers))'
+const FIELDS = 'items(id,volumeInfo(title,authors,language,publishedDate,pageCount,description,imageLinks/thumbnail,industryIdentifiers,averageRating,ratingsCount))'
 
 export type Volume = {
   id?: string
@@ -19,6 +19,8 @@ export type Volume = {
     description?: string
     imageLinks?: { thumbnail?: string }
     industryIdentifiers?: { type?: string; identifier?: string }[]
+    averageRating?: number
+    ratingsCount?: number
   }
 }
 

@@ -2,9 +2,9 @@ import type { BookInfo } from '../library/book.ts'
 import { normalizeQuery, spanishFirst } from './google-books.ts'
 
 const ENDPOINT = 'https://openlibrary.org/search.json'
-const FIELDS = 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,language'
+const FIELDS = 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,language,ratings_average,ratings_count'
 
-type Doc = {
+export type Doc = {
   key?: string
   title?: string
   author_name?: string[]
@@ -13,6 +13,8 @@ type Doc = {
   cover_i?: number
   /** MARC codes of the languages it was published in, such as "spa". */
   language?: string[]
+  ratings_average?: number
+  ratings_count?: number
 }
 
 export function buildOpenLibraryUrl(query: string, limit: number): string {
@@ -20,11 +22,16 @@ export function buildOpenLibraryUrl(query: string, limit: number): string {
   return `${ENDPOINT}?${params.toString()}`
 }
 
-export function mapDoc(doc: Doc): BookInfo | null {
+export const idOf = (doc: Doc): string | null => {
   const workId = doc.key?.split('/').pop()
-  if (!workId || !doc.title) return null
+  return workId ? `ol:${workId}` : null
+}
+
+export function mapDoc(doc: Doc): BookInfo | null {
+  const id = idOf(doc)
+  if (!id || !doc.title) return null
   return {
-    id: `ol:${workId}`,
+    id,
     title: doc.title,
     authors: doc.author_name ?? [],
     publishedYear: doc.first_publish_year ?? null,

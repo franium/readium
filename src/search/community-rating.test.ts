@@ -251,3 +251,36 @@ describe('translations', () => {
     assert.ok(calls.some((c) => c.url === `${OL}/works/OL1W.json`))
   })
 })
+
+describe('ratings for a list of results', () => {
+  const HARDCOVER = 'https://api.hardcover.app/v1/graphql'
+  const edition = (isbn_13: string, rating: number | null, ratings_count: number) => ({ isbn_13, book: { rating, ratings_count } })
+  const list = [book('a', '9780441013593'), book('b', '9788427208063'), book('c')]
+
+  function setup(editions: unknown[], token: string | null = 'hc_at_token') {
+    const bodies: { variables: { isbns: string[] } }[] = []
+    const fetchFn = async (url: string, init?: { body?: string }) => {
+      assert.equal(url, HARDCOVER)
+      bodies.push(JSON.parse(init?.body ?? '{}'))
+      return { ok: true, json: async () => ({ data: { editions } }) }
+    }
+    return { bodies, client: createRatingClient(fetchFn, { hardcover: { accessToken: async () => token } }) }
+  }
+
+  it('asks Hardcover for every ISBN at once and keeps the answers', async () => {
+    const { bodies, client } = setup([edition('9780441013593', 4.3, 10), edition('9780441013593', 4.4, 900), edition('9788427208063', 4, 1)])
+    const ratings = await client.lookupList(list)
+    assert.deepEqual([...ratings], [['a', { average: 4.4, count: 900, source: 'Hardcover' }]])
+    assert.deepEqual(bodies.map((b) => b.variables.isbns), [['9780441013593', '9788427208063']])
+    assert.deepEqual([...(await client.lookupList(list))], [...ratings])
+    assert.equal(bodies.length, 1)
+  })
+
+  it('asks nothing when Hardcover is not connected or no result has an ISBN', async () => {
+    const out = setup([], null)
+    assert.equal((await out.client.lookupList(list)).size, 0)
+    const noIsbn = setup([])
+    assert.equal((await noIsbn.client.lookupList([book('c')])).size, 0)
+    assert.equal(out.bodies.length + noIsbn.bodies.length, 0)
+  })
+})

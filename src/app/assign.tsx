@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { StyleSheet, Switch, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Book } from '@/library/book'
@@ -17,6 +17,7 @@ import { FieldDialog } from '@/ui/FieldDialog'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import { useSnackbar } from '@/ui/Snackbar'
+import { Switch } from '@/ui/Switch'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
@@ -75,21 +76,21 @@ function ToSeries({ chosen, finish, goBack }: Props) {
   return (
     <Page title="Añadir a una serie" goBack={goBack}>
       <View style={styles.header}>
-        <View style={styles.option}>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: numbered }}
+          accessibilityLabel="Numerarlos en el orden en que los marcaste"
+          onPress={() => setNumbered(!numbered)}
+          style={styles.option}
+        >
           <View style={styles.flex}>
             <Text variant="bodyLarge">Numerarlos en orden</Text>
             <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
               El primero que marcaste será el primero de la serie, o seguirá a los que ya tiene.
             </Text>
           </View>
-          <Switch
-            value={numbered}
-            onValueChange={setNumbered}
-            accessibilityLabel="Numerarlos en el orden en que los marcaste"
-            trackColor={{ true: theme.primary, false: theme.surfaceContainerHighest }}
-            thumbColor={numbered ? theme.onPrimary : theme.outline}
-          />
-        </View>
+          <Switch value={numbered} />
+        </Pressable>
         <Button label="Nueva serie" variant="tonal" icon="add" onPress={() => setNaming(true)} style={styles.start} />
       </View>
       {groups.map((group) => (

@@ -118,6 +118,12 @@ export function useReadDays(): [string[], (day: string, read: boolean) => void] 
   return [settings.readDays(), settings.setDayRead]
 }
 
+export function useSearchRatings(): [boolean, (show: boolean) => void] {
+  const { settings } = useStores()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
+  return [settings.searchRatings(), settings.setSearchRatings]
+}
+
 export function useLibraryView(): [LibraryView, (view: LibraryView) => void] {
   const { settings } = useStores()
   useSyncExternalStore(settings.subscribe, settings.getVersion)

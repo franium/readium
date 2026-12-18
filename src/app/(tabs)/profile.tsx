@@ -9,7 +9,7 @@ import { formatDateTime, homeSummary, librarySince, readerStats, type Book } fro
 import { isLongLoan, lentBooks } from '@/library/loans'
 import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
-import { useAppearance, useBooks, useGoal, useProfile, useSettings } from '@/library/LibraryProvider'
+import { useAppearance, useBooks, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
 import { useHardcoverConnected } from '@/search/hardcover-auth'
 import { pickReminderTime, requestReminderPermission } from '@/library/reading-notifications'
 import { formatReminderTime, parseReminderTime, REMINDER_KEY } from '@/library/reminder'
@@ -23,6 +23,7 @@ import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { useSnackbar } from '@/ui/Snackbar'
+import { Switch } from '@/ui/Switch'
 import { Text } from '@/ui/Text'
 import { radius, spacing, tabular, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
@@ -59,6 +60,7 @@ function ProfileContent() {
   const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
   const hardcover = useHardcoverConnected()
   const [appearance, setAppearance] = useAppearance()
+  const [searchRatings, setSearchRatings] = useSearchRatings()
   const [choosingTheme, setChoosingTheme] = useState(false)
 
   return (
@@ -104,6 +106,13 @@ function ProfileContent() {
           detail={hardcover ? 'Conectado' : 'Valoraciones de otros lectores'}
           tone={hardcover ? 'active' : undefined}
           onPress={() => router.push('/hardcover')}
+        />
+        <Row
+          icon="search"
+          label="Valoraciones al buscar"
+          detail="La nota de otros lectores en cada resultado"
+          checked={searchRatings}
+          onPress={() => setSearchRatings(!searchRatings)}
           last
         />
       </Section>
@@ -333,13 +342,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** A line of a group that opens something, parted from the next by a hairline. */
+/** A line of a group that opens something, or switches it when it has `checked`, parted from the next by a hairline. */
 function Row({
   icon,
   label,
   detail,
   onPress,
   tone,
+  checked,
   last = false,
 }: {
   icon: IconName
@@ -348,12 +358,14 @@ function Row({
   onPress: () => void
   /** What the detail says is on and working, or asks for attention. */
   tone?: 'active' | 'warning'
+  checked?: boolean
   last?: boolean
 }) {
   const theme = useTheme()
   return (
     <PressableScale
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? 'button' : 'switch'}
+      accessibilityState={checked === undefined ? undefined : { checked }}
       accessibilityLabel={`${label}, ${detail}`}
       onPress={onPress}
       pressedScale={1}
@@ -371,7 +383,7 @@ function Row({
           {detail}
         </Text>
       </View>
-      <Icon name="chevron_right" />
+      {checked === undefined ? <Icon name="chevron_right" /> : <Switch value={checked} />}
     </PressableScale>
   )
 }

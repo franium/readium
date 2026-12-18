@@ -333,3 +333,28 @@ describe('Spanish editions', () => {
     assert.deepEqual(books.map((b) => b.id), ['ol:OL2W', 'ol:OL1W'])
   })
 })
+
+describe('ratings that come with the results', () => {
+  const answer = (body: unknown) => ({ ok: true, status: 200, json: async () => body })
+
+  it('keeps the Google rating apart from the book, which is what gets saved', async () => {
+    const rated = { ...volume, volumeInfo: { ...volume.volumeInfo, averageRating: 4.5, ratingsCount: 12 } }
+    const client = createSearchClient(async () => answer({ items: [rated, { id: 'few', volumeInfo: { title: 'Few', averageRating: 5, ratingsCount: 1 } }] }))
+    const [first] = await client.search('dune')
+    assert.deepEqual(first, mapVolume(volume))
+    assert.deepEqual(client.rating('abc'), { average: 4.5, count: 12, source: 'Google Books' })
+    assert.equal(client.rating('few'), null)
+    assert.match(new URL(buildSearchUrl('dune') ?? '').searchParams.get('fields') ?? '', /averageRating,ratingsCount/)
+  })
+
+  it('reads the rating of Open Library results', async () => {
+    const urls: string[] = []
+    const client = createSearchClient(async (url) => {
+      urls.push(url)
+      return url.includes('googleapis') ? { ok: false, status: 429, json: async () => null } : answer({ docs: [{ key: '/works/OL1W', title: 'Dune', ratings_average: 4.1, ratings_count: 34 }] })
+    })
+    await client.search('dune')
+    assert.deepEqual(client.rating('ol:OL1W'), { average: 4.1, count: 34, source: 'Open Library' })
+    assert.match(new URL(urls[1] ?? '').searchParams.get('fields') ?? '', /ratings_average,ratings_count/)
+  })
+})

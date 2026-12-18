@@ -12,6 +12,8 @@ type Props = {
   book: BookInfo
   /** Extra line under the authors (progress, shelf). */
   meta?: ReactNode
+  /** What `meta` says, for screen readers: the row is read as a single label. */
+  metaLabel?: string
   trailing?: ReactNode
   onLongPress?: () => void
   /** Set while several books are being chosen: the row ticks itself instead of opening the book. */
@@ -19,7 +21,7 @@ type Props = {
   onToggle?: () => void
 }
 
-export function BookRow({ book, meta, trailing, onLongPress, checked, onToggle }: Props) {
+export function BookRow({ book, meta, metaLabel, trailing, onLongPress, checked, onToggle }: Props) {
   const theme = useTheme()
   const { coverRef, open } = useOpenBook()
   const choosing = checked !== undefined
@@ -28,7 +30,7 @@ export function BookRow({ book, meta, trailing, onLongPress, checked, onToggle }
       <PressableScale
         accessibilityRole={choosing ? 'checkbox' : 'button'}
         accessibilityState={choosing ? { checked } : undefined}
-        accessibilityLabel={`${book.title}, ${authorsLine(book.authors)}`}
+        accessibilityLabel={[book.title, authorsLine(book.authors), metaLabel].filter(Boolean).join(', ')}
         accessibilityHint={choosing ? undefined : 'Abre el detalle del libro'}
         onPress={choosing ? onToggle : () => open(book)}
         onLongPress={onLongPress}

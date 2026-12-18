@@ -23,6 +23,14 @@ const HARDCOVER_QUERY = `query RatingByIsbn($isbn: String!) {
   }
 }`
 
+// Every result of a search in one field, so a list costs one token.
+const HARDCOVER_LIST = `query RatingsByIsbn($isbns: [String!]!) {
+  editions(where: { isbn_13: { _in: $isbns } }, limit: 100) {
+    isbn_13
+    book { rating ratings_count }
+  }
+}`
+
 // Fallback when the edition is missing or has too few votes (translations often do): search the
 // work by title and author. Hardcover indexes other-language titles as alternative_titles.
 const HARDCOVER_SEARCH = `query RatingBySearch($query: String!) {
@@ -31,7 +39,8 @@ const HARDCOVER_SEARCH = `query RatingBySearch($query: String!) {
 
 type GoogleInfo ={ volumeInfo?: { averageRating?: number; ratingsCount?: number } }
 type OpenLibraryRatings = { summary?: { average?: number | null; count?: number } }
-type HardcoverResponse = { data?: { editions?: { book?: { rating?: number | null; ratings_count?: number | null } | null }[] } }
+type HardcoverEdition = { isbn_13?: string | null; book?: { rating?: number | null; ratings_count?: number | null } | null }
+type HardcoverResponse = { data?: { editions?: HardcoverEdition[] } }
 
 export function fromGoogle(volume: GoogleInfo | null | undefined): CommunityRating | null {
   const average = volume?.volumeInfo?.averageRating
@@ -48,7 +57,11 @@ export function fromOpenLibrary(body: OpenLibraryRatings | null | undefined): Co
 }
 
 export function fromHardcover(body: HardcoverResponse | null | undefined): CommunityRating | null {
-  const book = body?.data?.editions?.[0]?.book
+  return fromHardcoverEdition(body?.data?.editions?.[0])
+}
+
+function fromHardcoverEdition(edition: HardcoverEdition | undefined): CommunityRating | null {
+  const book = edition?.book
   const average = book?.rating
   const count = book?.ratings_count
   if (typeof average !== 'number' || typeof count !== 'number' || count < MIN_VOTES) return null
@@ -111,11 +124,13 @@ export function pickRating(ratings: readonly (CommunityRating | null)[]): Commun
   return ratings.reduce<CommunityRating | null>((best, r) => (r && (!best || r.count > best.count) ? r : best), null)
 }
 
+/** "4,2" */
+export const averageText = (rating: CommunityRating) => rating.average.toFixed(1).replace('.', ',')
+
 /** "4,2 · 1.067 valoraciones en Open Library" */
 export function ratingLine(rating: CommunityRating): string {
-  const average = rating.average.toFixed(1).replace('.', ',')
   const count = String(rating.count).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return `${average} · ${count} ${rating.count === 1 ? 'valoración' : 'valoraciones'} en ${rating.source}`
+  return `${averageText(rating)} · ${count} ${rating.count === 1 ? 'valoración' : 'valoraciones'} en ${rating.source}`
 }
 
 /**
@@ -124,6 +139,7 @@ export function ratingLine(rating: CommunityRating): string {
  */
 export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?: string; hardcover?: HardcoverTokens } = {}) {
   const cache = new Map<string, CommunityRating | null>()
+  const byIsbn = new Map<string, CommunityRating | null>()
 
   async function json(url: string, signal?: AbortSignal, init: Omit<FetchInit, 'signal'> = {}): Promise<unknown> {
     const response = await fetchFn(url, { ...init, signal })
@@ -182,7 +198,7 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
     return fromOpenLibrary((await json(`${OPEN_LIBRARY}/works/${work.id}/ratings.json`, signal)) as OpenLibraryRatings)
   }
 
-  async function hardcoverQuery(token: string, query: string, variables: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
+  async function hardcoverQuery(token: string, query: string, variables: Record<string, string | string[]>, signal?: AbortSignal): Promise<unknown> {
     const body = (await json(HARDCOVER, signal, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
@@ -213,6 +229,26 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
   }
 
   return {
+    /**
+     * Hardcover's ratings for a list of results, by book id, in a single request. Matches by ISBN only:
+     * the search by title that `lookup` falls back to would cost a request per book.
+     */
+    async lookupList(books: readonly BookInfo[], signal?: AbortSignal): Promise<Map<string, CommunityRating>> {
+      const ratings = new Map<string, CommunityRating>()
+      const token = await options.hardcover?.accessToken()
+      if (!token) return ratings
+      const isbns = [...new Set(books.flatMap((b) => (b.isbn && !byIsbn.has(b.isbn) ? [b.isbn] : [])))]
+      if (isbns.length > 0) {
+        const body = (await hardcoverQuery(token, HARDCOVER_LIST, { isbns }, signal)) as HardcoverResponse
+        const editions = body.data?.editions ?? []
+        for (const isbn of isbns) byIsbn.set(isbn, pickRating(editions.filter((e) => e.isbn_13 === isbn).map(fromHardcoverEdition)))
+      }
+      for (const { id, isbn } of books) {
+        const rating = isbn ? byIsbn.get(isbn) : null
+        if (rating) ratings.set(id, rating)
+      }
+      return ratings
+    },
     async lookup(book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
       const token = options.hardcover ? await options.hardcover.accessToken().catch(() => null) : null
       const key = token ? `${book.id}|hardcover` : book.id

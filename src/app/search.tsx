@@ -4,9 +4,11 @@ import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SHELF_LABEL, type BookInfo, type Shelf } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
-import { useBooks, useLibrary } from '@/library/LibraryProvider'
+import { useBooks, useLibrary, useSearchRatings } from '@/library/LibraryProvider'
 import { toIsbn13 } from '@/search/isbn'
+import { averageText, type CommunityRating } from '@/search/community-rating'
 import { useBookSearch } from '@/search/useBookSearch'
+import { useResultRatings } from '@/search/useCommunityRating'
 import { useMissingCover } from '@/search/useMissingCover'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
@@ -104,6 +106,8 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
   const theme = useTheme()
   const books = useBooks()
   const { inset, onScroll } = useScreenScroll()
+  const [showRatings] = useSearchRatings()
+  const ratingOf = useResultRatings(results, showRatings)
   const savedShelf = new Map(books.map((b) => [b.id, b.shelf]))
 
   return (
@@ -127,15 +131,15 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
             <AddByHand query={query} />
           </View>
         }
-        renderItem={({ item }) => <ResultRow result={item} shelf={savedShelf.get(item.id)} />}
+        renderItem={({ item }) => <ResultRow result={item} shelf={savedShelf.get(item.id)} rating={ratingOf(item.id)} />}
       />
     </Animated.View>
   )
 }
 
-type ResultRowProps = { result: BookInfo; shelf: Shelf | undefined }
+type ResultRowProps = { result: BookInfo; shelf: Shelf | undefined; rating: CommunityRating | null }
 
-function ResultRow({ result, shelf }: ResultRowProps) {
+function ResultRow({ result, shelf, rating }: ResultRowProps) {
   const theme = useTheme()
   const library = useLibrary()
   const showSnackbar = useSnackbar()
@@ -144,15 +148,28 @@ function ResultRow({ result, shelf }: ResultRowProps) {
     <BookRow
       book={book}
       meta={
-        shelf ? (
-          <View style={styles.metaItem}>
-            <Icon name="bookmark_added" size={16} color={theme.primary} />
-            <Text variant="labelMedium" color={theme.primary}>
-              {SHELF_LABEL[shelf]}
-            </Text>
+        shelf || rating ? (
+          <View style={styles.meta}>
+            {rating ? (
+              <View style={styles.metaItem}>
+                <Icon name="star" size={16} filled color={theme.primary} />
+                <Text variant="labelMedium" color={theme.onSurfaceVariant}>
+                  {averageText(rating)}
+                </Text>
+              </View>
+            ) : null}
+            {shelf ? (
+              <View style={styles.metaItem}>
+                <Icon name="bookmark_added" size={16} color={theme.primary} />
+                <Text variant="labelMedium" color={theme.primary}>
+                  {SHELF_LABEL[shelf]}
+                </Text>
+              </View>
+            ) : null}
           </View>
         ) : null
       }
+      metaLabel={[rating && `valoración ${averageText(rating)} de 5`, shelf && SHELF_LABEL[shelf]].filter(Boolean).join(', ')}
       trailing={
         shelf ? null : (
           <IconButton
@@ -182,5 +199,6 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.55 },
   errorActions: { alignItems: 'center', gap: spacing.sm },
   footer: { alignItems: 'center', paddingTop: spacing.lg },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: 2 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 })
