@@ -751,3 +751,25 @@ describe('nextUp, format and loans', () => {
     assert.match(bookMatch(long, 'busco')?.text ?? '', /^…la parte que busco.*…$/)
   })
 })
+
+describe('next in reading order', () => {
+  const now = new Date(2026, 11, 18, 12).getTime()
+  const make = (id: string, shelf: Shelf, addedAt: number, position?: number, extra: Partial<Book> = {}) => ({
+    ...newBook({ id, title: id, authors: ['A'], coverUrl: null, publishedYear: null, pageCount: null, description: null }, shelf, 1),
+    addedAt,
+    ...(position !== undefined && { series: { name: 'Saga', position } }),
+    ...extra,
+  })
+  it('starts a saga by its first volume waiting, even if added later', () => {
+    assert.equal(homeSummary([make('v2', 'want', 1, 2), make('other', 'want', 2), make('v1', 'want', 3, 1)], now).next?.id, 'v1')
+  })
+  it('does not offer a volume while an earlier one is being read', () => {
+    const summary = homeSummary([make('v2', 'want', 1, 2), make('v1', 'reading', 0, 1), make('other', 'want', 2)], now)
+    assert.equal(summary.waiting[0]?.id, 'other')
+    assert.deepEqual(summary.waiting.map((b) => b.id), ['other', 'v2'])
+  })
+  it('offers the next volume once the earlier ones are read, and keeps the reader\'s own choice', () => {
+    assert.equal(homeSummary([make('v2', 'want', 1, 2), make('v1', 'read', 0, 1), make('other', 'want', 2)], now).next?.id, 'v2')
+    assert.equal(homeSummary([make('v2', 'want', 1, 2, { nextUp: 5 }), make('v1', 'want', 3, 1)], now).next?.id, 'v2')
+  })
+})

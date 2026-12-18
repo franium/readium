@@ -292,7 +292,7 @@ export type HomeSummary = {
   isEmpty: boolean
   /** Books being read, most recently started first. */
   reading: Book[]
-  /** The book the reader chose to read next, else the oldest one waiting on "Por leer". */
+  /** The book the reader chose to read next, else the oldest one waiting on "Por leer", a saga from its first volume on. */
   next: Book | null
   /** Books waiting on "Por leer", oldest first, without `next` while Inicio features it. */
   waiting: Book[]
@@ -307,10 +307,33 @@ export type HomeSummary = {
 
 const HOME_ROW_LIMIT = 10
 
+const sameSeries = (a: NonNullable<Book['series']>, b: NonNullable<Book['series']>) =>
+  a.key && b.key ? a.key === b.key : normalizeKey(a.name) === normalizeKey(b.name)
+
+/**
+ * What to read instead of a waiting book: an earlier volume of its series also waiting, the book
+ * itself, or nothing while an earlier volume is still being read.
+ */
+function firstToRead(book: Book, books: readonly Book[]): Book | null {
+  const { series } = book
+  const position = series?.position ?? null
+  if (!series || position === null) return book
+  const earlier = books.filter((b) => b !== book && b.series && b.series.position !== null && b.series.position < position && sameSeries(b.series, series))
+  if (earlier.some((b) => b.shelf === 'reading')) return null
+  const waiting = earlier.filter((b) => b.shelf === 'want').sort((a, b) => (a.series?.position ?? 0) - (b.series?.position ?? 0))
+  return waiting[0] ?? book
+}
+
+/** The waiting books in the order to read them: the oldest first, but a saga from its first volume on. */
+function inReadingOrder(waiting: readonly Book[], books: readonly Book[]): Book[] {
+  const first = [...new Set(waiting.map((book) => firstToRead(book, books)).filter((b): b is Book => b !== null))]
+  return [...first, ...waiting.filter((b) => !first.includes(b))]
+}
+
 export function homeSummary(books: readonly Book[], now: number): HomeSummary {
   const year = new Date(now).getFullYear()
   const reading = books.filter((b) => b.shelf === 'reading').sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))
-  const waitingSince = books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt)
+  const waitingSince = inReadingOrder(books.filter((b) => b.shelf === 'want').sort((a, b) => a.addedAt - b.addedAt), books)
   // The latest choice wins: another one may be left over from a backup.
   const chosen = waitingSince.filter((b) => b.nextUp !== undefined).sort((a, b) => (b.nextUp ?? 0) - (a.nextUp ?? 0))[0]
   const want = chosen ? [chosen, ...waitingSince.filter((b) => b !== chosen)] : waitingSince
