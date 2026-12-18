@@ -54,7 +54,7 @@ jobs:
       # Google Play requires a higher versionCode on every upload. The fixed base keeps codes above
       # every earlier upload (they used the bare run number); if this workflow is ever renamed and
       # its run counter restarts, raise the base past the last code in Play Console.
-      VERSION_CODE_BASE: 1000
+      VERSION_CODE_BASE: 2000
       # Tags have no inputs: they build the bundle.
       BUILD_AAB: ${{ inputs.format != 'apk' }}
       BUILD_APK: ${{ inputs.format == 'apk' || inputs.format == 'both' }}
