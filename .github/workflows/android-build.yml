@@ -138,10 +138,13 @@ jobs:
           # Web OAuth client of the Drive backup's Google Cloud project (not secret).
           EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
         run: |
-          tasks=()
-          if [ "$BUILD_AAB" = "true" ]; then tasks+=(bundleRelease); fi
-          if [ "$BUILD_APK" = "true" ]; then tasks+=(assembleRelease); fi
-          ./gradlew "${tasks[@]}" --no-daemon
+          # R8 already comes on from Expo's template (android.enableMinifyInReleaseBuilds).
+          # Play hands each device only its own part of the bundle, so it keeps every architecture.
+          if [ "$BUILD_AAB" = "true" ]; then ./gradlew bundleRelease --no-daemon; fi
+          # The APK goes straight to a phone: 64-bit ARM only, not a copy for each processor (about 80 MB less).
+          if [ "$BUILD_APK" = "true" ]; then
+            ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+          fi
 
       - name: Ensure the bundle is not debug-signed
         if: ${{ env.BUILD_AAB == 'true' }}
