@@ -15,6 +15,8 @@ export type HardcoverTokens = { accessToken: () => Promise<string | null> }
 const GOOGLE = 'https://www.googleapis.com/books/v1/volumes'
 const OPEN_LIBRARY = 'https://openlibrary.org'
 const GOOGLE_FIELDS = 'averageRating,ratingsCount'
+/** After Hardcover fails (its limits, above all), a list leaves it alone for this long. */
+const HARDCOVER_PAUSE_MS = 60_000
 const HARDCOVER = 'https://api.hardcover.app/v1/graphql'
 // One top-level field: each one costs a token of the user's Hardcover burst limit.
 const HARDCOVER_QUERY = `query RatingByIsbn($isbn: String!) {
@@ -37,7 +39,11 @@ const HARDCOVER_SEARCH = `query RatingBySearch($query: String!) {
   search(query: $query, query_type: "Book", per_page: 10, page: 1) { results }
 }`
 
-type GoogleInfo ={ volumeInfo?: { averageRating?: number; ratingsCount?: number } }
+class HardcoverError extends Error {
+  override name = 'HardcoverError'
+}
+
+type GoogleInfo = { volumeInfo?: { averageRating?: number; ratingsCount?: number } }
 type OpenLibraryRatings = { summary?: { average?: number | null; count?: number } }
 type HardcoverEdition = { isbn_13?: string | null; book?: { rating?: number | null; ratings_count?: number | null } | null }
 type HardcoverResponse = { data?: { editions?: HardcoverEdition[] } }
@@ -137,9 +143,14 @@ export function ratingLine(rating: CommunityRating): string {
  * Looks up a book's community rating in Google Books, Open Library and, when the user connected it, Hardcover.
  * Cached by book id and by whether Hardcover took part, so connecting Hardcover asks again.
  */
-export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?: string; hardcover?: HardcoverTokens } = {}) {
+export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?: string; hardcover?: HardcoverTokens; now?: () => number } = {}) {
+  const { now = Date.now } = options
   const cache = new Map<string, CommunityRating | null>()
   const byIsbn = new Map<string, CommunityRating | null>()
+  // Hardcover's own answers, shared by the detail screen and the lists.
+  const byBook = new Map<string, CommunityRating | null>()
+  const bookKey = (book: BookInfo) => `${book.id}|${book.isbn ?? ''}`
+  let pausedUntil = 0
 
   async function json(url: string, signal?: AbortSignal, init: Omit<FetchInit, 'signal'> = {}): Promise<unknown> {
     const response = await fetchFn(url, { ...init, signal })
@@ -203,16 +214,31 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
       body: JSON.stringify({ query, variables }),
+    }).catch((cause: unknown) => {
+      throw new HardcoverError('Hardcover did not answer', { cause })
     })) as { errors?: unknown }
     // GraphQL reports failures (expired token, missing scope) with a 200 and an errors list.
-    if (body.errors) throw new Error('Hardcover rejected the rating lookup')
+    if (body.errors) throw new HardcoverError('Hardcover rejected the rating lookup')
     return body
   }
 
-  async function hardcover(token: string, book: BookInfo, work: Promise<OpenLibraryWork | null>, signal?: AbortSignal): Promise<CommunityRating | null> {
+  /** `work` is asked for only when the title finds nothing. Rejects, and is not remembered, when a source fails. */
+  async function hardcover(token: string, book: BookInfo, work: () => Promise<OpenLibraryWork | null>, signal?: AbortSignal): Promise<CommunityRating | null> {
+    const key = bookKey(book)
+    const known = byBook.get(key)
+    if (known !== undefined) return known
+    const rating = await askHardcover(token, book, work, signal)
+    byBook.set(key, rating)
+    return rating
+  }
+
+  async function askHardcover(token: string, book: BookInfo, work: () => Promise<OpenLibraryWork | null>, signal?: AbortSignal): Promise<CommunityRating | null> {
     if (book.isbn) {
-      const byIsbn = fromHardcover((await hardcoverQuery(token, HARDCOVER_QUERY, { isbn: book.isbn }, signal)) as HardcoverResponse)
-      if (byIsbn) return byIsbn
+      // A list may have asked for this ISBN already.
+      const listed = byIsbn.get(book.isbn)
+      const rating =
+        listed !== undefined ? listed : fromHardcover((await hardcoverQuery(token, HARDCOVER_QUERY, { isbn: book.isbn }, signal)) as HardcoverResponse)
+      if (rating) return rating
     }
     const author = book.authors[0]
     if (!author || !book.title) return null
@@ -224,14 +250,14 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
     const byTitle = await search(book.title)
     if (byTitle) return byTitle
     // Translations Hardcover does not know by their title: by the original one.
-    const original = await originalTitle(await work.catch(() => null), signal).catch(() => null)
+    const original = await originalTitle(await work(), signal)
     return original && normalizeTitle(original) !== normalizeTitle(book.title) ? search(original) : null
   }
 
   return {
     /**
      * Hardcover's ratings for a list of results, by book id, in a single request. Matches by ISBN only:
-     * the search by title that `lookup` falls back to would cost a request per book.
+     * the search by title costs a request per book, so `lookupMissing` does it for the few on screen.
      */
     async lookupList(books: readonly BookInfo[], signal?: AbortSignal): Promise<Map<string, CommunityRating>> {
       const ratings = new Map<string, CommunityRating>()
@@ -249,13 +275,32 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
       }
       return ratings
     },
+    /**
+     * Hardcover's ratings for the books `lookupList` did not find, searched like the detail screen does.
+     * One at a time, because Hardcover allows few requests in a row; its first failure ends the round.
+     */
+    async lookupMissing(books: readonly BookInfo[], onRating: (id: string, rating: CommunityRating) => void, signal?: AbortSignal): Promise<void> {
+      const token = await options.hardcover?.accessToken()
+      if (!token) return
+      for (const book of books) {
+        if (signal?.aborted) return
+        if (now() < pausedUntil && !byBook.has(bookKey(book))) continue
+        try {
+          const rating = await hardcover(token, book, () => openLibraryWork(book, signal), signal)
+          if (rating && !signal?.aborted) onRating(book.id, rating)
+        } catch (error) {
+          // Without Open Library only this book is left out; without Hardcover, all the rest.
+          if (error instanceof HardcoverError && !signal?.aborted) pausedUntil = now() + HARDCOVER_PAUSE_MS
+        }
+      }
+    },
     async lookup(book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
       const token = options.hardcover ? await options.hardcover.accessToken().catch(() => null) : null
       const key = token ? `${book.id}|hardcover` : book.id
       if (cache.has(key)) return cache.get(key) ?? null
       const work = openLibraryWork(book, signal)
       const lookups = [google(book, signal), work.then((found) => openLibrary(found, signal))]
-      if (token) lookups.push(hardcover(token, book, work, signal))
+      if (token) lookups.push(hardcover(token, book, () => work, signal))
       const settled = await Promise.allSettled(lookups)
       if (signal?.aborted) throw Object.assign(new Error('Rating lookup aborted'), { name: 'AbortError' })
       const rating = pickRating(settled.map((r) => (r.status === 'fulfilled' ? r.value : null)))

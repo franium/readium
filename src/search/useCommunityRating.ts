@@ -32,12 +32,26 @@ export function useCommunityRating(book: BookInfo | undefined): CommunityRating 
   return result && result.id === id ? result.rating : null
 }
 
+/** Time the list has to stay still before asking book by book: typing and scrolling must not spend requests. */
+const SETTLE_MS = 600
+
+type ListOptions = {
+  enabled: boolean
+  /** A newer search is on its way, so these results are about to go. */
+  searching: boolean
+  /** Ids of the results on screen. */
+  visible: readonly string[]
+}
+
 /**
- * Ratings for a list of results: the ones that came with the search, then Hardcover's when it is connected.
+ * Ratings for a list of results: the ones that came with the search, then Hardcover's when it is connected,
+ * first for the whole list by ISBN and then, for those on screen still without one, by title.
  * Switched off, it shows none and asks for none.
  */
-export function useResultRatings(results: BookInfo[], enabled: boolean): (id: string) => CommunityRating | null {
+export function useResultRatings(results: BookInfo[], { enabled, searching, visible }: ListOptions): (id: string) => CommunityRating | null {
   const [hardcover, setHardcover] = useState<ReadonlyMap<string, CommunityRating>>(new Map())
+  /** The results Hardcover has already answered for by ISBN. */
+  const [listed, setListed] = useState<BookInfo[] | null>(null)
 
   useEffect(() => {
     if (!enabled) return
@@ -45,13 +59,35 @@ export function useResultRatings(results: BookInfo[], enabled: boolean): (id: st
     ratingClient
       .lookupList(results, controller.signal)
       .then((ratings) => {
-        if (!controller.signal.aborted) setHardcover(ratings)
+        if (controller.signal.aborted) return
+        setHardcover((known) => new Map([...known, ...ratings]))
+        setListed(results)
       })
       .catch(() => {
         // Offline or quota: the list keeps the ratings it already has.
       })
     return () => controller.abort()
   }, [results, enabled])
+
+  useEffect(() => {
+    if (!enabled || searching || listed !== results) return
+    const missing = results.filter((book) => visible.includes(book.id) && !hardcover.has(book.id))
+    if (missing.length === 0) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      ratingClient
+        .lookupMissing(missing, (id, rating) => setHardcover((known) => new Map(known).set(id, rating)), controller.signal)
+        .catch(() => {
+          // No session: the list keeps the ratings it already has.
+        })
+    }, SETTLE_MS)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+    // Not `hardcover`: each rating found would start the round again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, listed, enabled, searching, visible])
 
   return (id) => (enabled ? pickRating([hardcover.get(id) ?? null, searchClient.rating(id)]) : null)
 }

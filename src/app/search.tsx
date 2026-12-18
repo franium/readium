@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { SHELF_LABEL, type BookInfo, type Shelf } from '@/library/book'
@@ -102,12 +102,20 @@ function AddByHand({ query, prominent = false }: { query: string; prominent?: bo
   )
 }
 
+const VIEWABILITY = { itemVisiblePercentThreshold: 50 }
+
 function Results({ results, query, searching = false }: { results: BookInfo[]; query: string; searching?: boolean }) {
   const theme = useTheme()
   const books = useBooks()
   const { inset, onScroll } = useScreenScroll()
   const [showRatings] = useSearchRatings()
-  const ratingOf = useResultRatings(results, showRatings)
+  const [visible, setVisible] = useState<string[]>([])
+  // FlatList does not accept a different callback later.
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: { item: BookInfo }[] }) => setVisible(viewableItems.map(({ item }) => item.id)),
+    [],
+  )
+  const ratingOf = useResultRatings(results, { enabled: showRatings, searching, visible })
   const savedShelf = new Map(books.map((b) => [b.id, b.shelf]))
 
   return (
@@ -117,6 +125,8 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
         data={results}
         onScroll={onScroll}
         scrollEventThrottle={16}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={VIEWABILITY}
         style={{ marginTop: -inset }}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"

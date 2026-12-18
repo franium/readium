@@ -284,3 +284,75 @@ describe('ratings for a list of results', () => {
     assert.equal(out.bodies.length + noIsbn.bodies.length, 0)
   })
 })
+
+describe('ratings the list could not find by ISBN', () => {
+  const HARDCOVER = 'https://api.hardcover.app/v1/graphql'
+  const king = (id: string, title: string, isbn: string | null = null): BookInfo => ({ ...book(id, isbn), title, authors: ['Stephen King'] })
+  const store = king('a', 'La tienda', '9788497595896')
+  const hit = (title: string, alternative_titles: string[] = []) => ({
+    document: { title, alternative_titles, author_names: ['Stephen King'], rating: 3.9, ratings_count: 700 },
+  })
+  const found = { average: 3.9, count: 700, source: 'Hardcover' as const }
+
+  function setup({ token = 'hc_at_token' as string | null, hits = [hit('Needful Things', ['La tienda'])], failing = false } = {}) {
+    const asked: string[] = []
+    const state = { failing, now: 0 }
+    const fetchFn = async (url: string, init?: { body?: string }) => {
+      if (url !== HARDCOVER) {
+        asked.push(url.split('?')[0] ?? '')
+        return { ok: false, json: async () => null }
+      }
+      const { query, variables } = JSON.parse(init?.body ?? '{}')
+      asked.push(variables.query ?? variables.isbn ?? 'list')
+      if (state.failing) return { ok: false, json: async () => null }
+      return { ok: true, json: async () => ({ data: query.includes('search(') ? { search: { results: { hits } } } : { editions: [] } }) }
+    }
+    const client = createRatingClient(fetchFn, { hardcover: { accessToken: async () => token }, now: () => state.now })
+    const run = async (books: BookInfo[], signal?: AbortSignal) => {
+      const ratings: [string, unknown][] = []
+      await client.lookupMissing(books, (id, rating) => ratings.push([id, rating]), signal)
+      return ratings
+    }
+    return { asked, state, client, run }
+  }
+
+  it('searches by title and author, without repeating the ISBN, and only once', async () => {
+    const { asked, client, run } = setup()
+    assert.equal((await client.lookupList([store])).size, 0)
+    assert.deepEqual(await run([store]), [['a', found]])
+    assert.deepEqual(await run([store]), [['a', found]])
+    assert.deepEqual(asked, ['list', 'la tienda Stephen King'])
+  })
+
+  it('reuses what the detail screen found', async () => {
+    const { asked, client, run } = setup()
+    assert.deepEqual(await client.lookup(store), found)
+    const before = asked.length
+    assert.deepEqual(await run([store]), [['a', found]])
+    assert.equal(asked.length, before)
+  })
+
+  it('stops at the first Hardcover failure and waits a minute before asking again', async () => {
+    const { asked, state, run } = setup({ failing: true })
+    const books = [king('a', 'La tienda'), king('b', 'La tienda')]
+    assert.deepEqual(await run(books), [])
+    await run(books)
+    assert.equal(asked.length, 1)
+    state.failing = false
+    state.now = 60_000
+    assert.equal((await run(books)).length, 2)
+  })
+
+  it('goes on with the next book when only Open Library fails', async () => {
+    const { run } = setup()
+    assert.deepEqual(await run([king('x', 'Desconocido'), king('a', 'La tienda')]), [['a', found]])
+  })
+
+  it('asks nothing when Hardcover is not connected or the list is gone', async () => {
+    const out = setup({ token: null })
+    assert.deepEqual(await out.run([store]), [])
+    const gone = setup()
+    assert.deepEqual(await gone.run([store], AbortSignal.abort()), [])
+    assert.equal(out.asked.length + gone.asked.length, 0)
+  })
+})
