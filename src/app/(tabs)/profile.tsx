@@ -2,12 +2,13 @@ import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Linking, Share, StyleSheet, View } from 'react-native'
+import { Linking, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
 import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
 import { isLongLoan, lentBooks } from '@/library/loans'
-import { wishList, wishListText } from '@/library/wish-list'
+import { wishList } from '@/library/wish-list'
+import { WishListShareSheet } from '@/library/WishListShare'
 import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
 import { useAppearance, useBooks, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
@@ -64,6 +65,7 @@ function ProfileContent() {
   const [appearance, setAppearance] = useAppearance()
   const [searchRatings, setSearchRatings] = useSearchRatings()
   const [choosingTheme, setChoosingTheme] = useState(false)
+  const [sharingWishes, setSharingWishes] = useState(false)
 
   return (
     <Animated.ScrollView
@@ -100,9 +102,10 @@ function ProfileContent() {
             icon="redeem"
             label="Compartir lista de deseos"
             detail={wished === 1 ? '1 libro, para quien te pregunte qué regalarte' : `${wished} libros, para quien te pregunte qué regalarte`}
-            onPress={() => void Share.share({ message: wishListText(books) }).catch(() => undefined)}
+            onPress={() => setSharingWishes(true)}
           />
         ) : null}
+        {sharingWishes ? <WishListShareSheet books={books} onClose={() => setSharingWishes(false)} /> : null}
         <Row
           icon="edit_note"
           label="Citas"

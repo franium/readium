@@ -183,11 +183,11 @@ function YearCard({ year, summary }: { year: number; summary: YearSummary }) {
  * its pictures in the graphics memory, and drawing the card into a file would fail. The title is
  * under the picture, and shows when there is none.
  */
-function SharedCover({ book }: { book: Book }) {
+export function SharedCover({ book, width = COVER_WIDTH }: { book: Book; width?: number }) {
   const theme = useTheme()
   const uri = largeCoverUrl(book.coverUrl)
   return (
-    <View style={[styles.cover, { backgroundColor: theme.inset }]}>
+    <View style={[styles.cover, { width, height: width * 1.5, backgroundColor: theme.inset }]}>
       <Text variant="labelSmall" color={theme.onSurface} allowFontScaling={false} numberOfLines={4} style={styles.coverTitle}>
         {book.title}
       </Text>
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   faint: { opacity: 0.3 },
   block: { gap: spacing.xs },
   covers: { flexDirection: 'row', gap: spacing.md },
-  cover: { width: COVER_WIDTH, height: COVER_WIDTH * 1.5, borderRadius: radius.xs, overflow: 'hidden' },
+  cover: { borderRadius: radius.xs, overflow: 'hidden' },
   coverTitle: { padding: spacing.xs },
   facts: { flexDirection: 'row', gap: spacing.md },
   // Each takes the room its own words need, so a long name is not cut to a half.
