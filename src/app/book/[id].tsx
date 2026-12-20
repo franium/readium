@@ -228,7 +228,8 @@ export default function BookScreen() {
               <SeriesSection key={`series-${saved.id}`} book={saved} />
               <TopicsSection key={`topics-${saved.id}`} book={saved} />
               <CollectionsSection bookId={saved.id} />
-              <CopySection book={saved} />
+              {/* Waiting on Por leer there is little to say about the copy, unless it is lent. */}
+              {saved.shelf !== 'want' || saved.lentTo ? <CopySection book={saved} /> : null}
               <QuotesSection book={saved} />
               <Section title="Notas privadas">
                 <Notes book={saved} />
