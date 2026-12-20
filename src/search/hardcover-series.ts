@@ -123,10 +123,15 @@ export function toVolume(entry: VolumeEntry): { position: number; book: BookInfo
   }
 }
 
-/** The volumes of a series the reader lacks, by place; only whole-numbered ones count. */
-export function missingFrom(entries: readonly VolumeEntry[], owned: readonly number[], limit: number): MissingVolumes {
+/**
+ * The volumes of a series the reader lacks, by place; only whole-numbered ones count. Hardcover also lists
+ * the ones announced: a volume without a year, or with a later one, is counted apart as not out yet.
+ */
+export function missingFrom(entries: readonly VolumeEntry[], owned: readonly number[], limit: number, year: number): MissingVolumes {
   const missing = entries.flatMap((entry) => toVolume(entry) ?? []).filter((v) => !owned.includes(v.position))
-  return { total: missing.length, volumes: missing.slice(0, limit) }
+  const out = missing.filter((v) => v.book.publishedYear !== null && v.book.publishedYear <= year)
+  const upcoming = missing.length - out.length
+  return { total: out.length, volumes: out.slice(0, limit), ...(upcoming > 0 && { upcoming }) }
 }
 
 /** The search hit that is this book: same author, and its title or one of its other titles. */
@@ -198,7 +203,7 @@ export function createHardcoverSeriesClient(fetchFn: FetchLike, tokens: Hardcove
       const entries = data.series?.[0]?.book_series ?? []
       if (entries.length === 0) return null
       const places = owned.flatMap((v) => (v.position === null ? [] : [v.position]))
-      return missingFrom(entries, places, limit)
+      return missingFrom(entries, places, limit, new Date().getFullYear())
     },
   }
 }

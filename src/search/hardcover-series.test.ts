@@ -59,9 +59,17 @@ describe('volumes', () => {
   })
   it('leaves out what the reader has and the stories in between', () => {
     const entries = [volume(1, 'A'), { ...volume(2, 'B'), position: 2.5 }, volume(2, 'C'), volume(3, 'D'), volume(4, 'E')]
-    const found = missingFrom(entries, [1], 2)
+    const found = missingFrom(entries, [1], 2, 2030)
     assert.equal(found.total, 3)
     assert.deepEqual(found.volumes.map((v) => v.position), [2, 3])
+    assert.equal(found.upcoming, undefined)
+  })
+  it('counts apart the volumes not out yet', () => {
+    const unknown = { ...volume(5, 'F'), book: { ...volume(5, 'F').book, release_year: null } }
+    const found = missingFrom([volume(1, 'A'), volume(2, 'B'), volume(3, 'C'), volume(4, 'D'), unknown], [1], 5, 2013)
+    assert.deepEqual(found.volumes.map((v) => v.position), [2, 3])
+    assert.equal(found.total, 2)
+    assert.equal(found.upcoming, 2)
   })
 })
 

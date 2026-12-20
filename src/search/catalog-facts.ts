@@ -110,6 +110,8 @@ export type MissingVolumes = {
   total: number
   /** The first of them, in reading order. */
   volumes: { position: number; book: BookInfo }[]
+  /** Volumes announced but not out yet, apart from `total`; only Hardcover lists them. */
+  upcoming?: number
 }
 
 /** Works in two sagas list both: where this one is among them. */

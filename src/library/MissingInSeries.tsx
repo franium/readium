@@ -48,8 +48,8 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
   const settings = useSettings()
   const now = useNow()
   const connected = useHardcoverConnected()
-  // v2: the first answers had the volumes' titles in English.
-  const hardcoverAs = `series:hardcover:v2:${group.id}`
+  // v2: the first answers had the volumes' titles in English. v3: they counted volumes not out yet.
+  const hardcoverAs = `series:hardcover:v3:${group.id}`
   const [hardcoverFailed, setHardcoverFailed] = useState(false)
   const withHardcover = connected === true && !hardcoverFailed && !hardcoverUnknown(read(settings.text(hardcoverAs)), now)
   const key = group.key
@@ -112,6 +112,10 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
     />
   ) : null
 }
+
+/** Announced volumes are said apart: they cannot be read yet. */
+const upcomingLine = (upcoming: number) =>
+  upcoming === 0 ? null : upcoming === 1 ? 'Hay otro anunciado que aún no ha salido.' : `Hay ${upcoming} más anunciados que aún no han salido.`
 
 type MissingProps = {
   group: SeriesGroup
@@ -185,7 +189,12 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
           {!numbered ? 'Otros de la saga' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
         </Text>
         <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-          {total > missing.length ? `Los ${missing.length} primeros, según ${source}.` : `Según ${source}.`}
+          {[
+            total > missing.length ? `Los ${missing.length} primeros, según ${source}.` : `Según ${source}.`,
+            upcomingLine(answer?.upcoming ?? 0),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         </Text>
       </View>
       <View style={styles.rows}>
