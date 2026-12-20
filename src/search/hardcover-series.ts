@@ -27,7 +27,8 @@ const BY_ID = `query SeriesOfBook($id: Int!) {
 
 /**
  * Every volume of a series, one per place (the most read work when there are several), without
- * collections, merged duplicates or parts of a book. Each with its Spanish edition, when there is one.
+ * collections, merged duplicates or parts of a book. Each with its most read editions and their language,
+ * to pick the Spanish one: filtering by language in the query matched none.
  */
 const VOLUMES = `query SeriesVolumes($id: Int!) {
   series(where: { id: { _eq: $id } }, limit: 1) {
@@ -44,12 +45,13 @@ const VOLUMES = `query SeriesVolumes($id: Int!) {
         pages
         image { url }
         contributions(limit: 1) { author { name } }
-        editions(where: { language: { language: { _eq: "Spanish" } } }, order_by: { users_count: desc }, limit: 1) {
+        editions(order_by: { users_count: desc }, limit: 50) {
           title
           isbn_13
           pages
           release_year
           image { url }
+          language { language }
         }
       }
     }
@@ -58,7 +60,17 @@ const VOLUMES = `query SeriesVolumes($id: Int!) {
 
 type SeriesEntry = { position?: number | null; featured?: boolean | null; series?: { id?: number | null; canonical_id?: number | null } | null }
 type Image = { url?: string | null } | null
-type Edition = { title?: string | null; isbn_13?: string | null; pages?: number | null; release_year?: number | null; image?: Image }
+type Edition = {
+  title?: string | null
+  isbn_13?: string | null
+  pages?: number | null
+  release_year?: number | null
+  image?: Image
+  language?: { language?: string | null } | null
+}
+
+/** "Spanish", "Spanish; Castilian", "Español"... however Hardcover names it. */
+const isSpanish = (edition: Edition) => /spanish|castilian|espa[nñ]ol|castellano/i.test(edition.language?.language ?? '')
 type VolumeEntry = {
   position?: number | null
   book?: {
@@ -92,7 +104,8 @@ export function toVolume(entry: VolumeEntry): { position: number; book: BookInfo
   const position = entry.position
   // Stories in between (2.5) are not volumes of their own.
   if (!book?.id || !book.title || typeof position !== 'number' || !Number.isInteger(position) || position < 1) return null
-  const spanish = book.editions?.[0]
+  // The most read Spanish edition, with a title: the order is Hardcover's, by readers.
+  const spanish = book.editions?.find((e) => isSpanish(e) && e.title)
   const author = book.contributions?.[0]?.author?.name
   return {
     position,

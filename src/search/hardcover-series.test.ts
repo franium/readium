@@ -11,7 +11,10 @@ const volume = (position: number, title: string, spanish?: { title: string; isbn
     pages: 1000,
     image: { url: `https://img/${position}.jpg` },
     contributions: [{ author: { name: 'Brandon Sanderson' } }],
-    editions: spanish ? [{ ...spanish, pages: 1200, release_year: 2015, image: { url: `https://img/es${position}.jpg` } }] : [],
+    editions: [
+      { title, language: { language: 'English' } },
+      ...(spanish ? [{ ...spanish, pages: 1200, release_year: 2015, image: { url: `https://img/es${position}.jpg` }, language: { language: 'Spanish; Castilian' } }] : []),
+    ],
   },
 })
 

@@ -48,7 +48,8 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
   const settings = useSettings()
   const now = useNow()
   const connected = useHardcoverConnected()
-  const hardcoverAs = `series:hardcover:${group.id}`
+  // v2: the first answers had the volumes' titles in English.
+  const hardcoverAs = `series:hardcover:v2:${group.id}`
   const [hardcoverFailed, setHardcoverFailed] = useState(false)
   const withHardcover = connected === true && !hardcoverFailed && !hardcoverUnknown(read(settings.text(hardcoverAs)), now)
   const key = group.key
