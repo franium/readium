@@ -34,6 +34,10 @@ on:
         type: choice
         options: [aab, apk, both]
         default: aab
+      name:
+        description: 'Nombre del lanzamiento (opcional). Vacío: "Readium Android build #N".'
+        type: string
+        required: false
   push:
     tags: ['v*']
 
@@ -185,6 +189,8 @@ jobs:
       - name: Publish to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
+          # Through the environment, not inlined in the script: it is free text.
+          RELEASE_NAME: ${{ inputs.name }}
         run: |
           set -euo pipefail
           files=()
@@ -214,10 +220,11 @@ jobs:
           else
             # Manual run: a pre-release that never becomes "latest".
             release_tag="android-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+            title="${RELEASE_NAME:-Readium Android build #${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}}"
             release_url="$(gh release create "$release_tag" "${files[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Readium Android build #${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+              --title "$title" \
               --notes "$what (versionCode $ANDROID_VERSION_CODE) from commit $GITHUB_SHA. Workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID." \
               --prerelease \
               --latest=false)"
