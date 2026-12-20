@@ -269,8 +269,8 @@ export default function BookScreen() {
                 icon="redeem"
                 accessibilityLabel={saved.wanted ? 'Quitar de mi lista de deseos' : 'Añadir a mi lista de deseos'}
                 onPress={toggleWanted}
-                variant="surface"
-                color={saved.wanted ? theme.primary : undefined}
+                // Filled while on: a change of colour alone barely shows in the light theme.
+                variant={saved.wanted ? 'filled' : 'surface'}
               />
             ) : null}
           </>
