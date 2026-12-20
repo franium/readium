@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { fetchCatalogFacts, fetchMissingVolumes, type MissingVolumes } from '@/search/catalog-facts'
+import { hardcoverSession, useHardcoverConnected } from '@/search/hardcover-auth'
+import { createHardcoverSeriesClient, type OwnedVolume } from '@/search/hardcover-series'
 import { getJson } from '@/search/open-library-client'
 import { searchClient } from '@/search/useBookSearch'
 import { haptic } from '@/ui/haptics'
@@ -18,8 +20,17 @@ const MAX_SHOWN = 5
 /** New volumes come out: an answer is asked again after this long. */
 const STALE_MS = 30 * 24 * 60 * 60 * 1000
 
-/** What was found, and the volumes that were here then: with others, it is asked again. */
-type Answer = MissingVolumes & { at: number; owned: string }
+/** What was found, and the volumes that were here then: with others, it is asked again. `unknown`: the source does not know the series. */
+type Answer = MissingVolumes & { at: number; owned: string; unknown?: true }
+
+type Source = 'Hardcover' | 'Open Library'
+
+const hardcoverSeries = createHardcoverSeriesClient((url, init) => fetch(url, init), hardcoverSession)
+
+const read = (text: string | null): Answer | null => (text ? (JSON.parse(text) as Answer) : null)
+
+/** Hardcover said, not long ago, that it does not know the series. */
+const hardcoverUnknown = (answer: Answer | null, now: number) => answer?.unknown === true && now - answer.at < STALE_MS
 
 /** Books asked about Open Library's id of their series this session: the page does not ask again on every visit. */
 const askedForKey = new Set<string>()
@@ -27,17 +38,25 @@ const askedForKey = new Set<string>()
 const KEY_TRIES = 3
 
 /**
- * What the series page suggests: the missing volumes once Open Library's id of the series is known.
- * Without it, the page asks for it with its own books instead of waiting for the background lookup;
- * when Open Library does not know the series, nothing is shown.
+ * What the series page suggests: the missing volumes. Hardcover's when it is connected, since it knows
+ * sagas better; Open Library's when it is not, or when Hardcover does not know the series or fails.
+ * Without Open Library's id of the series, the page asks for it with its own books instead of waiting
+ * for the background lookup. When neither knows the series, nothing is shown.
  */
 export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
   const library = useLibrary()
+  const settings = useSettings()
+  const now = useNow()
+  const connected = useHardcoverConnected()
+  const hardcoverAs = `series:hardcover:${group.id}`
+  const [hardcoverFailed, setHardcoverFailed] = useState(false)
+  const withHardcover = connected === true && !hardcoverFailed && !hardcoverUnknown(read(settings.text(hardcoverAs)), now)
   const key = group.key
   const ids = group.books.map((b) => b.id).join()
 
   useEffect(() => {
-    if (key) return
+    // Open Library's id is needed only without Hardcover; while the sign-in is being read, wait.
+    if (key || connected === null || withHardcover) return
     // Numbered volumes first: their place in the series confirms it is the same one.
     const candidates = [...group.books]
       .sort((a, b) => Number(b.series?.position != null) - Number(a.series?.position != null))
@@ -63,45 +82,86 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
     }
     // The books, not each change to them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ids, library])
+  }, [key, ids, library, connected, withHardcover])
 
-  return key ? <MissingInSeries key={key} group={group} seriesKey={key} /> : null
+  if (connected === null) return null
+  if (withHardcover) {
+    const owned: OwnedVolume[] = group.books.map((b) => ({ position: b.series?.position ?? null, isbn: b.isbn, title: b.title, authors: b.authors }))
+    return (
+      <MissingInSeries
+        key={`hardcover:${group.id}`}
+        group={group}
+        source="Hardcover"
+        storedAs={hardcoverAs}
+        seriesKey={key}
+        fetchMissing={() => hardcoverSeries.missing(owned, MAX_SHOWN)}
+        // Unknown there, or Hardcover failed (its limits, an expired sign-in): Open Library takes over.
+        onUnavailable={() => setHardcoverFailed(true)}
+      />
+    )
+  }
+  return key ? (
+    <MissingInSeries
+      key={key}
+      group={group}
+      source="Open Library"
+      storedAs={`series:missing:${key}`}
+      seriesKey={key}
+      fetchMissing={(places) => fetchMissingVolumes(key, places, getJson, MAX_SHOWN)}
+    />
+  ) : null
+}
+
+type MissingProps = {
+  group: SeriesGroup
+  source: Source
+  /** Where the answer is remembered. */
+  storedAs: string
+  /** Open Library's id of the series, given to the volumes added from here. */
+  seriesKey: string | undefined
+  /** Null when the source does not know the series; rejects when it fails. */
+  fetchMissing: (owned: number[]) => Promise<MissingVolumes | null>
+  onUnavailable?: () => void
 }
 
 /** The volumes of a series that are not in the library, one tap away from Por leer. Looked up once and remembered. */
-export function MissingInSeries({ group, seriesKey }: { group: SeriesGroup; seriesKey: string }) {
+export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissing, onUnavailable }: MissingProps) {
   const theme = useTheme()
   const settings = useSettings()
   const library = useLibrary()
   const books = useBooks()
   const now = useNow()
   const showSnackbar = useSnackbar()
-  const storedAs = `series:missing:${seriesKey}`
-  const [answer, setAnswer] = useState<Answer | null>(() => {
-    const text = settings.text(storedAs)
-    return text ? (JSON.parse(text) as Answer) : null
+  const [answer, setAnswer] = useState<Answer | null>(() => read(settings.text(storedAs)))
+  // The latest ones, without asking again because the page drew itself anew.
+  const ask = useRef({ fetchMissing, onUnavailable })
+  useEffect(() => {
+    ask.current = { fetchMissing, onUnavailable }
   })
 
   const positions = group.books.flatMap((book) => book.series?.position ?? [])
   const owned = positions.join()
   useEffect(() => {
-    const text = settings.text(storedAs)
-    const known = text ? (JSON.parse(text) as Answer) : null
-    if (known && known.owned === owned && now - known.at < STALE_MS) return
+    const known = read(settings.text(storedAs))
+    if (known && !known.unknown && known.owned === owned && now - known.at < STALE_MS) return
     let current = true
-    fetchMissingVolumes(seriesKey, owned === '' ? [] : owned.split(',').map(Number), getJson, MAX_SHOWN).then(
+    ask.current.fetchMissing(owned === '' ? [] : owned.split(',').map(Number)).then(
       (found) => {
-        const next: Answer = { ...found, at: Date.now(), owned }
+        const next: Answer = found ? { ...found, at: Date.now(), owned } : { total: 0, volumes: [], at: Date.now(), owned, unknown: true }
         settings.setText(storedAs, JSON.stringify(next))
-        if (current) setAnswer(next)
+        if (!current) return
+        setAnswer(next)
+        if (!found) ask.current.onUnavailable?.()
       },
-      // Offline: asked again the next time the page opens.
-      () => {},
+      // Offline or the source failed: asked again the next time the page opens.
+      () => {
+        if (current) ask.current.onUnavailable?.()
+      },
     )
     return () => {
       current = false
     }
-  }, [settings, storedAs, seriesKey, owned, now])
+  }, [settings, storedAs, owned, now])
 
   // A volume may be here without its number, or not known to belong to the series.
   const isHere = ({ position, book }: MissingVolumes['volumes'][number]) =>
@@ -124,7 +184,7 @@ export function MissingInSeries({ group, seriesKey }: { group: SeriesGroup; seri
           {!numbered ? 'Otros de la saga' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
         </Text>
         <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-          {total > missing.length ? `Los ${missing.length} primeros, según Open Library.` : 'Según Open Library.'}
+          {total > missing.length ? `Los ${missing.length} primeros, según ${source}.` : `Según ${source}.`}
         </Text>
       </View>
       <View style={styles.rows}>
@@ -144,7 +204,7 @@ export function MissingInSeries({ group, seriesKey }: { group: SeriesGroup; seri
                 onPress={() => {
                   haptic.confirm()
                   library.add(book, 'want')
-                  library.setSeries(book.id, { name: group.name, position, key: seriesKey })
+                  library.setSeries(book.id, { name: group.name, position, ...(seriesKey && { key: seriesKey }) })
                   showSnackbar('Añadido a Por leer', { label: 'Deshacer', onPress: () => library.remove(book.id) })
                 }}
               />

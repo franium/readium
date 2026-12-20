@@ -1,0 +1,191 @@
+import type { BookInfo } from '../library/book.ts'
+import type { MissingVolumes } from './catalog-facts.ts'
+import { normalizeTitle, type HardcoverTokens } from './community-rating.ts'
+import { toIsbn13 } from './isbn.ts'
+
+type FetchInit = { signal?: AbortSignal; method?: string; headers?: Record<string, string>; body?: string }
+type FetchLike = (url: string, init?: FetchInit) => Promise<{ ok: boolean; json: () => Promise<unknown> }>
+
+const HARDCOVER = 'https://api.hardcover.app/v1/graphql'
+
+// Each query has one top-level field: each one costs a token of the user's Hardcover limit.
+const SERIES_FIELDS = `book_series(where: { compilation: { _eq: false } }) { position featured series { id canonical_id } }`
+
+/** The series of the reader's own editions, every ISBN of the series in one request. */
+const BY_ISBN = `query SeriesByIsbn($isbns: [String!]!) {
+  editions(where: { isbn_13: { _in: $isbns } }, limit: 20) { isbn_13 book { ${SERIES_FIELDS} } }
+}`
+
+/** Translations without a known ISBN: the work, searched by title and author. */
+const SEARCH = `query SeriesBySearch($query: String!) {
+  search(query: $query, query_type: "Book", per_page: 10, page: 1) { results }
+}`
+
+const BY_ID = `query SeriesOfBook($id: Int!) {
+  books(where: { id: { _eq: $id } }, limit: 1) { ${SERIES_FIELDS} }
+}`
+
+/**
+ * Every volume of a series, one per place (the most read work when there are several), without
+ * collections, merged duplicates or parts of a book. Each with its Spanish edition, when there is one.
+ */
+const VOLUMES = `query SeriesVolumes($id: Int!) {
+  series(where: { id: { _eq: $id } }, limit: 1) {
+    book_series(
+      where: { compilation: { _eq: false }, book: { canonical_id: { _is_null: true }, is_partial_book: { _eq: false } } }
+      distinct_on: position
+      order_by: [{ position: asc }, { book: { users_count: desc } }]
+    ) {
+      position
+      book {
+        id
+        title
+        release_year
+        pages
+        image { url }
+        contributions(limit: 1) { author { name } }
+        editions(where: { language: { language: { _eq: "Spanish" } } }, order_by: { users_count: desc }, limit: 1) {
+          title
+          isbn_13
+          pages
+          release_year
+          image { url }
+        }
+      }
+    }
+  }
+}`
+
+type SeriesEntry = { position?: number | null; featured?: boolean | null; series?: { id?: number | null; canonical_id?: number | null } | null }
+type Image = { url?: string | null } | null
+type Edition = { title?: string | null; isbn_13?: string | null; pages?: number | null; release_year?: number | null; image?: Image }
+type VolumeEntry = {
+  position?: number | null
+  book?: {
+    id?: number | null
+    title?: string | null
+    release_year?: number | null
+    pages?: number | null
+    image?: Image
+    contributions?: { author?: { name?: string | null } | null }[] | null
+    editions?: Edition[] | null
+  } | null
+}
+type SearchHit = { document?: { id?: string | number; title?: string; alternative_titles?: string[]; author_names?: string[] } }
+
+/** What the reader has of the series: each volume's place, and the ISBN and title to find it by. */
+export type OwnedVolume = { position: number | null; isbn: string | null; title: string; authors: string[] }
+
+/**
+ * Hardcover's id of the series the reader's volume is in. A work can be in several (a saga and its wider
+ * universe): the one where it has the reader's place wins, then the one Hardcover features.
+ */
+export function pickSeries(entries: readonly SeriesEntry[], position: number | null): number | null {
+  const score = (e: SeriesEntry) => (position !== null && e.position === position ? 2 : 0) + (e.featured ? 1 : 0)
+  const best = [...entries].filter((e) => e.series?.id).sort((a, b) => score(b) - score(a))[0]
+  return best?.series?.canonical_id ?? best?.series?.id ?? null
+}
+
+/** A volume as a book Readium can save: in Spanish when Hardcover has that edition, else as published. */
+export function toVolume(entry: VolumeEntry): { position: number; book: BookInfo } | null {
+  const book = entry.book
+  const position = entry.position
+  // Stories in between (2.5) are not volumes of their own.
+  if (!book?.id || !book.title || typeof position !== 'number' || !Number.isInteger(position) || position < 1) return null
+  const spanish = book.editions?.[0]
+  const author = book.contributions?.[0]?.author?.name
+  return {
+    position,
+    book: {
+      id: `hardcover:${book.id}`,
+      title: spanish?.title || book.title,
+      authors: author ? [author] : [],
+      coverUrl: spanish?.image?.url || book.image?.url || null,
+      publishedYear: spanish?.release_year ?? book.release_year ?? null,
+      pageCount: spanish?.pages ?? book.pages ?? null,
+      // Hardcover's synopsis is in English: the Spanish one is filled in when the book is saved.
+      description: null,
+      isbn: toIsbn13(spanish?.isbn_13 ?? undefined),
+    },
+  }
+}
+
+/** The volumes of a series the reader lacks, by place; only whole-numbered ones count. */
+export function missingFrom(entries: readonly VolumeEntry[], owned: readonly number[], limit: number): MissingVolumes {
+  const missing = entries.flatMap((entry) => toVolume(entry) ?? []).filter((v) => !owned.includes(v.position))
+  return { total: missing.length, volumes: missing.slice(0, limit) }
+}
+
+/** The search hit that is this book: same author, and its title or one of its other titles. */
+export function bookIdFromSearch(hits: readonly SearchHit[], volume: Pick<OwnedVolume, 'title' | 'authors'>): number | null {
+  const title = normalizeTitle(volume.title)
+  const authors = volume.authors.map(normalizeTitle).filter(Boolean)
+  for (const { document: doc } of hits) {
+    if (!doc?.id) continue
+    const titles = [doc.title ?? '', ...(doc.alternative_titles ?? [])].map(normalizeTitle)
+    if (titles.includes(title) && (doc.author_names ?? []).some((a) => authors.includes(normalizeTitle(a)))) return Number(doc.id)
+  }
+  return null
+}
+
+export class HardcoverSeriesError extends Error {
+  override name = 'HardcoverSeriesError'
+}
+
+/** The missing volumes of a series from Hardcover, which knows sagas better than Open Library. */
+export function createHardcoverSeriesClient(fetchFn: FetchLike, tokens: HardcoverTokens) {
+  async function query<T>(token: string, text: string, variables: Record<string, unknown>): Promise<T> {
+    const response = await fetchFn(HARDCOVER, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ query: text, variables }),
+    }).catch((cause: unknown) => {
+      throw new HardcoverSeriesError('Hardcover did not answer', { cause })
+    })
+    if (!response.ok) throw new HardcoverSeriesError('Hardcover did not answer')
+    const body = (await response.json()) as { data?: T; errors?: unknown }
+    // GraphQL reports failures (expired token, missing scope, limits) with a 200 and an errors list.
+    if (body.errors || !body.data) throw new HardcoverSeriesError('Hardcover rejected the series lookup')
+    return body.data
+  }
+
+  async function seriesId(token: string, owned: readonly OwnedVolume[]): Promise<number | null> {
+    const isbns = [...new Set(owned.flatMap((v) => (v.isbn ? [v.isbn] : [])))]
+    if (isbns.length > 0) {
+      const data = await query<{ editions?: { isbn_13?: string | null; book?: { book_series?: SeriesEntry[] } | null }[] }>(token, BY_ISBN, { isbns })
+      for (const edition of data.editions ?? []) {
+        const position = owned.find((v) => v.isbn === edition.isbn_13)?.position ?? null
+        const id = pickSeries(edition.book?.book_series ?? [], position)
+        if (id) return id
+      }
+    }
+    // By title, only the first volume: each search and each book cost a request.
+    const first = owned.find((v) => v.authors.length > 0)
+    if (!first) return null
+    const found = await query<{ search?: { results?: { hits?: SearchHit[] } | null } | null }>(token, SEARCH, {
+      query: `${normalizeTitle(first.title)} ${first.authors[0]}`,
+    })
+    const bookId = bookIdFromSearch(found.search?.results?.hits ?? [], first)
+    if (!bookId) return null
+    const data = await query<{ books?: { book_series?: SeriesEntry[] }[] }>(token, BY_ID, { id: bookId })
+    return pickSeries(data.books?.[0]?.book_series ?? [], first.position)
+  }
+
+  return {
+    /**
+     * The volumes the reader lacks; null when Hardcover is not connected or does not know the series.
+     * Rejects when Hardcover fails, so the answer is not remembered.
+     */
+    async missing(owned: readonly OwnedVolume[], limit: number): Promise<MissingVolumes | null> {
+      const token = await tokens.accessToken()
+      if (!token) return null
+      const id = await seriesId(token, owned)
+      if (!id) return null
+      const data = await query<{ series?: { book_series?: VolumeEntry[] }[] }>(token, VOLUMES, { id })
+      const entries = data.series?.[0]?.book_series ?? []
+      if (entries.length === 0) return null
+      const places = owned.flatMap((v) => (v.position === null ? [] : [v.position]))
+      return missingFrom(entries, places, limit)
+    },
+  }
+}

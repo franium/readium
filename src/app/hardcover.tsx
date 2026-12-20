@@ -9,7 +9,7 @@ export default function HardcoverScreen() {
 
   const connect = () =>
     run('hardcover', async () =>
-      (await connectHardcover()) ? 'Hardcover conectado. Verás sus valoraciones en la búsqueda y en las fichas de los libros.' : null,
+      (await connectHardcover()) ? 'Hardcover conectado. Verás sus valoraciones en la búsqueda y en las fichas, y los libros que te faltan de cada serie.' : null,
     )
 
   const disconnect = () =>
@@ -23,8 +23,8 @@ export default function HardcoverScreen() {
       <Section
         body={
           connected
-            ? 'Conectado. La búsqueda y las fichas de los libros muestran la valoración de la comunidad de Hardcover.'
-            : 'Conecta tu cuenta de Hardcover para ver la valoración de su comunidad en la búsqueda y en las fichas de los libros. Readium no lee tu biblioteca ni cambia nada en tu cuenta.'
+            ? 'Conectado. La búsqueda y las fichas de los libros muestran la valoración de la comunidad de Hardcover, y cada serie los libros que te faltan.'
+            : 'Conecta tu cuenta de Hardcover para ver la valoración de su comunidad en la búsqueda y en las fichas, y los libros que te faltan de cada serie. Readium no lee tu biblioteca ni cambia nada en tu cuenta.'
         }
         busy={busy === 'hardcover' || connected === null}
       >

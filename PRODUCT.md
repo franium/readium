@@ -34,7 +34,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Rate books 1 to 5.
 - Series and topics, found on their own in Open Library, named in Spanish when Wikidata knows how, and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
-- The volumes still missing from a series, on its page, from Open Library.
+- The volumes still missing from a series, on its page, from Hardcover when it is connected, else from Open Library.
 - Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - Quotes of each book, with their page, apart from the private notes.
@@ -50,7 +50,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
 - Tabs: Inicio, Biblioteca, Perfil (all-time reading, yearly goal, reading history and every setting). Finding new books is a full screen opened from the magnifier on Inicio or the "+" on Biblioteca.
 - Theme: follows the system, or fixed to light or dark in Perfil.
-- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional Hardcover connection, only for its community ratings: Readium does not read the user's Hardcover library or progress. Two-way sync is out of scope until there is a real multi-device need.
+- Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder (restore merges, never deletes). Optional Hardcover connection, only for catalogue data (community ratings, and the volumes missing from a series, before Open Library): Readium does not read the user's Hardcover library or progress. Two-way sync is out of scope until there is a real multi-device need.
 
 ## Brand Commitments
 
