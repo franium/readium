@@ -19,7 +19,7 @@ import { QuotesSection } from '@/library/BookQuotes'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { useSharperCover } from '@/library/useSharperCover'
-import { titleInSeries, volumeLabel } from '@/library/series'
+import { seriesId, titleInSeries, volumeLabel } from '@/library/series'
 import { ratingLine } from '@/search/community-rating'
 import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
@@ -160,11 +160,18 @@ export default function BookScreen() {
         <BookHero info={info} scrollY={scrollY} />
         <Animated.View entering={enterUp(120)} style={styles.heroText}>
           {series ? (
-            <View style={[styles.pill, { backgroundColor: theme.secondaryContainer }]}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityHint="Abre la serie, con los tomos que te faltan"
+              onPress={() => router.push({ pathname: '/series/[id]', params: { id: seriesId(series.name) } })}
+              pressedScale={0.96}
+              rippleColor={theme.ripple}
+              style={[styles.pill, { backgroundColor: theme.secondaryContainer }]}
+            >
               <Text variant="labelLarge" color={theme.onSecondaryContainer} style={styles.centerText}>
                 {[series.name, volumeLabel(series)].filter(Boolean).join(' · ')}
               </Text>
-            </View>
+            </PressableScale>
           ) : null}
           <Text variant="headlineSmall" emphasized accessibilityRole="header" style={styles.centerText}>
             {title}
