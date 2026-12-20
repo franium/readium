@@ -14,8 +14,9 @@ export function useMissingCover<T extends BookInfo | undefined>(book: T): T {
   useEffect(() => {
     if (!book || !missing || coverFinder.known(book) !== undefined) return
     let current = true
-    void coverFinder.find(book).then((url) => {
-      if (current && url) refresh((n) => n + 1)
+    // Also when none is found: the search list hides books that end up with no cover.
+    void coverFinder.find(book).then(() => {
+      if (current) refresh((n) => n + 1)
     })
     return () => {
       current = false
@@ -26,4 +27,9 @@ export function useMissingCover<T extends BookInfo | undefined>(book: T): T {
 
   const url = book && missing ? coverFinder.known(book) : null
   return url ? { ...book, coverUrl: url } : book
+}
+
+/** True once it is known that neither the book's source nor Open Library has a cover for it. */
+export function hasNoCover(book: BookInfo): boolean {
+  return book.coverUrl === null && coverFinder.known(book) === null
 }

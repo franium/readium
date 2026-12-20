@@ -9,7 +9,7 @@ import { toIsbn13 } from '@/search/isbn'
 import { averageText, type CommunityRating } from '@/search/community-rating'
 import { useBookSearch } from '@/search/useBookSearch'
 import { useResultRatings } from '@/search/useCommunityRating'
-import { useMissingCover } from '@/search/useMissingCover'
+import { hasNoCover, useMissingCover } from '@/search/useMissingCover'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
@@ -154,6 +154,8 @@ function ResultRow({ result, shelf, rating }: ResultRowProps) {
   const library = useLibrary()
   const showSnackbar = useSnackbar()
   const book = useMissingCover(result)
+  // A book with no cover anywhere is left out; it can still be added by hand.
+  if (hasNoCover(book)) return null
   return (
     <BookRow
       book={book}
