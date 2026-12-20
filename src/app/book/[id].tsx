@@ -25,6 +25,7 @@ import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
 import { useMissingCover } from '@/search/useMissingCover'
 import { needsDetails, useFillMissingDetails } from '@/transfer/fill-details'
+import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
@@ -135,6 +136,16 @@ export default function BookScreen() {
     showSnackbar('Libro eliminado', { label: 'Deshacer', onPress: () => library.restore(removed) })
   }
 
+  const toggleWanted = () => {
+    if (!saved) return
+    const wanted = !saved.wanted
+    library.setWanted(info.id, wanted)
+    showSnackbar(wanted ? 'Añadido a tu lista de deseos' : 'Quitado de tu lista de deseos', {
+      label: 'Deshacer',
+      onPress: () => library.setWanted(info.id, !wanted),
+    })
+  }
+
   const title = titleInSeries(info.title, series)
   const meta = [info.publishedYear, info.pageCount ? `${info.pageCount} páginas` : null].filter(Boolean).join(' · ')
 
@@ -233,6 +244,13 @@ export default function BookScreen() {
               <Description text={info.description} />
             </View>
           ) : null}
+
+          {/* Rarely needed, so it waits at the end instead of beside the title. */}
+          {saved ? (
+            <View style={styles.remove}>
+              <Button label="Eliminar de mi biblioteca" variant="text" icon="delete" onPress={remove} />
+            </View>
+          ) : null}
         </Animated.View>
       </Animated.ScrollView>
       {topBar(
@@ -244,7 +262,16 @@ export default function BookScreen() {
               onPress={() => router.push({ pathname: '/edit-book', params: { id: saved.id } })}
               variant="surface"
             />
-            <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={remove} variant="surface" />
+            {/* A book left unfinished may still carry the mark from Por leer: it can be taken off. */}
+            {saved.shelf === 'want' || (saved.shelf === 'dropped' && saved.wanted) ? (
+              <IconButton
+                icon="redeem"
+                accessibilityLabel={saved.wanted ? 'Quitar de mi lista de deseos' : 'Añadir a mi lista de deseos'}
+                onPress={toggleWanted}
+                variant="surface"
+                color={saved.wanted ? theme.primary : undefined}
+              />
+            ) : null}
           </>
         ) : null,
         title,
@@ -336,6 +363,7 @@ const styles = StyleSheet.create({
   shelf: { gap: spacing.sm },
   rating: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.sm },
   synopsis: { gap: spacing.sm, paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
+  remove: { alignItems: 'center', paddingTop: spacing.lg },
   community: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   description: { gap: spacing.xs },
   more: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },

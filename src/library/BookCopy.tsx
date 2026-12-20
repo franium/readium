@@ -50,14 +50,6 @@ export function CopySection({ book }: { book: Book }) {
               onPress={() => library.setFormat(book.id, book.format === format ? null : format)}
             />
           ))}
-          {/* Reading it or having read it means having had a copy. */}
-          {book.shelf === 'want' || book.shelf === 'dropped' ? (
-            <FilterChip
-              label="Aún no lo tengo"
-              selected={book.wanted === true}
-              onPress={() => library.setWanted(book.id, !book.wanted)}
-            />
-          ) : null}
         </View>
         {loan ? (
           <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
