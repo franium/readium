@@ -6,6 +6,7 @@ import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { Tick } from '@/ui/Tick'
 import { authorsLine, largeCoverUrl, type Book } from './book'
+import { titleInSeries } from './series'
 
 /** Covers per row on a phone; wider screens fit more of about the same size. */
 const MIN_COLUMNS = 3
@@ -54,7 +55,7 @@ export function GridItem({ book, width, byline = false, onLongPress, checked, on
       {byline ? (
         <View>
           <Text variant="labelLarge" numberOfLines={2}>
-            {book.title}
+            {titleInSeries(book.title, book.series)}
           </Text>
           <Text variant="bodySmall" color={theme.onSurfaceVariant} numberOfLines={1}>
             {authorsLine(book.authors)}

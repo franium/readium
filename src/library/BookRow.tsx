@@ -6,10 +6,12 @@ import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
 import { Tick } from '@/ui/Tick'
 import { spacing, useTheme } from '@/ui/theme'
-import { authorsLine, type BookInfo } from './book'
+import { authorsLine, type Book, type BookInfo } from './book'
+import { titleInSeries } from './series'
 
 type Props = {
-  book: BookInfo
+  /** A search result has no series: its title stays whole. */
+  book: BookInfo & Pick<Partial<Book>, 'series'>
   /** Extra line under the authors (progress, shelf). */
   meta?: ReactNode
   /** What `meta` says, for screen readers: the row is read as a single label. */
@@ -41,7 +43,7 @@ export function BookRow({ book, meta, metaLabel, trailing, onLongPress, checked,
         <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={56} />
         <View style={styles.text}>
           <Text variant="titleMedium" numberOfLines={2}>
-            {book.title}
+            {titleInSeries(book.title, book.series)}
           </Text>
           <Text variant="bodyMedium" color={theme.onSurfaceVariant} numberOfLines={1}>
             {authorsLine(book.authors)}

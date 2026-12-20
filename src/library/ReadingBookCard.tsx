@@ -9,6 +9,7 @@ import { radius, spacing, useTheme } from '@/ui/theme'
 import { Tick } from '@/ui/Tick'
 import { useNow } from '@/ui/useNow'
 import { authorsLine, formatRecentDate, largeCoverUrl, type Book } from './book'
+import { titleInSeries } from './series'
 import { BookProgress, PageSheet } from './PageProgress'
 
 type Props = {
@@ -46,7 +47,7 @@ export function ReadingBookCard({ book, highlighted, onLongPress, checked, onTog
         <View style={styles.text}>
           <View style={styles.heading}>
             <Text variant="titleLarge" color={highlighted ? theme.onPrimaryContainer : theme.onSurface} numberOfLines={3} style={styles.title}>
-              {book.title}
+              {titleInSeries(book.title, book.series)}
             </Text>
             {choosing ? (
               <Tick checked={checked} />
