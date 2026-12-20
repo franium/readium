@@ -2,9 +2,9 @@ import type { Book } from '../library/book.ts'
 import type { LibraryStore } from '../library/library-store.ts'
 import { CATALOG_VERSION, type CatalogFacts } from '../library/series.ts'
 
-/** Books the current lookup has not asked about, unless the reader already set both fields. */
+/** Books the current lookup has not asked about, unless the reader already set both fields and the series has its id. */
 export const needsFacts = (book: Book): boolean =>
-  (book.catalogVersion ?? 0) < CATALOG_VERSION && (book.series === undefined || book.topics === undefined)
+  (book.catalogVersion ?? 0) < CATALOG_VERSION && (book.series === undefined || book.topics === undefined || (book.series !== null && !book.series.key))
 
 type Options = {
   fetchFacts: (book: Book) => Promise<CatalogFacts>

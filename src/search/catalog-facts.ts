@@ -45,7 +45,8 @@ const factsOf = (doc: Doc): CatalogFacts => ({ series: seriesOf(doc), topics: to
 const combine = (docs: readonly Doc[]): CatalogFacts => {
   const facts = docs.map(factsOf)
   return {
-    series: facts.find((f) => f.series)?.series ?? null,
+    // One with Open Library's id is worth more: without it, the missing volumes cannot be found.
+    series: facts.find((f) => f.series?.key)?.series ?? facts.find((f) => f.series)?.series ?? null,
     topics: facts.find((f) => f.topics.length > 0)?.topics ?? [],
   }
 }

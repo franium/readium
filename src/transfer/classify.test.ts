@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Book } from '../library/book.ts'
 import { createLibraryStore } from '../library/library-store.ts'
-import { classifyLibrary } from './classify.ts'
+import { classifyLibrary, needsFacts } from './classify.ts'
 
 const port = { loadAll: async () => [], save: async () => {}, saveMany: async () => {}, remove: async () => {} }
 const info = (id: string) => ({ id, title: id, authors: [], coverUrl: null, publishedYear: null, pageCount: null, description: null })
@@ -49,5 +49,12 @@ describe('classifyLibrary', () => {
   })
   it('stops when the app is no longer active', async () => {
     await classifyLibrary(setup('a'), { fetchFacts: async () => assert.fail('asked'), active: () => false })
+  })
+  it("asks about a series without Open Library's id, once", () => {
+    const base = { ...setup('a').getSnapshot()[0]!, topics: [] }
+    assert.equal(needsFacts({ ...base, series: { name: 'S', position: 1 } }), true)
+    assert.equal(needsFacts({ ...base, series: { name: 'S', position: 1, key: 'K' } }), false)
+    assert.equal(needsFacts({ ...base, series: null }), false)
+    assert.equal(needsFacts({ ...base, series: { name: 'S', position: 1 }, catalogVersion: 99 }), false)
   })
 })

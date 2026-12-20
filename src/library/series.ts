@@ -13,7 +13,7 @@ export type Series = {
 export type CatalogFacts = { series: Series | null; topics: Topic[] }
 
 /** Raise it when the lookup improves: books it left without series or topics are asked about again. */
-export const CATALOG_VERSION = 2
+export const CATALOG_VERSION = 3
 
 export const SERIES_NAME_MAX = 80
 
@@ -161,6 +161,14 @@ export function withCatalogFacts(book: Book, facts: CatalogFacts, library: reado
     const numbered = volume && (!facts.series || seriesId(facts.series.name) === seriesId(volume.name)) ? volume : null
     const series = titled ?? numbered ?? facts.series
     if (series) next.series = { name: sibling?.name ?? series.name, position: series.position, ...(key && { key }) }
+  }
+  // A series known without Open Library's id takes it when the catalogue's is the same one: same name, or
+  // same volume (the name is often in another language). The id finds the volumes still missing.
+  const key = facts.series?.key
+  const own = book.series
+  if (own && !own.key && key && facts.series) {
+    const same = seriesId(own.name) === seriesId(facts.series.name) || (own.position !== null && own.position === facts.series.position)
+    if (same) next.series = { ...own, key }
   }
   if (book.topics === undefined && facts.topics.length > 0) next.topics = facts.topics
   return next

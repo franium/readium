@@ -136,6 +136,12 @@ describe('withCatalogFacts', () => {
     const titled = book('a', undefined, { title: 'A (Mi saga, #4)' })
     assert.deepEqual(withCatalogFacts(titled, facts, []).series, { name: 'Mi saga', position: 4, key: 'K' })
   })
+  it("gives a known series Open Library's id when it is the same one", () => {
+    assert.deepEqual(withCatalogFacts(book('a', vol(2, 'Mi saga')), facts, []).series, { name: 'Mi saga', position: 2, key: 'K' })
+    assert.deepEqual(withCatalogFacts(book('a', vol(5, 'The saga')), facts, []).series, { name: 'The saga', position: 5, key: 'K' })
+    assert.deepEqual(withCatalogFacts(book('a', vol(5, 'Otra')), facts, []).series, vol(5, 'Otra'))
+    assert.deepEqual(withCatalogFacts(book('a', vol(2, 'Mi saga', 'J')), facts, []).series, vol(2, 'Mi saga', 'J'))
+  })
   it('makes a series of numbered volumes, unless they are parts of a book that belongs to one', () => {
     const none = { series: null, topics: [] }
     const manga = book('a', undefined, { title: 'Tokyo Ghoul, Tome 2' })
