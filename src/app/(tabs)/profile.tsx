@@ -2,11 +2,12 @@ import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { Linking, Share, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
 import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
 import { isLongLoan, lentBooks } from '@/library/loans'
+import { wishList, wishListText } from '@/library/wish-list'
 import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
 import { useAppearance, useBooks, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
@@ -56,6 +57,7 @@ function ProfileContent() {
   const now = useNow()
   const lentList = useMemo(() => lentBooks(books), [books])
   const lent = lentList.length
+  const wished = useMemo(() => wishList(books).length, [books])
   const longLent = lentList.filter((b) => b.lentTo && isLongLoan(b.lentTo.at, now)).length
   const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
   const hardcover = useHardcoverConnected()
@@ -91,6 +93,14 @@ function ProfileContent() {
               longLent === 0 ? '' : longLent === lent ? ', desde hace tiempo' : `, ${longLent} desde hace tiempo`
             }`}
             onPress={() => router.push('/lent')}
+          />
+        ) : null}
+        {wished > 0 ? (
+          <Row
+            icon="redeem"
+            label="Compartir lista de deseos"
+            detail={wished === 1 ? '1 libro, para quien te pregunte qué regalarte' : `${wished} libros, para quien te pregunte qué regalarte`}
+            onPress={() => void Share.share({ message: wishListText(books) }).catch(() => undefined)}
           />
         ) : null}
         <Row

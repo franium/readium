@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
-import { BackHandler, ScrollView, Share, StyleSheet, View } from 'react-native'
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import {
@@ -22,7 +22,6 @@ import { ReadingBookCard } from '@/library/ReadingBookCard'
 import { useBooks, useLibrary, useLibraryView } from '@/library/LibraryProvider'
 import { librarySelection } from '@/library/selection'
 import { commonTopics, TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
-import { wishListText } from '@/library/wish-list'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog, Dialog } from '@/ui/Dialog'
 import { EmptyState } from '@/ui/EmptyState'
@@ -248,16 +247,6 @@ export default function LibraryScreen() {
                         label="Lista de deseos"
                         selected={wantedOnly}
                         onPress={() => setOnlyWanted(!wantedOnly)}
-                      />
-                    ) : null}
-                    {/* The wish list goes out as text, for whoever asks what to give. */}
-                    {wantedOnly ? (
-                      <FilterChip
-                        role="button"
-                        icon="share"
-                        label="Compartir lista"
-                        selected={false}
-                        onPress={() => void Share.share({ message: wishListText(books) }).catch(() => undefined)}
                       />
                     ) : null}
                     {topics.length > 0 ? (
