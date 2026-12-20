@@ -5,6 +5,8 @@ import { hardcoverSession, useHardcoverConnected } from '@/search/hardcover-auth
 import { createHardcoverSeriesClient, type OwnedVolume } from '@/search/hardcover-series'
 import { getJson } from '@/search/open-library-client'
 import { searchClient } from '@/search/useBookSearch'
+import { Button } from '@/ui/Button'
+import { Dialog, dialogActions } from '@/ui/Dialog'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { useSnackbar } from '@/ui/Snackbar'
@@ -138,6 +140,8 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
   const now = useNow()
   const showSnackbar = useSnackbar()
   const [answer, setAnswer] = useState<Answer | null>(() => read(settings.text(storedAs)))
+  // Where the volumes come from, behind the info button.
+  const [about, setAbout] = useState(false)
   // The latest ones, without asking again because the page drew itself anew.
   const ask = useRef({ fetchMissing, onUnavailable })
   useEffect(() => {
@@ -185,18 +189,30 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
   return (
     <View style={styles.root}>
       <View style={styles.heading}>
-        <Text variant="titleLarge" accessibilityRole="header">
+        <Text variant="titleLarge" accessibilityRole="header" style={styles.flex}>
           {!numbered ? 'Otros de la saga' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
         </Text>
-        <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-          {[
-            total > missing.length ? `Los ${missing.length} primeros, según ${source}.` : `Según ${source}.`,
+        <IconButton icon="info" accessibilityLabel="De dónde salen estos libros" onPress={() => setAbout(true)} />
+      </View>
+      {about ? (
+        <Dialog
+          title="Libros que te faltan"
+          supporting={[
+            `Salen de ${source}.`,
+            total > missing.length ? `Aquí ves los ${missing.length} primeros.` : null,
             upcomingLine(answer?.upcoming ?? 0),
           ]
             .filter(Boolean)
             .join(' ')}
-        </Text>
-      </View>
+          onDismiss={() => setAbout(false)}
+        >
+          {(leave) => (
+            <View style={dialogActions}>
+              <Button label="Entendido" variant="text" onPress={() => leave(() => setAbout(false))} />
+            </View>
+          )}
+        </Dialog>
+      ) : null}
       <View style={styles.rows}>
         {missing.map(({ position, book }) => (
           <BookRow
@@ -228,7 +244,9 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
 
 const styles = StyleSheet.create({
   root: { gap: spacing.sm, paddingTop: spacing.lg },
-  heading: { gap: 2 },
+  // The button brings its own 48dp target: the title keeps its place on the left.
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginRight: -spacing.sm },
+  flex: { flex: 1 },
   // The rows bring their own side padding.
   rows: { marginHorizontal: -spacing.gutter },
 })
