@@ -13,7 +13,7 @@ export type Series = {
 export type CatalogFacts = { series: Series | null; topics: Topic[] }
 
 /** Raise it when the lookup improves: books it left without series or topics are asked about again. */
-export const CATALOG_VERSION = 1
+export const CATALOG_VERSION = 2
 
 export const SERIES_NAME_MAX = 80
 
@@ -33,6 +33,11 @@ export function isSeries(value: unknown): value is Series {
 
 /** Goodreads: "Dune (Dune, #1)". */
 const IN_BRACKETS = /^(.*?)\s*\(([^()#;]+?),?\s*#\s*(\d+(?:\.\d+)?)[^()]*\)\s*$/
+/**
+ * Google Books, often: "El camino de los reyes (El Archivo de las Tormentas 1)". With no "#", the
+ * name must have two words at least and the number two digits at most, so "(Edición 2020)" stays.
+ */
+const IN_BRACKETS_PLAIN = /^(.*?)\s*\((\p{L}[^()#;]*\s[^()#;]*?),?\s+(\d{1,2}(?:\.\d)?)\)\s*$/u
 /** Some Spanish editions: "Tormenta de espadas. Canción de hielo y fuego 3." */
 const AFTER_TITLE = /^(.{4,}?)\. (\p{L}[^.]*\s[^.]*?) (\d{1,2})\.?$/u
 /** Numbered volumes, mostly comics: "Tokyo Ghoul, Vol. 1". */
@@ -40,7 +45,7 @@ const VOLUME = /^(.+?)[\s,–-]+(?:tom[eo]|vol(?:ume|umen)?\.?|volumen)\s*(\d{1,
 
 /** The series a title names next to its own. */
 export function seriesFromTitle(title: string): Series | null {
-  const match = title.trim().match(IN_BRACKETS) ?? title.trim().match(AFTER_TITLE)
+  const match = title.trim().match(IN_BRACKETS) ?? title.trim().match(IN_BRACKETS_PLAIN) ?? title.trim().match(AFTER_TITLE)
   return match?.[2] && match[3] ? { name: match[2].trim(), position: Number(match[3]) } : null
 }
 
@@ -51,7 +56,7 @@ function volumeFromTitle(title: string): Series | null {
 
 /** The title on its own, without the series or the volume number some sources add. */
 export function bareTitle(title: string): string {
-  const own = (title.trim().match(IN_BRACKETS) ?? title.trim().match(AFTER_TITLE))?.[1]?.trim() || title.trim()
+  const own = (title.trim().match(IN_BRACKETS) ?? title.trim().match(IN_BRACKETS_PLAIN) ?? title.trim().match(AFTER_TITLE))?.[1]?.trim() || title.trim()
   return volumeFromTitle(own)?.name ?? own
 }
 

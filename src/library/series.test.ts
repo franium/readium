@@ -42,6 +42,14 @@ describe('seriesFromTitle', () => {
     assert.equal(bareTitle('1984'), '1984')
     assert.equal(bareTitle('Catch 22'), 'Catch 22')
   })
+  it('reads the series Google Books puts in brackets without "#"', () => {
+    const title = 'El camino de los reyes (El Archivo de las Tormentas 1)'
+    assert.deepEqual(seriesFromTitle(title), { name: 'El Archivo de las Tormentas', position: 1 })
+    assert.equal(bareTitle(title), 'El camino de los reyes')
+    assert.deepEqual(seriesFromTitle('Palabras radiantes (El Archivo de las Tormentas, 2.5)'), { name: 'El Archivo de las Tormentas', position: 2.5 })
+    assert.equal(seriesFromTitle('1984 (Edición 2020)'), null)
+    assert.equal(seriesFromTitle('Dune (Dune 1)'), null)
+  })
   it('ignores other brackets', () => {
     assert.equal(seriesFromTitle('Dune (edición ilustrada)'), null)
     assert.equal(seriesFromTitle('Dune'), null)
