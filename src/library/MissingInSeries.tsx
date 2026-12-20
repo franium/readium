@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { fetchMissingVolumes, type MissingVolumes } from '@/search/catalog-facts'
+import { fetchCatalogFacts, fetchMissingVolumes, type MissingVolumes } from '@/search/catalog-facts'
 import { getJson } from '@/search/open-library-client'
 import { searchClient } from '@/search/useBookSearch'
 import { haptic } from '@/ui/haptics'
@@ -20,6 +20,53 @@ const STALE_MS = 30 * 24 * 60 * 60 * 1000
 
 /** What was found, and the volumes that were here then: with others, it is asked again. */
 type Answer = MissingVolumes & { at: number; owned: string }
+
+/** Books asked about Open Library's id of their series this session: the page does not ask again on every visit. */
+const askedForKey = new Set<string>()
+/** A few volumes are enough: they all point to the same series. */
+const KEY_TRIES = 3
+
+/**
+ * What the series page suggests: the missing volumes once Open Library's id of the series is known.
+ * Without it, the page asks for it with its own books instead of waiting for the background lookup;
+ * when Open Library does not know the series, nothing is shown.
+ */
+export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
+  const library = useLibrary()
+  const key = group.key
+  const ids = group.books.map((b) => b.id).join()
+
+  useEffect(() => {
+    if (key) return
+    // Numbered volumes first: their place in the series confirms it is the same one.
+    const candidates = [...group.books]
+      .sort((a, b) => Number(b.series?.position != null) - Number(a.series?.position != null))
+      .filter((b) => !askedForKey.has(b.id))
+      .slice(0, KEY_TRIES)
+    if (candidates.length === 0) return
+    let current = true
+    void (async () => {
+      for (const book of candidates) {
+        if (!current) return
+        try {
+          library.classify(book.id, await fetchCatalogFacts(book, getJson))
+        } catch {
+          // Offline: tried again the next time the page opens.
+          return
+        }
+        askedForKey.add(book.id)
+        if (library.get(book.id)?.series?.key) return
+      }
+    })()
+    return () => {
+      current = false
+    }
+    // The books, not each change to them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ids, library])
+
+  return key ? <MissingInSeries key={key} group={group} seriesKey={key} /> : null
+}
 
 /** The volumes of a series that are not in the library, one tap away from Por leer. Looked up once and remembered. */
 export function MissingInSeries({ group, seriesKey }: { group: SeriesGroup; seriesKey: string }) {
