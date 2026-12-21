@@ -12,6 +12,7 @@ import { SagaNewsCard } from '@/library/SagaNews'
 import { dayKey, monthLead, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
 import { forecastLine } from '@/library/pace'
 import { BookProgress, PageSheet } from '@/library/PageProgress'
+import { ReadingCalendar } from '@/library/ReadingCalendar'
 import { WeekStrip } from '@/library/WeekStrip'
 import { backupReminderDue } from '@/transfer/backup'
 import { Button } from '@/ui/Button'
@@ -369,6 +370,8 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
   const theme = useTheme()
   const { month, pages, previousMonth, previous } = summary
   const { days, streak } = readingWeek(readDays, now)
+  const [monthOpen, setMonthOpen] = useState(false)
+  const toggleDay = (date: number, read: boolean) => setDayRead(dayKey(date), read)
   // Said on the day it is reached, not again the next morning.
   const cheer = days.some((day) => day.when === 'today' && day.read) ? streakCheer(streak) : null
   return (
@@ -377,13 +380,17 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
         <Text variant="titleLarge" accessibilityRole="header">
           Tu {month}
         </Text>
-        {streak > 0 ? (
-          <Text variant="labelLarge" color={theme.accent}>
-            Racha de {plural(streak, 'día', 'días')}
-          </Text>
-        ) : null}
+        <View style={styles.monthTrailing}>
+          {streak > 0 ? (
+            <Text variant="labelLarge" color={theme.accent}>
+              Racha de {plural(streak, 'día', 'días')}
+            </Text>
+          ) : null}
+          <IconButton icon="calendar_month" accessibilityLabel="Ver el mes" onPress={() => setMonthOpen(true)} />
+        </View>
       </View>
-      <WeekStrip days={days} onToggle={(date, read) => setDayRead(dayKey(date), read)} />
+      <WeekStrip days={days} onToggle={toggleDay} onOpenMonth={() => setMonthOpen(true)} />
+      {monthOpen ? <ReadingCalendar readDays={readDays} now={now} onToggle={toggleDay} onDismiss={() => setMonthOpen(false)} /> : null}
       {cheer ? (
         <Animated.View entering={enterUp()}>
           <Text variant="titleLarge" color={theme.accent} accessibilityLiveRegion="polite">
@@ -546,6 +553,8 @@ const styles = StyleSheet.create({
   featureAction: { flex: 1, paddingHorizontal: spacing.sm },
   month: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.lg },
   monthHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.md },
+  // The icon button's 48dp target reaches into the card's margin, so its glyph lines up with the circles.
+  monthTrailing: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, marginVertical: -spacing.md, marginRight: -spacing.md },
   year: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.sm },
   yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },

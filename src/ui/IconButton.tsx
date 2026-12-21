@@ -11,10 +11,11 @@ type Props = {
   variant?: 'standard' | 'soft' | 'tonal' | 'filled' | 'surface'
   filled?: boolean
   color?: string
+  disabled?: boolean
 }
 
 /** M3 icon button, 48dp target, round. */
-export function IconButton({ icon, accessibilityLabel, onPress, variant = 'standard', filled, color }: Props) {
+export function IconButton({ icon, accessibilityLabel, onPress, variant = 'standard', filled, color, disabled }: Props) {
   const theme = useTheme()
   const palette = {
     standard: { bg: 'transparent', fg: theme.onSurfaceVariant, ripple: theme.ripple },
@@ -27,12 +28,14 @@ export function IconButton({ icon, accessibilityLabel, onPress, variant = 'stand
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       haptic
       pressedScale={1}
       pressedRadius={radius.md}
       rippleColor={palette.ripple}
-      style={[styles.button, { backgroundColor: palette.bg }]}
+      style={[styles.button, { backgroundColor: palette.bg }, disabled && styles.disabled]}
     >
       <Icon name={icon} filled={filled} color={color ?? palette.fg} />
     </PressableScale>
@@ -48,4 +51,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  disabled: { opacity: 0.38 },
 })

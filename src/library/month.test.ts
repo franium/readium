@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { moveToShelf, newBook, setCurrentPage, setStartedAt, type Book, type Shelf } from './book.ts'
-import { dayKey, monthLead, monthSummary, readingWeek, streakCheer } from './month.ts'
+import { dayKey, monthLead, monthSummary, readingMonth, readingWeek, streakCheer } from './month.ts'
 
 const at = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime()
 const book = (id: string, shelf: Shelf, extra: Partial<Book> = {}): Book => ({
@@ -126,5 +126,34 @@ describe('streakCheer', () => {
   it('speaks only on the days worth it', () => {
     const spoken = Array.from({ length: 401 }, (_, n) => n).filter((n) => streakCheer(n) !== null)
     assert.deepEqual(spoken, [3, 7, 14, 30, 50, 100, 200, 300, 365, 400])
+  })
+})
+
+describe('readingMonth', () => {
+  // Monday 21 December 2026.
+  const now = at(2026, 12, 21)
+
+  it('lays the month out from Monday, with yesterday in reach', () => {
+    const month = readingMonth(['2026-12-20', '2026-12-01', '2026-11-30'], now)
+    assert.equal(month.title, 'diciembre de 2026')
+    assert.equal(month.weeks.length, 5)
+    // 1 December 2026 is a Tuesday.
+    assert.equal(month.weeks[0]?.[0], null)
+    assert.equal(month.weeks[0]?.[1]?.day, 1)
+    assert.equal(month.weeks[2]?.[6]?.day, 20)
+    assert.deepEqual(
+      [month.weeks[2]?.[6]?.read, month.weeks[2]?.[6]?.when, month.weeks[3]?.[0]?.when, month.weeks[3]?.[1]?.when],
+      [true, 'past', 'today', 'future'],
+    )
+    assert.equal(month.weeks[4]?.[3]?.day, 31)
+    assert.equal(month.weeks[4]?.at(-1), null)
+    assert.equal(month.read, 2)
+  })
+
+  it('goes back to the months before, across the year', () => {
+    const month = readingMonth(['2026-11-30'], at(2027, 1, 5), -2)
+    assert.equal(month.title, 'noviembre de 2026')
+    assert.equal(month.read, 1)
+    assert.ok(month.weeks.flat().every((day) => day === null || day.when === 'past'))
   })
 })

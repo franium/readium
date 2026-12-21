@@ -110,6 +110,41 @@ export function readingWeek(readDays: readonly string[], now: number): ReadingWe
   return { days, streak }
 }
 
+export type ReadingDay = { date: number; day: number; read: boolean; when: 'past' | 'today' | 'future' }
+
+export type ReadingMonth = {
+  /** "diciembre de 2026" */
+  title: string
+  /** Weeks from Monday to Sunday; the days outside the month are null. */
+  weeks: (ReadingDay | null)[][]
+  /** Days marked as read in the month. */
+  read: number
+}
+
+const MONTH_TITLE = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
+
+/** The month `offset` months away from that of `now` (0 is this one, -1 the one before), a row a week. */
+export function readingMonth(readDays: readonly string[], now: number, offset = 0): ReadingMonth {
+  const read = new Set(readDays)
+  const today = new Date(now)
+  const todayKey = dayKey(now)
+  const first = new Date(today.getFullYear(), today.getMonth() + offset, 1, 12)
+  const year = first.getFullYear()
+  const month = first.getMonth()
+  const length = new Date(year, month + 1, 0).getDate()
+  const cells: (ReadingDay | null)[] = Array.from({ length: (first.getDay() + 6) % 7 }, () => null)
+  for (let day = 1; day <= length; day += 1) {
+    // Noon, so a change of hour never moves the day.
+    const date = new Date(year, month, day, 12).getTime()
+    const key = dayKey(date)
+    const when = key === todayKey ? ('today' as const) : key < todayKey ? ('past' as const) : ('future' as const)
+    cells.push({ date, day, read: read.has(key), when })
+  }
+  while (cells.length % 7 !== 0) cells.push(null)
+  const weeks = Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7))
+  return { title: MONTH_TITLE.format(first), weeks, read: cells.filter((cell) => cell?.read).length }
+}
+
 const CHEERS: Record<number, string> = {
   3: 'Tres días seguidos. Así empieza un hábito.',
   7: 'Una semana entera leyendo.',

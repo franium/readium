@@ -14,10 +14,12 @@ type Props = {
   days: ReadingWeek['days']
   /** Marks a day as read, or takes the mark back. */
   onToggle: (date: number, read: boolean) => void
+  /** Opens the whole month, for the days before this week. */
+  onOpenMonth?: () => void
 }
 
-/** The week, a circle a day: tap one to mark it as read. Today stands out until it is marked; days to come wait, filled in softly. */
-export function WeekStrip({ days, onToggle }: Props) {
+/** The week, a circle a day: tap one to mark it as read, hold one to see the month. Today stands out until it is marked; days to come wait, filled in softly. */
+export function WeekStrip({ days, onToggle, onOpenMonth }: Props) {
   const theme = useTheme()
   const today = days.find((day) => day.when === 'today')
   const toggle = ({ date, read }: ReadingWeek['days'][number]) => {
@@ -39,6 +41,9 @@ export function WeekStrip({ days, onToggle }: Props) {
               accessibilityState={{ checked: day.read, disabled: future }}
               disabled={future}
               onPress={() => toggle(day)}
+              onLongPress={onOpenMonth}
+              accessibilityActions={onOpenMonth ? [{ name: 'longpress', label: 'Ver el mes' }] : undefined}
+              onAccessibilityAction={onOpenMonth}
               pressedScale={0.9}
               style={styles.day}
             >
