@@ -376,16 +376,18 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
   const cheer = days.some((day) => day.when === 'today' && day.read) ? streakCheer(streak) : null
   return (
     <View style={[styles.month, { backgroundColor: theme.surfaceContainerLow }]}>
-      <View style={styles.monthHeader}>
-        <Text variant="titleLarge" accessibilityRole="header">
-          Tu {month}
-        </Text>
-        <View style={styles.monthTrailing}>
+      <View style={styles.monthTop}>
+        <View style={styles.monthHeader}>
+          <Text variant="titleLarge" accessibilityRole="header">
+            Tu {month}
+          </Text>
           {streak > 0 ? (
             <Text variant="labelLarge" color={theme.accent}>
               Racha de {plural(streak, 'día', 'días')}
             </Text>
           ) : null}
+        </View>
+        <View style={styles.monthAction}>
           <IconButton icon="calendar_month" accessibilityLabel="Ver el mes" onPress={() => setMonthOpen(true)} />
         </View>
       </View>
@@ -552,9 +554,11 @@ const styles = StyleSheet.create({
   featureActions: { flexDirection: 'row', gap: spacing.sm },
   featureAction: { flex: 1, paddingHorizontal: spacing.sm },
   month: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.lg },
-  monthHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.md },
-  // The icon button's 48dp target reaches into the card's margin, so its glyph lines up with the circles.
-  monthTrailing: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, marginVertical: -spacing.md, marginRight: -spacing.md },
+  // The calendar keeps the top right corner; title and streak share the rest, the streak wrapping below when short of room.
+  monthTop: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
+  monthHeader: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.md },
+  // The 48dp target reaches into the card's margin, so the glyph sits at the corner without pushing the title down.
+  monthAction: { marginTop: -spacing.sm, marginRight: -spacing.md, marginBottom: -spacing.md },
   year: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.sm },
   yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },
