@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
-import { Button } from '@/ui/Button'
-import { DialogFrame, dialogActions } from '@/ui/Dialog'
+import { DialogFrame } from '@/ui/Dialog'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterFromSide } from '@/ui/motion'
@@ -17,7 +16,6 @@ const DAY_NAME = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numer
 const SWIPE_SLOP = 16
 const SWIPE_DISTANCE = 64
 const SWIPE_VELOCITY = 500
-const CELL = 40
 
 type Props = {
   readDays: readonly string[]
@@ -27,8 +25,8 @@ type Props = {
 }
 
 /**
- * The month of reading days, after the Android 16 date picker: arrows or a swipe move between months,
- * a tap marks a day or takes the mark back. Days in a row join into one band, as a range would.
+ * The month of reading days, in a sheet from the bottom: arrows or a swipe move between months,
+ * a tap marks a day or takes the mark back. The circles are those of the week strip, with the day's number.
  */
 export function ReadingCalendar({ readDays, now, onToggle, onDismiss }: Props) {
   const theme = useTheme()
@@ -59,22 +57,18 @@ export function ReadingCalendar({ readDays, now, onToggle, onDismiss }: Props) {
   }
 
   return (
-    <DialogFrame onDismiss={onDismiss}>
-      {(leave) => (
+    <DialogFrame onDismiss={onDismiss} color={theme.surfaceContainerLow} placement="sheet">
+      {() => (
         <>
-          <View style={styles.header}>
-            <Text variant="labelLarge" color={theme.onSurfaceVariant}>
-              Días de lectura
-            </Text>
-            <Text variant="headlineSmall" accessibilityLiveRegion="polite">
-              {month.read === 0 ? 'Ningún día leído' : month.read === 1 ? '1 día leído' : `${month.read} días leídos`}
-            </Text>
-          </View>
-          <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
           <View style={styles.nav}>
-            <Text variant="titleSmall" color={theme.onSurfaceVariant} style={styles.title} accessibilityRole="header">
-              {month.title.charAt(0).toUpperCase() + month.title.slice(1)}
-            </Text>
+            <View style={styles.title}>
+              <Text variant="titleLarge" accessibilityRole="header">
+                {month.title.charAt(0).toUpperCase() + month.title.slice(1)}
+              </Text>
+              <Text variant="labelLarge" color={theme.accent} accessibilityLiveRegion="polite">
+                {month.read === 0 ? 'Ningún día leído' : month.read === 1 ? '1 día leído' : `${month.read} días leídos`}
+              </Text>
+            </View>
             <IconButton icon="chevron_left" accessibilityLabel="Mes anterior" onPress={() => go(-1)} />
             <IconButton icon="chevron_right" accessibilityLabel="Mes siguiente" onPress={() => go(1)} disabled={!canGoForward} />
           </View>
@@ -94,35 +88,24 @@ export function ReadingCalendar({ readDays, now, onToggle, onDismiss }: Props) {
                   <View key={row} style={styles.row}>
                     {week.map((day, column) => {
                       if (!day) return <View key={column} style={styles.cell} />
-                      const joinsBefore = day.read && week[column - 1]?.read === true
-                      const joinsAfter = day.read && week[column + 1]?.read === true
-                      return (
-                        <View key={column} style={styles.cell}>
-                          {joinsBefore ? <View style={[styles.band, styles.bandBefore, { backgroundColor: theme.primaryContainer }]} /> : null}
-                          {joinsAfter ? <View style={[styles.band, styles.bandAfter, { backgroundColor: theme.primaryContainer }]} /> : null}
-                          <DayCell day={day} onPress={() => toggle(day)} />
-                        </View>
-                      )
+                      return <DayCell key={column} day={day} onPress={() => toggle(day)} />
                     })}
                   </View>
                 ))}
               </Animated.View>
             </View>
           </GestureDetector>
-          <View style={dialogActions}>
-            <Button label="Listo" variant="text" onPress={() => leave(onDismiss)} />
-          </View>
         </>
       )}
     </DialogFrame>
   )
 }
 
+/** A day as the week strip draws it: read in the container colour, today in primary, days to come filled in softly. */
 function DayCell({ day, onPress }: { day: ReadingDay; onPress: () => void }) {
   const theme = useTheme()
   const isToday = day.when === 'today'
   const future = day.when === 'future'
-  const color = day.read ? theme.onPrimary : isToday ? theme.primary : theme.onSurface
   return (
     <PressableScale
       accessibilityRole="checkbox"
@@ -130,35 +113,40 @@ function DayCell({ day, onPress }: { day: ReadingDay; onPress: () => void }) {
       accessibilityState={{ checked: day.read, disabled: future }}
       disabled={future}
       onPress={onPress}
-      pressedScale={0.88}
-      rippleColor={theme.ripple}
-      style={[
-        styles.day,
-        day.read && { backgroundColor: theme.primary },
-        isToday && !day.read && { borderWidth: 1, borderColor: theme.primary },
-        future && styles.future,
-      ]}
+      pressedScale={0.9}
+      style={styles.cell}
     >
-      <Text variant="bodyLarge" color={color} emphasized={isToday || day.read}>
-        {day.day}
-      </Text>
+      <View
+        style={[
+          styles.circle,
+          day.read
+            ? { backgroundColor: theme.primaryContainer, borderColor: theme.primaryContainer }
+            : isToday
+              ? { backgroundColor: theme.primary, borderColor: theme.primary }
+              : future
+                ? { backgroundColor: theme.surfaceContainerHigh, borderColor: theme.surfaceContainerHigh }
+                : { borderColor: theme.outline },
+        ]}
+      >
+        <Text
+          variant="labelMedium"
+          emphasized={isToday || day.read}
+          color={day.read ? theme.onPrimaryContainer : isToday ? theme.onPrimary : theme.onSurfaceVariant}
+        >
+          {day.day}
+        </Text>
+      </View>
     </PressableScale>
   )
 }
 
 const styles = StyleSheet.create({
-  header: { gap: spacing.xs },
-  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: -spacing.xl },
-  nav: { flexDirection: 'row', alignItems: 'center', marginVertical: -spacing.sm, marginRight: -spacing.md },
+  nav: { flexDirection: 'row', alignItems: 'center', marginRight: -spacing.md },
   title: { flex: 1 },
   grid: { gap: spacing.xs, marginHorizontal: -spacing.sm },
   weeks: { gap: spacing.xs },
   row: { flexDirection: 'row' },
-  // A seventh each; at least 40dp, and the row grows with the dialog.
-  cell: { flex: 1, height: CELL + spacing.sm, alignItems: 'center', justifyContent: 'center' },
-  band: { position: 'absolute', top: spacing.xs, bottom: spacing.xs },
-  bandBefore: { left: 0, right: '50%' },
-  bandAfter: { left: '50%', right: 0 },
-  day: { width: CELL, height: CELL, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  future: { opacity: 0.38 },
+  // A seventh each and 48dp high: the whole cell takes the tap, as in the week strip.
+  cell: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 32, height: 32, borderRadius: radius.full, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 })
