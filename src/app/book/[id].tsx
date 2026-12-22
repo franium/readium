@@ -15,6 +15,7 @@ import { SeriesSection, TopicsSection } from '@/library/BookClassification'
 import { CollectionsSection } from '@/library/BookCollections'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { CopySection } from '@/library/BookCopy'
+import { FinishedWhen } from '@/library/FinishedWhen'
 import { QuotesSection } from '@/library/BookQuotes'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
@@ -29,6 +30,7 @@ import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
+import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
 import { PageNavigationBar } from '@/ui/NavigationBar'
@@ -65,6 +67,8 @@ export default function BookScreen() {
     router.replace({ pathname: '/book/[id]', params: { id: duplicateId } })
     showSnackbar(`Ya lo tienes en ${SHELF_LABEL[duplicateShelf]}`)
   }, [duplicateId, duplicateShelf, router, showSnackbar])
+
+  const [askingWhen, setAskingWhen] = useState(false)
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'))
   const scrollY = useSharedValue(0)
@@ -121,6 +125,17 @@ export default function BookScreen() {
       library.add(info, shelf)
       showSnackbar(`Añadido a ${SHELF_LABEL[shelf]}`)
     }
+  }
+
+  const finishedIn = (year: number | null) => {
+    haptic.confirm()
+    setAskingWhen(false)
+    if (!saved) library.add(info, 'read')
+    const before = library.finishIn(info.id, year)
+    showSnackbar(
+      year === null ? 'En Leídos, sin fecha' : `En Leídos, terminado en ${year}`,
+      saved && before ? { label: 'Deshacer', onPress: () => library.restore(before) } : undefined,
+    )
   }
 
   const setRating = (rating: number | null) => {
@@ -210,7 +225,11 @@ export default function BookScreen() {
               accessibilityLabel="Estante"
               value={saved?.shelf ?? null}
               onChange={setShelf}
-              options={SHELF_STEPS.map((value) => ({ value, label: SHELF_LABEL[value] }))}
+              options={SHELF_STEPS.map((value) => ({
+                value,
+                label: SHELF_LABEL[value],
+                ...(value === 'read' && { more: { label: 'Elegir el año o dejarlo sin fecha', onPress: () => setAskingWhen(true) } }),
+              }))}
             />
           </View>
 
@@ -285,6 +304,7 @@ export default function BookScreen() {
         title,
       )}
       <PageNavigationBar active="library" />
+      {askingWhen ? <FinishedWhen onChoose={finishedIn} onDismiss={() => setAskingWhen(false)} /> : null}
     </View>
   )
 }

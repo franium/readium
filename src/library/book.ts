@@ -219,6 +219,18 @@ export function markAsRead(book: Book, year: number | null, now: number): Book {
   return year !== null && canFinishInYear(undated, year) ? setFinishedYear(undated, year, now) : undated
 }
 
+/**
+ * Puts a book in Leídos, finished some time in `year` or nobody remembers when (null), whatever date it
+ * had: the reader is saying it now. A start date after that year is wrong then, so it goes.
+ */
+export function finishedIn(book: Book, year: number | null, now: number): Book {
+  const { finishedYearOnly: _yearOnly, ...read } = moveToShelf(book, 'read', now)
+  const undated: Book = { ...read, finishedAt: null, updatedAt: now }
+  if (year === null) return undated
+  const startsLater = undated.startedAt !== null && new Date(undated.startedAt).getFullYear() > year
+  return setFinishedYear(startsLater ? { ...undated, startedAt: null } : undated, year, now)
+}
+
 /** The latest start date a book accepts: its finish day, or the end of the year when only that is known. */
 export function lastStartDate(book: Pick<Book, 'finishedAt' | 'finishedYearOnly'>, now: number): number {
   if (book.finishedAt === null) return now

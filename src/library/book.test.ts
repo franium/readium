@@ -4,6 +4,7 @@ import { formatDateTime } from './book.ts'
 import {
   booksOnShelf,
   canFinishInYear,
+  finishedIn,
   findDuplicate,
   finishDates,
   filterBooks,
@@ -600,6 +601,33 @@ describe('canFinishInYear', () => {
     assert.equal(canFinishInYear(book('a', 'read', { ...undated, startedAt: T0 }), 2025), false)
     assert.equal(canFinishInYear(book('a', 'read', { finishedAt: T1 }), 2026), false)
     assert.equal(canFinishInYear(book('a', 'want', undated), 2026), false)
+  })
+})
+
+describe('finishedIn', () => {
+  const now = new Date(2026, 11, 22, 10).getTime()
+  const spring = new Date(2026, 4, 2, 12).getTime()
+
+  it('moves a book to Leídos with only its year, or without a date', () => {
+    const last = finishedIn(book('a', 'want', { startedAt: null, finishedAt: null }), 2025, now)
+    assert.deepEqual([last.shelf, formatFinishDate(last)], ['read', '2025'])
+    const some = finishedIn(book('a', 'want', { startedAt: null, finishedAt: null }), null, now)
+    assert.deepEqual([some.shelf, some.finishedAt], ['read', null])
+  })
+  it('corrects the date of one already read, without adding a reading', () => {
+    const today = book('a', 'read', { startedAt: null, finishedAt: now })
+    const last = finishedIn(today, 2025, now)
+    assert.equal(formatFinishDate(last), '2025')
+    const some = finishedIn(last, null, now)
+    assert.equal(some.finishedAt, null)
+    assert.equal('finishedYearOnly' in some, false)
+    assert.deepEqual([last.pastReads, some.pastReads], [[], []])
+  })
+  it('drops a start date later than that year, and keeps the others', () => {
+    const reading = book('a', 'reading', { startedAt: spring, finishedAt: null })
+    assert.equal(finishedIn(reading, 2025, now).startedAt, null)
+    assert.equal(finishedIn(reading, 2026, now).startedAt, spring)
+    assert.equal(finishedIn(reading, null, now).startedAt, spring)
   })
 })
 

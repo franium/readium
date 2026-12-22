@@ -11,6 +11,8 @@ export type ButtonGroupOption<T extends string> = {
   /** What a screen reader says, when the label alone does not tell. */
   accessibilityLabel?: string
   count?: number
+  /** Another way to choose it: holding it, or tapping it once chosen. The label says what it does. */
+  more?: { label: string; onPress: () => void }
 }
 
 type Props<T extends string> = {
@@ -34,6 +36,9 @@ export function ButtonGroup<T extends string>({ options, value, onChange, access
             if (option.value !== value) {
               haptic.tick()
               onChange(option.value)
+            } else if (option.more) {
+              haptic.tick()
+              option.more.onPress()
             }
           }}
         />
@@ -57,6 +62,11 @@ function Segment<T extends string>({
     opacity: Math.min(1, Math.max(0, progress.value)),
     transform: [{ scaleX: 0.8 + 0.2 * progress.value }],
   }))
+  const more = option.more
+  const showMore = more && (() => {
+    haptic.confirm()
+    more.onPress()
+  })
   const fg = selected ? theme.onPrimary : theme.onSurfaceVariant
 
   return (
@@ -67,6 +77,9 @@ function Segment<T extends string>({
         accessibilityState={{ selected }}
         accessibilityLabel={option.accessibilityLabel ?? (option.count === undefined ? option.label : `${option.label}, ${option.count}`)}
         onPress={onPress}
+        onLongPress={showMore}
+        accessibilityActions={more ? [{ name: 'longpress', label: more.label }] : undefined}
+        onAccessibilityAction={showMore}
         pressedScale={0.94}
         rippleColor={theme.ripple}
         style={styles.pressable}

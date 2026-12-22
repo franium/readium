@@ -1,5 +1,6 @@
 import {
   canFinishInYear,
+  finishedIn,
   markAsRead,
   moveToShelf,
   newBook,
@@ -172,6 +173,12 @@ export function createLibraryStore(
       })
       putMany(changes.map(({ after }) => after))
       return changes.map(({ before }) => before)
+    },
+    /** Puts a book in Leídos, finished in `year` or some day (null), over the date it had. Returns it as it was, for undo. */
+    finishIn(id: string, year: number | null): Book | undefined {
+      const before = books.get(id)
+      update(id, (book) => finishedIn(book, year, clock()))
+      return before
     },
     /** Chooses a waiting book as the next one to read; false takes it back. */
     setNextUp(id: string, chosen: boolean) {
