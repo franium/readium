@@ -215,6 +215,16 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
         <Text variant="titleLarge" accessibilityRole="header" style={styles.flex}>
           {!numbered ? 'Otros de la serie' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
         </Text>
+        {missing.length > 1 ? (
+          <Button
+            label={adding ? 'Añadiendo…' : 'Añadir todos'}
+            accessibilityHint="Añade a Por leer todos los libros que te faltan"
+            variant="text"
+            size="small"
+            onPress={() => void addAll()}
+            style={styles.addAll}
+          />
+        ) : null}
         <IconButton icon="info" accessibilityLabel="De dónde salen estos libros" onPress={() => setAbout(true)} />
       </View>
       {about ? (
@@ -261,14 +271,6 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
           />
         ))}
       </View>
-      {missing.length > 1 ? (
-        <Button
-          label={adding ? 'Añadiendo…' : numbered ? `Añadir los ${total} a Por leer` : 'Añadir todos a Por leer'}
-          variant="tonal"
-          icon="bookmark_add"
-          onPress={() => void addAll()}
-        />
-      ) : null}
     </View>
   )
 }
@@ -278,6 +280,8 @@ const styles = StyleSheet.create({
   // The button brings its own 48dp target: the title keeps its place on the left.
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginRight: -spacing.sm },
   flex: { flex: 1 },
+  // Tight, so the title keeps to one line on most phones.
+  addAll: { paddingHorizontal: spacing.sm },
   // The rows bring their own side padding.
   rows: { marginHorizontal: -spacing.gutter },
 })
