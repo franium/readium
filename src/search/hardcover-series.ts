@@ -1,4 +1,5 @@
 import type { BookInfo } from '../library/book.ts'
+import type { Series } from '../library/series.ts'
 import type { MissingVolumes } from './catalog-facts.ts'
 import { normalizeTitle, type HardcoverTokens } from './community-rating.ts'
 import { toIsbn13 } from './isbn.ts'
@@ -9,11 +10,11 @@ type FetchLike = (url: string, init?: FetchInit) => Promise<{ ok: boolean; json:
 const HARDCOVER = 'https://api.hardcover.app/v1/graphql'
 
 // Each query has one top-level field: each one costs a token of the user's Hardcover limit.
-const SERIES_FIELDS = `book_series(where: { compilation: { _eq: false } }) { position featured series { id canonical_id } }`
+const SERIES_FIELDS = `book_series(where: { compilation: { _eq: false } }) { position featured series { id canonical_id name } }`
 
 /** The series of the reader's own editions, every ISBN of the series in one request. */
 const BY_ISBN = `query SeriesByIsbn($isbns: [String!]!) {
-  editions(where: { isbn_13: { _in: $isbns } }, limit: 20) { isbn_13 book { ${SERIES_FIELDS} } }
+  editions(where: { isbn_13: { _in: $isbns } }, limit: 20) { isbn_13 book { title ${SERIES_FIELDS} } }
 }`
 
 /** Translations without a known ISBN: the work, searched by title and author. */
@@ -22,7 +23,7 @@ const SEARCH = `query SeriesBySearch($query: String!) {
 }`
 
 const BY_ID = `query SeriesOfBook($id: Int!) {
-  books(where: { id: { _eq: $id } }, limit: 1) { ${SERIES_FIELDS} }
+  books(where: { id: { _eq: $id } }, limit: 1) { title ${SERIES_FIELDS} }
 }`
 
 /**
@@ -58,7 +59,8 @@ const VOLUMES = `query SeriesVolumes($id: Int!) {
   }
 }`
 
-type SeriesEntry = { position?: number | null; featured?: boolean | null; series?: { id?: number | null; canonical_id?: number | null } | null }
+type SeriesEntry = { position?: number | null; featured?: boolean | null; series?: { id?: number | null; canonical_id?: number | null; name?: string | null } | null }
+type Work = { title?: string | null; book_series?: SeriesEntry[] }
 type Image = { url?: string | null } | null
 type Edition = {
   title?: string | null
@@ -88,13 +90,21 @@ type SearchHit = { document?: { id?: string | number; title?: string; alternativ
 /** What the reader has of the series: each volume's place, and the ISBN and title to find it by. */
 export type OwnedVolume = { position: number | null; isbn: string | null; title: string; authors: string[] }
 
+/** What Hardcover says of a book: the work's own title, usually the original one, and its series. */
+export type HardcoverWork = { title: string | null; series: Series | null }
+
 /**
- * Hardcover's id of the series the reader's volume is in. A work can be in several (a saga and its wider
+ * The series the reader's volume is in. A work can be in several (a saga and its wider
  * universe): the one where it has the reader's place wins, then the one Hardcover features.
  */
-export function pickSeries(entries: readonly SeriesEntry[], position: number | null): number | null {
+function pickEntry(entries: readonly SeriesEntry[], position: number | null): SeriesEntry | undefined {
   const score = (e: SeriesEntry) => (position !== null && e.position === position ? 2 : 0) + (e.featured ? 1 : 0)
-  const best = [...entries].filter((e) => e.series?.id).sort((a, b) => score(b) - score(a))[0]
+  return [...entries].filter((e) => e.series?.id).sort((a, b) => score(b) - score(a))[0]
+}
+
+/** Hardcover's id of that series. */
+export function pickSeries(entries: readonly SeriesEntry[], position: number | null): number | null {
+  const best = pickEntry(entries, position)
   return best?.series?.canonical_id ?? best?.series?.id ?? null
 }
 
@@ -170,7 +180,7 @@ export function createHardcoverSeriesClient(fetchFn: FetchLike, tokens: Hardcove
   async function seriesId(token: string, owned: readonly OwnedVolume[]): Promise<number | null> {
     const isbns = [...new Set(owned.flatMap((v) => (v.isbn ? [v.isbn] : [])))]
     if (isbns.length > 0) {
-      const data = await query<{ editions?: { isbn_13?: string | null; book?: { book_series?: SeriesEntry[] } | null }[] }>(token, BY_ISBN, { isbns })
+      const data = await query<{ editions?: { isbn_13?: string | null; book?: Work | null }[] }>(token, BY_ISBN, { isbns })
       for (const edition of data.editions ?? []) {
         const position = owned.find((v) => v.isbn === edition.isbn_13)?.position ?? null
         const id = pickSeries(edition.book?.book_series ?? [], position)
@@ -180,16 +190,36 @@ export function createHardcoverSeriesClient(fetchFn: FetchLike, tokens: Hardcove
     // By title, only the first volume: each search and each book cost a request.
     const first = owned.find((v) => v.authors.length > 0)
     if (!first) return null
+    return pickSeries((await workByTitle(token, first))?.book_series ?? [], first.position)
+  }
+
+  async function workByTitle(token: string, volume: Pick<OwnedVolume, 'title' | 'authors'>): Promise<Work | null> {
     const found = await query<{ search?: { results?: { hits?: SearchHit[] } | null } | null }>(token, SEARCH, {
-      query: `${normalizeTitle(first.title)} ${first.authors[0]}`,
+      query: `${normalizeTitle(volume.title)} ${volume.authors[0]}`,
     })
-    const bookId = bookIdFromSearch(found.search?.results?.hits ?? [], first)
+    const bookId = bookIdFromSearch(found.search?.results?.hits ?? [], volume)
     if (!bookId) return null
-    const data = await query<{ books?: { book_series?: SeriesEntry[] }[] }>(token, BY_ID, { id: bookId })
-    return pickSeries(data.books?.[0]?.book_series ?? [], first.position)
+    const data = await query<{ books?: Work[] }>(token, BY_ID, { id: bookId })
+    return data.books?.[0] ?? null
   }
 
   return {
+    /**
+     * The work a book is an edition of, by ISBN or else by title and author; Hardcover knows works by their
+     * translated titles too. Null when it is not connected or does not know the book; rejects when it fails.
+     */
+    async work({ position, isbn, title, authors }: OwnedVolume): Promise<HardcoverWork | null> {
+      const token = await tokens.accessToken()
+      if (!token) return null
+      const byIsbn = isbn ? (await query<{ editions?: { book?: Work | null }[] }>(token, BY_ISBN, { isbns: [isbn] })).editions?.[0]?.book : null
+      // A translation is sometimes a work of its own there, without the series: then the title may find the real one.
+      const byTitle = !byIsbn?.book_series?.length && authors.length > 0 ? await workByTitle(token, { title, authors }) : null
+      const work = byTitle ?? byIsbn
+      if (!work) return null
+      const entry = pickEntry(work.book_series ?? [], position)
+      const name = entry?.series?.name?.trim()
+      return { title: work.title?.trim() || null, series: name ? { name, position: entry?.position ?? null } : null }
+    },
     /**
      * The volumes the reader lacks; null when Hardcover is not connected or does not know the series.
      * Rejects when Hardcover fails, so the answer is not remembered.

@@ -22,8 +22,10 @@ export async function classifyLibrary(
   library: Pick<LibraryStore, 'getSnapshot' | 'classify'>,
   { fetchFacts, delayMs = 1500, active = () => true }: Options,
 ): Promise<void> {
+  // Answered in part: they still need facts, but not in this run.
+  const partial = new Set<string>()
   for (;;) {
-    const book = library.getSnapshot().find(needsFacts)
+    const book = library.getSnapshot().find((b) => needsFacts(b) && !partial.has(b.id))
     if (!book || !active()) return
     let facts: CatalogFacts
     try {
@@ -31,6 +33,7 @@ export async function classifyLibrary(
     } catch {
       return
     }
+    if (facts.partial) partial.add(book.id)
     library.classify(book.id, facts)
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs))
   }

@@ -10,10 +10,15 @@ export type Series = {
 }
 
 /** What a catalogue says about a book; `null` and `[]` mean it does not say. */
-export type CatalogFacts = { series: Series | null; topics: Topic[] }
+export type CatalogFacts = {
+  series: Series | null
+  topics: Topic[]
+  /** A source did not answer: what is here counts, but the book is asked about again another time. */
+  partial?: true
+}
 
 /** Raise it when the lookup improves: books it left without series or topics are asked about again. */
-export const CATALOG_VERSION = 3
+export const CATALOG_VERSION = 4
 
 export const SERIES_NAME_MAX = 80
 
@@ -151,7 +156,7 @@ export function seriesProgress(books: readonly Book[], now: number): SeriesProgr
  * comes from the rest of the series in the library, else from the title, else from the catalogue.
  */
 export function withCatalogFacts(book: Book, facts: CatalogFacts, library: readonly Book[]): Book {
-  const next: Book = { ...book, catalogVersion: CATALOG_VERSION }
+  const next: Book = facts.partial ? { ...book } : { ...book, catalogVersion: CATALOG_VERSION }
   if (book.series === undefined) {
     const titled = seriesFromTitle(book.title)
     const key = facts.series?.key

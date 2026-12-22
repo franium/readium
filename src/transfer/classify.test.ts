@@ -47,6 +47,15 @@ describe('classifyLibrary', () => {
     await classifyLibrary(library, { fetchFacts: async ({ id }) => (asked.push(id), nothing), delayMs: 0 })
     assert.deepEqual(asked, ['a', 'a', 'b'])
   })
+  it('goes on after a partial answer, and asks again in the next run', async () => {
+    const library = setup('a', 'b')
+    const asked: string[] = []
+    const run = (partial: boolean) =>
+      classifyLibrary(library, { fetchFacts: async ({ id }) => (asked.push(id), { ...nothing, ...(partial && id === 'a' && { partial: true as const }) }), delayMs: 0 })
+    await run(true)
+    await run(false)
+    assert.deepEqual(asked, ['a', 'b', 'a'])
+  })
   it('stops when the app is no longer active', async () => {
     await classifyLibrary(setup('a'), { fetchFacts: async () => assert.fail('asked'), active: () => false })
   })

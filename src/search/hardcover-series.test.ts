@@ -110,6 +110,18 @@ describe('createHardcoverSeriesClient', () => {
     assert.equal(found?.total, 1)
     assert.deepEqual(queries, ['query SeriesBySearch', 'query SeriesOfBook', 'query SeriesVolumes'])
   })
+  it('gives the original title and the series of a translation', async () => {
+    const mistborn = { title: 'The Final Empire', book_series: [{ position: 1, series: { id: 1, name: 'Mistborn' } }] }
+    const expected = { title: 'The Final Empire', series: { name: 'Mistborn', position: 1 } }
+    const book = owned(null, '978', 'El imperio final')
+    const byIsbn = fake([{ editions: [{ book: mistborn }] }])
+    assert.deepEqual(await createHardcoverSeriesClient(byIsbn.fetchFn, token).work(book), expected)
+    assert.equal(byIsbn.queries.length, 1)
+    const hits = { search: { results: { hits: [{ document: { id: 7, title: 'The Final Empire', alternative_titles: ['El imperio final'], author_names: ['Brandon Sanderson'] } }] } } }
+    const orphan = { editions: [{ book: { title: 'El imperio final', book_series: [] } }] }
+    assert.deepEqual(await createHardcoverSeriesClient(fake([orphan, hits, { books: [mistborn] }]).fetchFn, token).work(book), expected)
+    assert.equal(await createHardcoverSeriesClient(fake([]).fetchFn, { accessToken: async () => null }).work(book), null)
+  })
   it('answers null when not connected or the series is unknown, and rejects when Hardcover fails', async () => {
     assert.equal(await createHardcoverSeriesClient(fake([]).fetchFn, { accessToken: async () => null }).missing([owned(1, '978')], 5), null)
     assert.equal(await createHardcoverSeriesClient(fake([{ editions: [] }, { search: { results: { hits: [] } } }]).fetchFn, token).missing([owned(1, '978')], 5), null)

@@ -1,11 +1,15 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { useLibrary, useSettings } from '@/library/LibraryProvider'
-import { fetchCatalogFacts } from '@/search/catalog-facts'
+import { fetchBookFacts } from '@/search/book-facts'
+import { hardcoverSession } from '@/search/hardcover-auth'
+import { createHardcoverSeriesClient } from '@/search/hardcover-series'
 import { getJson } from '@/search/open-library-client'
 import { fetchSeriesNames } from '@/search/series-name'
 import { classifyLibrary } from './classify'
 import { translateSeries } from './translate-series'
+
+const hardcover = createHardcoverSeriesClient((url, init) => fetch(url, init), hardcoverSession)
 
 /** Lets the first screen settle, and gathers the books of an import into one run. */
 const SETTLE_MS = 3000
@@ -29,7 +33,7 @@ export function ClassifyLibrary() {
       timer = setTimeout(async () => {
         if (running || !active()) return
         running = true
-        await classifyLibrary(library, { fetchFacts: (book) => fetchCatalogFacts(book, getJson), active })
+        await classifyLibrary(library, { fetchFacts: (book) => fetchBookFacts(book, getJson, hardcover.work), active })
         await translateSeries(library, settings, { fetchNames: (key) => fetchSeriesNames(key, getJson), active })
         running = false
       }, SETTLE_MS)
