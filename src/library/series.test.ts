@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { newBook, type Book } from './book.ts'
-import { bareTitle, CATALOG_VERSION, positionChoices, respelledSeries, seriesFromTitle, seriesGroups, seriesId, seriesProgress, seriesStage, withCatalogFacts, type Series } from './series.ts'
+import { bareTitle, CATALOG_VERSION, positionChoices, respelledSeries, seriesFromTitle, seriesGroups, seriesId, seriesProgress, seriesStage, titleParts, withCatalogFacts, type Series } from './series.ts'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 11, 17, 12).getTime()
@@ -34,6 +34,21 @@ describe('seriesFromTitle', () => {
     assert.deepEqual(seriesFromTitle(title), { name: 'Canción de Hielo y Fuego', position: 3 })
     assert.equal(bareTitle(title), 'Tormenta de Espadas')
     assert.equal(seriesFromTitle('St. Mary 2'), null)
+  })
+  it('reads the one others print before it', () => {
+    for (const title of ['Nacidos de la bruma 1: El imperio final', 'Nacidos de la bruma 1. El imperio final']) {
+      assert.deepEqual(seriesFromTitle(title), { name: 'Nacidos de la bruma', position: 1 })
+      assert.equal(bareTitle(title), 'El imperio final')
+    }
+    assert.equal(seriesFromTitle('Apolo 13: La odisea'), null)
+    assert.equal(seriesFromTitle('Nacidos de la bruma: El imperio final'), null)
+  })
+  it('parts a title that joins several', () => {
+    assert.deepEqual(titleParts('Nacidos de la Bruma: El imperio final / Mistborn:The Final Empire'), {
+      own: ['El imperio final', 'The Final Empire'],
+      leading: ['Nacidos de la Bruma', 'Mistborn'],
+    })
+    assert.deepEqual(titleParts('El imperio final'), { own: [], leading: [] })
   })
   it('leaves volume numbers out of the title to look up', () => {
     for (const title of ['Tokyo Ghoul, Tome 1', 'Tokyo Ghoul Vol. 12', 'Tokyo Ghoul, Tomo 3', 'Tokyo Ghoul - Volumen 4']) {

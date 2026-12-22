@@ -243,6 +243,9 @@ export function createLibraryStore(
         ),
       )
     },
+    /** Takes every book out of a series, for good: it is not looked up again. Returns them as they were, for undo. */
+    removeSeries: (group: string): Book[] =>
+      editMany(snapshot.flatMap((book) => (book.series && seriesId(book.series.name) === group ? [{ ...book, series: null }] : []))),
     /** Changes the name a catalogue gave a series, wherever it is still that one; not a user edit. */
     translateSeries(key: string, from: string, to: string) {
       putMany(

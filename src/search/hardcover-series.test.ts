@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { bookIdFromSearch, createHardcoverSeriesClient, missingFrom, pickSeries, toVolume, type OwnedVolume } from './hardcover-series.ts'
+import { bookIdFromSearch, createHardcoverSeriesClient, missingFrom, pickSeries, toVolume, volumeIdFromSearch, type OwnedVolume } from './hardcover-series.ts'
 
 const volume = (position: number, title: string, spanish?: { title: string; isbn_13?: string }) => ({
   position,
@@ -81,6 +81,20 @@ describe('bookIdFromSearch', () => {
     ]
     assert.equal(bookIdFromSearch(hits, owned(1)), 7)
     assert.equal(bookIdFromSearch(hits, { title: 'El camino de los reyes', authors: ['Otro'] }), null)
+  })
+})
+
+describe('volumeIdFromSearch', () => {
+  const by = ['Brandon Sanderson']
+  const hits = [
+    { document: { id: 3, title: 'Mistborn: The Hero of Ages', alternative_titles: ['Nacidos de la bruma: El héroe de las eras'], author_names: by } },
+    { document: { id: 1, title: 'Mistborn: The Final Empire', alternative_titles: ['El imperio final (Nacidos de la bruma [Mistborn] 1)'], author_names: by } },
+  ]
+  it('finds the volume, not another one of the series', () => {
+    assert.equal(volumeIdFromSearch(hits, 'El imperio final', by), 1)
+    assert.equal(volumeIdFromSearch(hits, 'The Final Empire', by), 1)
+    assert.equal(volumeIdFromSearch(hits, 'Nacidos de la bruma', by), null)
+    assert.equal(volumeIdFromSearch(hits, 'El imperio final', ['Otro']), null)
   })
 })
 

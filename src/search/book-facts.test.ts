@@ -23,6 +23,10 @@ describe('fetchBookFacts', () => {
       topics: ['fantasy'],
     })
   })
+  it('looks up each title of an edition that joins the series, the volume and the original', async () => {
+    const joined = { ...book, title: 'Nacidos de la Bruma: El imperio final / Mistborn:The Final Empire' }
+    assert.equal((await fetchBookFacts(joined, openLibrary, async () => assert.fail('asked'))).series?.key, 'OL9L')
+  })
   it("takes Hardcover's series when Open Library knows neither title", async () => {
     assert.deepEqual(await fetchBookFacts(book, nobody, async () => work), { series: work.series, topics: [] })
   })

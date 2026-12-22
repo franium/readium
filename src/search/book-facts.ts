@@ -1,5 +1,5 @@
 import { normalizeKey, type Book } from '../library/book.ts'
-import { bareTitle, seriesFromTitle, type CatalogFacts } from '../library/series.ts'
+import { bareTitle, seriesFromTitle, titleParts, type CatalogFacts } from '../library/series.ts'
 import { fetchCatalogFacts, type GetJson } from './catalog-facts.ts'
 import type { HardcoverWork, OwnedVolume } from './hardcover-series.ts'
 
@@ -13,7 +13,13 @@ export async function fetchBookFacts(
   getJson: GetJson,
   findWork: (volume: OwnedVolume) => Promise<HardcoverWork | null>,
 ): Promise<CatalogFacts> {
-  const facts = await fetchCatalogFacts(book, getJson)
+  let facts = await fetchCatalogFacts(book, getJson)
+  // "Nacidos de la bruma: El imperio final / Mistborn: The Final Empire": by each volume title in it.
+  for (const title of titleParts(book.title).own) {
+    if (facts.series || book.series === null) break
+    const found = await fetchCatalogFacts({ title, authors: book.authors, isbn: null }, getJson)
+    facts = { series: found.series, topics: facts.topics.length > 0 ? facts.topics : found.topics }
+  }
   // Nothing to look for when it is known, or the reader said it has none.
   if (facts.series || book.series === null || book.series?.key) return facts
   const title = bareTitle(book.title)

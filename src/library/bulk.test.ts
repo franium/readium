@@ -18,6 +18,19 @@ function setup(...books: { id: string; title?: string; series?: Series | null; t
   return { library, series }
 }
 
+describe('removeSeries', () => {
+  it('takes its books out for good, and gives them back on undo', () => {
+    const { library } = setup({ id: 'a', series: { name: 'Saga', position: 1 } }, { id: 'b', series: { name: 'SAGA', position: 2 } }, { id: 'c', series: { name: 'Otra', position: 1 } })
+    const start = library.getSnapshot()
+    const before = library.removeSeries('saga')
+    assert.deepEqual(before.map((b) => b.id), ['a', 'b'])
+    library.classify('a', { series: { name: 'Saga', position: 1 }, topics: [] })
+    assert.deepEqual(['a', 'b', 'c'].map((id) => library.get(id)?.series?.name ?? null), [null, null, 'Otra'])
+    library.restoreMany(before)
+    assert.deepEqual(library.getSnapshot(), start)
+  })
+})
+
 describe('assignSeries', () => {
   it('puts the books in a new series, keeping the numbers their titles give', () => {
     const { library, series } = setup({ id: 'a', title: 'Saga, Tomo 4' }, { id: 'b' }, { id: 'c' })

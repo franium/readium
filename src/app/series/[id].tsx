@@ -14,6 +14,7 @@ import { FieldDialog } from '@/ui/FieldDialog'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { PageNavigationBar } from '@/ui/NavigationBar'
+import { useSnackbar } from '@/ui/Snackbar'
 import { useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
 
@@ -26,6 +27,7 @@ export default function SeriesScreen() {
   const books = useBooks()
   const library = useLibrary()
   const settings = useSettings()
+  const showSnackbar = useSnackbar()
   const groups = useMemo(() => seriesGroups(books), [books])
   const named = groups.find((g) => g.id === id)
   // Its name, which is its address, may be translated while the page is open.
@@ -70,6 +72,15 @@ export default function SeriesScreen() {
     )
   }
 
+  const remove = () => {
+    const before = library.removeSeries(group.id)
+    goBack()
+    showSnackbar('Serie eliminada. Tus libros siguen en su estante.', {
+      label: 'Deshacer',
+      onPress: () => library.restoreMany(before),
+    })
+  }
+
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       {inOrder ? (
@@ -95,6 +106,7 @@ export default function SeriesScreen() {
             <>
               {canOrder ? <Button label="Cambiar el orden" variant="text" icon="swap_vert" onPress={() => showOrder(true)} /> : null}
               <Button label="Cambiar el nombre" variant="text" icon="edit" onPress={() => setRenaming(true)} />
+              <Button label="Eliminar la serie" variant="text" icon="delete" onPress={remove} />
             </>
           }
         />

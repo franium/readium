@@ -18,7 +18,7 @@ export type CatalogFacts = {
 }
 
 /** Raise it when the lookup improves: books it left without series or topics are asked about again. */
-export const CATALOG_VERSION = 4
+export const CATALOG_VERSION = 5
 
 export const SERIES_NAME_MAX = 80
 
@@ -45,14 +45,22 @@ const IN_BRACKETS = /^(.*?)\s*\(([^()#;]+?),?\s*#\s*(\d+(?:\.\d+)?)[^()]*\)\s*$/
 const IN_BRACKETS_PLAIN = /^(.*?)\s*\((\p{L}[^()#;]*\s[^()#;]*?),?\s+(\d{1,2}(?:\.\d)?)\)\s*$/u
 /** Some Spanish editions: "Tormenta de espadas. Canción de hielo y fuego 3." */
 const AFTER_TITLE = /^(.{4,}?)\. (\p{L}[^.]*\s[^.]*?) (\d{1,2})\.?$/u
+/** Others print it before: "Nacidos de la bruma 1: El imperio final". */
+const BEFORE_TITLE = /^(\p{L}[^.:]*\s[^.:]*?) (\d{1,2})[.:]\s+(\p{L}.{3,})$/u
 /** Numbered volumes, mostly comics: "Tokyo Ghoul, Vol. 1". */
 const VOLUME = /^(.+?)[\s,–-]+(?:tom[eo]|vol(?:ume|umen)?\.?|volumen)\s*(\d{1,3})$/i
 
-/** The series a title names next to its own. */
-export function seriesFromTitle(title: string): Series | null {
-  const match = title.trim().match(IN_BRACKETS) ?? title.trim().match(IN_BRACKETS_PLAIN) ?? title.trim().match(AFTER_TITLE)
-  return match?.[2] && match[3] ? { name: match[2].trim(), position: Number(match[3]) } : null
+/** A title that names its series, taken apart. */
+function splitTitle(title: string): { own: string; series: Series } | null {
+  const text = title.trim()
+  const after = text.match(IN_BRACKETS) ?? text.match(IN_BRACKETS_PLAIN) ?? text.match(AFTER_TITLE)
+  const before = after ? null : text.match(BEFORE_TITLE)
+  const [own, name, position] = after ? [after[1], after[2], after[3]] : [before?.[3], before?.[1], before?.[2]]
+  return name && position ? { own: own?.trim() || text, series: { name: name.trim(), position: Number(position) } } : null
 }
+
+/** The series a title names next to its own. */
+export const seriesFromTitle = (title: string): Series | null => splitTitle(title)?.series ?? null
 
 function volumeFromTitle(title: string): Series | null {
   const match = title.trim().match(VOLUME)
@@ -61,8 +69,22 @@ function volumeFromTitle(title: string): Series | null {
 
 /** The title on its own, without the series or the volume number some sources add. */
 export function bareTitle(title: string): string {
-  const own = (title.trim().match(IN_BRACKETS) ?? title.trim().match(IN_BRACKETS_PLAIN) ?? title.trim().match(AFTER_TITLE))?.[1]?.trim() || title.trim()
+  const own = splitTitle(title)?.own ?? title.trim()
   return volumeFromTitle(own)?.name ?? own
+}
+
+/**
+ * The titles inside one that joins several, "Nacidos de la bruma: El imperio final / Mistborn: The Final
+ * Empire". `own` are the ones after each colon, which name the volume; `leading` those before, which may
+ * name the whole series instead. Both empty for a plain title.
+ */
+export function titleParts(title: string): { own: string[]; leading: string[] } {
+  const halves = bareTitle(title).split(/\s+\/\s+/).map((half) => half.split(/:\s*/).map((part) => part.trim()).filter(Boolean))
+  if (halves.length === 1 && (halves[0]?.length ?? 0) < 2) return { own: [], leading: [] }
+  return {
+    own: halves.flatMap((parts) => parts.at(-1) ?? []),
+    leading: halves.flatMap((parts) => (parts.length > 1 ? (parts[0] ?? []) : [])),
+  }
 }
 
 /** "n.º 2", or nothing without a position. */
