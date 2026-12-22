@@ -13,12 +13,15 @@ import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
-import { findDuplicate } from './book'
+import { findDuplicate, type Book } from './book'
+import { bookCount } from './group'
 import { BookRow } from './BookRow'
 import { useBooks, useLibrary, useSettings } from './LibraryProvider'
 import { volumeLabel, type SeriesGroup } from './series'
 
 const MAX_SHOWN = 5
+/** For adding them all; no series is this long. */
+const ALL = 500
 /** New volumes come out: an answer is asked again after this long. */
 const STALE_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -97,7 +100,7 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
         source="Hardcover"
         storedAs={hardcoverAs}
         seriesKey={key}
-        fetchMissing={() => hardcoverSeries.missing(owned, MAX_SHOWN)}
+        fetchMissing={(_places, limit) => hardcoverSeries.missing(owned, limit)}
         // Unknown there, or Hardcover failed (its limits, an expired sign-in): Open Library takes over.
         onUnavailable={() => setHardcoverFailed(true)}
       />
@@ -110,7 +113,7 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
       source="Open Library"
       storedAs={`series:missing:${key}`}
       seriesKey={key}
-      fetchMissing={(places) => fetchMissingVolumes(key, places, getJson, MAX_SHOWN)}
+      fetchMissing={(places, limit) => fetchMissingVolumes(key, places, getJson, limit)}
     />
   ) : null
 }
@@ -127,7 +130,7 @@ type MissingProps = {
   /** Open Library's id of the series, given to the volumes added from here. */
   seriesKey: string | undefined
   /** Null when the source does not know the series; rejects when it fails. */
-  fetchMissing: (owned: number[]) => Promise<MissingVolumes | null>
+  fetchMissing: (owned: number[], limit: number) => Promise<MissingVolumes | null>
   onUnavailable?: () => void
 }
 
@@ -142,6 +145,7 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
   const [answer, setAnswer] = useState<Answer | null>(() => read(settings.text(storedAs)))
   // Where the volumes come from, behind the info button.
   const [about, setAbout] = useState(false)
+  const [adding, setAdding] = useState(false)
   // The latest ones, without asking again because the page drew itself anew.
   const ask = useRef({ fetchMissing, onUnavailable })
   useEffect(() => {
@@ -154,7 +158,7 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
     const known = read(settings.text(storedAs))
     if (known && !known.unknown && known.owned === owned && now - known.at < STALE_MS) return
     let current = true
-    ask.current.fetchMissing(owned === '' ? [] : owned.split(',').map(Number)).then(
+    ask.current.fetchMissing(owned === '' ? [] : owned.split(',').map(Number), MAX_SHOWN).then(
       (found) => {
         const next: Answer = found ? { ...found, at: Date.now(), owned } : { total: 0, volumes: [], at: Date.now(), owned, unknown: true }
         settings.setText(storedAs, JSON.stringify(next))
@@ -173,14 +177,33 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
   }, [settings, storedAs, owned, now])
 
   // A volume may be here without its number, or not known to belong to the series.
-  const isHere = ({ position, book }: MissingVolumes['volumes'][number]) =>
+  const isHere = ({ position, book }: MissingVolumes['volumes'][number], books: readonly Book[]) =>
     positions.includes(position) || books.some((b) => b.id === book.id) || findDuplicate(books, book) !== undefined
-  const missing = answer?.volumes.filter((volume) => !isHere(volume)) ?? []
+  const missing = answer?.volumes.filter((volume) => !isHere(volume, books)) ?? []
   const total = answer ? answer.total - (answer.volumes.length - missing.length) : 0
 
   useEffect(() => {
     for (const { book } of missing) searchClient.remember(book)
   })
+
+  const addAll = async () => {
+    if (adding) return
+    setAdding(true)
+    try {
+      // Only the first ones are shown: the rest are looked up now.
+      const all = total > missing.length ? ((await fetchMissing(positions, ALL))?.volumes ?? missing) : missing
+      const added = library.addVolumes(
+        all.filter((volume) => !isHere(volume, library.getSnapshot())),
+        { name: group.name, key: seriesKey },
+      )
+      haptic.confirm()
+      showSnackbar(`${bookCount(added.length)} en Por leer`, { label: 'Deshacer', onPress: () => library.removeMany(added) })
+    } catch {
+      showSnackbar('No se han podido buscar todos. Inténtalo otra vez.')
+    } finally {
+      setAdding(false)
+    }
+  }
 
   if (missing.length === 0) return null
   // Books without a number could be any of the missing ones: then there is no telling how many.
@@ -190,7 +213,7 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
     <View style={styles.root}>
       <View style={styles.heading}>
         <Text variant="titleLarge" accessibilityRole="header" style={styles.flex}>
-          {!numbered ? 'Otros de la saga' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
+          {!numbered ? 'Otros de la serie' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
         </Text>
         <IconButton icon="info" accessibilityLabel="De dónde salen estos libros" onPress={() => setAbout(true)} />
       </View>
@@ -238,6 +261,14 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
           />
         ))}
       </View>
+      {missing.length > 1 ? (
+        <Button
+          label={adding ? 'Añadiendo…' : numbered ? `Añadir los ${total} a Por leer` : 'Añadir todos a Por leer'}
+          variant="tonal"
+          icon="bookmark_add"
+          onPress={() => void addAll()}
+        />
+      ) : null}
     </View>
   )
 }

@@ -26,6 +26,20 @@ function fakePort(initial: Book[] = []): LibraryPort & { rows: Map<string, Book>
 }
 
 describe('createLibraryStore', () => {
+  it('adds the volumes of a series in one write, leaving alone the ones already here', async () => {
+    const port = fakePort()
+    const store = createLibraryStore(port, () => 1)
+    store.add(info, 'read')
+    const volume = (id: string, position: number) => ({ position, book: { ...info, id, title: id } })
+    const added = store.addVolumes([volume('v1', 1), volume('v2', 2), volume('v3', 3), volume('v3', 3)], { name: 'Dune', key: 'K' })
+    await store.flush()
+    assert.deepEqual(added, ['v2', 'v3'])
+    assert.equal(port.batches, 1)
+    assert.equal(store.get('v1')?.shelf, 'read')
+    assert.deepEqual([store.get('v3')?.shelf, store.get('v3')?.series], ['want', { name: 'Dune', position: 3, key: 'K' }])
+    store.removeMany(added)
+    assert.equal(store.getSnapshot().length, 1)
+  })
   it('loads persisted books', async () => {
     const port = fakePort()
     const first = createLibraryStore(port, () => 1)

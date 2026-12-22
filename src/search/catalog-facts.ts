@@ -133,6 +133,9 @@ export async function fetchSeriesVolumes(seriesKey: string, getJson: GetJson): P
   return volumes
 }
 
+/** Volumes looked up at once: Open Library turns away longer bursts. */
+const AT_ONCE = 5
+
 /** The volumes of a series that are not among the `owned` ones; only the first `limit` are looked up in full. */
 export async function fetchMissingVolumes(
   seriesKey: string,
@@ -147,8 +150,11 @@ export async function fetchMissingVolumes(
     if (position !== null && doc.title && doc.key && !owned.includes(position) && !missing.has(position)) missing.set(position, doc)
   }
   const inOrder = [...missing].sort(([a], [b]) => a - b)
-  const volumes = await Promise.all(
-    inOrder.slice(0, limit).map(async ([position, doc]) => ({ position, book: await inSpanish(doc, getJson) })),
-  )
+  const wanted = inOrder.slice(0, limit)
+  const volumes: { position: number; book: BookInfo | null }[] = []
+  for (let from = 0; from < wanted.length; from += AT_ONCE) {
+    const some = wanted.slice(from, from + AT_ONCE)
+    volumes.push(...(await Promise.all(some.map(async ([position, doc]) => ({ position, book: await inSpanish(doc, getJson) })))))
+  }
   return { total: inOrder.length, volumes: volumes.flatMap(({ position, book }) => (book ? [{ position, book }] : [])) }
 }

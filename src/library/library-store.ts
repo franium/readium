@@ -136,6 +136,17 @@ export function createLibraryStore(
       if (books.has(info.id)) return
       put(newBook(info, shelf, clock()))
     },
+    /** Adds volumes of a series to Por leer, all at once. Returns the ids of the new ones, for undo. */
+    addVolumes(volumes: readonly { position: number; book: BookInfo }[], series: Pick<Series, 'name' | 'key'>): string[] {
+      const now = clock()
+      const added = new Map<string, Book>()
+      for (const { position, book } of volumes) {
+        if (books.has(book.id) || added.has(book.id)) continue
+        added.set(book.id, { ...newBook(book, 'want', now), series: { name: series.name, position, ...(series.key && { key: series.key }) } })
+      }
+      putMany([...added.values()])
+      return [...added.keys()]
+    },
     /** Moves a book to another shelf. Returns the book as it was, for undo, or undefined if nothing changed. */
     move(id: string, shelf: Shelf): Book | undefined {
       const before = books.get(id)
