@@ -87,7 +87,7 @@ export function SagaNewsCard({ now }: { now: number }) {
   return (
     <View style={[styles.card, { backgroundColor: theme.secondaryContainer }]}>
       <Text variant="titleSmall" color={theme.onSecondaryContainer}>
-        {news.length === 1 ? 'Ha salido un libro de tus sagas' : 'Han salido libros de tus sagas'}
+        {news.length === 1 ? 'Ha salido un libro de tus series' : 'Han salido libros de tus series'}
       </Text>
       {news.map((n) => (
         <Pressable

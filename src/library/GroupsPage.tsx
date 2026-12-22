@@ -25,7 +25,7 @@ const VIEWS = {
     title: 'Series',
     icon: 'auto_stories',
     create: 'Nueva serie',
-    emptyTitle: 'Tus sagas, juntas',
+    emptyTitle: 'Tus series, juntas',
     emptyBody:
       'Readium busca la serie de tus libros poco a poco, mientras usas la app con conexión. Si falta alguna, créala con Nueva o ponla desde la ficha del libro.',
   },

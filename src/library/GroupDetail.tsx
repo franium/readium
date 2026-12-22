@@ -18,7 +18,7 @@ import { bookCount, groupAuthor, groupSize, groupSummary, nextInGroup } from './
 import { titleInSeries, volumeLabel } from './series'
 
 const KINDS = {
-  series: { label: 'Saga', list: 'Orden de lectura', icon: 'auto_stories' },
+  series: { label: 'Serie', list: 'Orden de lectura', icon: 'auto_stories' },
   collection: { label: 'Colección', list: 'Libros', icon: 'collections_bookmark' },
 } as const
 

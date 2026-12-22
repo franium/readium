@@ -21,7 +21,7 @@
 
 <p align="center">
   <img src="docs/screenshots/home.jpg" alt="Inicio: tu próxima lectura y la racha de la semana" width="250" />
-  <img src="docs/screenshots/series.jpg" alt="Series: las sagas que sigues y las que tienes por empezar" width="250" />
+  <img src="docs/screenshots/series.jpg" alt="Series: las que sigues y las que tienes por empezar" width="250" />
   <img src="docs/screenshots/profile.jpg" alt="Perfil: libros leídos, páginas y el objetivo del año" width="250" />
 </p>
 
@@ -39,7 +39,7 @@
 
 **Mantener la racha.** Un recordatorio diario si lo quieres, tu racha de lectura, mensajes de ánimo y un objetivo anual, en Inicio y en un widget para la pantalla de inicio.
 
-**Seguir tus sagas.** Las series se reconocen solas y con su nombre en español. Readium te propone el siguiente tomo, te enseña los que te faltan y te avisa cuando sale uno nuevo.
+**Seguir tus series.** Se reconocen solas y con su nombre en español. Readium te propone el siguiente tomo, te enseña los que te faltan y te avisa cuando sale uno nuevo.
 
 **Recordar lo que lees.** Puntuación con medias estrellas, notas privadas, tus citas favoritas, relecturas, todo tu historial y estadísticas año a año, con tu año en una imagen para compartir.
 
@@ -145,7 +145,7 @@ Para probar una build en el móvil, lanza a mano **Android release bundle** desd
 
 **Stay on a streak.** A daily reminder if you want one, a reading streak, encouraging messages and a yearly goal, all on Inicio and on a home screen widget.
 
-**Follow your sagas.** Series are found on their own and named in Spanish. Readium suggests the next volume, shows the ones you are missing and lets you know when a new one comes out.
+**Follow your series.** They are found on their own and named in Spanish. Readium suggests the next volume, shows the ones you are missing and lets you know when a new one comes out.
 
 **Remember what you read.** Half-star ratings, private notes, favourite quotes, re-reads, your full history and statistics year by year, with your year as a picture to share.
 

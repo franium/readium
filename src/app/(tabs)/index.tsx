@@ -98,7 +98,7 @@ export default function HomeScreen() {
         <SagaNewsCard now={now} />
 
         <NextInSeries books={books} now={now}>
-          {(rows) => <Section title="Sigue la saga">{rows}</Section>}
+          {(rows) => <Section title="Sigue la serie">{rows}</Section>}
         </NextInSeries>
 
         {summary.waiting.length > 0 ? <WaitingSection books={summary.waiting} /> : null}
