@@ -8,10 +8,12 @@ import { searchClient } from '@/search/useBookSearch'
 import { Button } from '@/ui/Button'
 import { Dialog, dialogActions } from '@/ui/Dialog'
 import { haptic } from '@/ui/haptics'
+import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
+import { PressableScale } from '@/ui/PressableScale'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
-import { spacing, useTheme } from '@/ui/theme'
+import { radius, spacing, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
 import { findDuplicate, type Book } from './book'
 import { bookCount } from './group'
@@ -210,22 +212,37 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
   const numbered = positions.length === group.books.length
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.card, { backgroundColor: theme.surfaceContainerLow }]}>
       <View style={styles.heading}>
-        <Text variant="titleLarge" accessibilityRole="header" style={styles.flex}>
-          {!numbered ? 'Otros de la serie' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
-        </Text>
+        <View style={styles.flex}>
+          <Text variant="titleLarge" accessibilityRole="header">
+            {!numbered ? 'Otros de la serie' : total === 1 ? 'Te falta 1 libro' : `Te faltan ${total} libros`}
+          </Text>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityHint="Explica de dónde salen estos libros"
+            onPress={() => setAbout(true)}
+            hitSlop={{ top: 4, bottom: 16, left: spacing.md, right: spacing.md }}
+            rippleColor={theme.ripple}
+            style={styles.source}
+          >
+            <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+              {`Según ${source}`}
+            </Text>
+            <Icon name="info" size={16} />
+          </PressableScale>
+        </View>
         {missing.length > 1 ? (
           <Button
-            label={adding ? 'Añadiendo…' : 'Añadir todos'}
-            accessibilityHint="Añade a Por leer todos los libros que te faltan"
-            variant="text"
+            label={adding ? 'Añadiendo…' : 'Todos'}
+            accessibilityLabel={adding ? 'Añadiendo' : 'Añadir todos a Por leer'}
+            variant="tonal"
             size="small"
+            icon="bookmark_add"
             onPress={() => void addAll()}
             style={styles.addAll}
           />
         ) : null}
-        <IconButton icon="info" accessibilityLabel="De dónde salen estos libros" onPress={() => setAbout(true)} />
       </View>
       {about ? (
         <Dialog
@@ -246,11 +263,12 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
           )}
         </Dialog>
       ) : null}
-      <View style={styles.rows}>
+      <View>
         {missing.map(({ position, book }) => (
           <BookRow
             key={book.id}
             book={book}
+            titleLines={3}
             meta={
               <Text variant="labelLarge" color={theme.primary}>
                 {volumeLabel({ position })}
@@ -276,12 +294,10 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.sm, paddingTop: spacing.lg },
-  // The button brings its own 48dp target: the title keeps its place on the left.
-  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginRight: -spacing.sm },
   flex: { flex: 1 },
-  // Tight, so the title keeps to one line on most phones.
-  addAll: { paddingHorizontal: spacing.sm },
-  // The rows bring their own side padding.
-  rows: { marginHorizontal: -spacing.gutter },
+  // One sand card like those of the volumes above; the rows bring their own side padding.
+  card: { borderRadius: radius.xl, marginTop: spacing.lg, paddingTop: spacing.gutter, paddingBottom: spacing.sm, gap: spacing.sm, overflow: 'hidden' },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.gutter },
+  source: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 28, borderRadius: radius.sm },
+  addAll: { paddingHorizontal: spacing.lg },
 })

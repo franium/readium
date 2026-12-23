@@ -17,13 +17,15 @@ type Props = {
   /** What `meta` says, for screen readers: the row is read as a single label. */
   metaLabel?: string
   trailing?: ReactNode
+  /** Lines the title may take; more inside a card, where the row is narrower. */
+  titleLines?: number
   onLongPress?: () => void
   /** Set while several books are being chosen: the row ticks itself instead of opening the book. */
   checked?: boolean
   onToggle?: () => void
 }
 
-export function BookRow({ book, meta, metaLabel, trailing, onLongPress, checked, onToggle }: Props) {
+export function BookRow({ book, meta, metaLabel, trailing, titleLines = 2, onLongPress, checked, onToggle }: Props) {
   const theme = useTheme()
   const { coverRef, open } = useOpenBook()
   const choosing = checked !== undefined
@@ -42,7 +44,7 @@ export function BookRow({ book, meta, metaLabel, trailing, onLongPress, checked,
       >
         <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={56} />
         <View style={styles.text}>
-          <Text variant="titleMedium" numberOfLines={2}>
+          <Text variant="titleMedium" numberOfLines={titleLines}>
             {titleInSeries(book.title, book.series)}
           </Text>
           <Text variant="bodyMedium" color={theme.onSurfaceVariant} numberOfLines={1}>
