@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
-import Animated, { useReducedMotion } from 'react-native-reanimated'
+import { Appear } from './Appear'
 import { Icon, type IconName } from './Icon'
 import { popupEnter, popupExit, reflow } from './motion'
 import { useOverlay } from './Overlay'
@@ -62,7 +62,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
     })
 
   return (
-    <Animated.View ref={anchor} layout={reflow} collapsable={false} style={styles.anchor}>
+    <Appear ref={anchor} layout={reflow} collapsable={false} style={styles.anchor}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}
@@ -79,7 +79,7 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
         </Text>
         <Icon name="arrow_drop_down" size={18} color={ink} />
       </PressableScale>
-    </Animated.View>
+    </Appear>
   )
 }
 
@@ -94,14 +94,13 @@ function MenuSurface<T extends string>({
   onChange,
 }: Props<T> & { top: number; left: number; /** Where the chip starts, from the menu's left edge. */ originX: number; onClose: () => void }) {
   const theme = useTheme()
-  const reduceMotion = useReducedMotion()
   const window = useWindowDimensions()
   return (
     <>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Cerrar menú" />
-      <Animated.View
-        entering={reduceMotion ? undefined : popupEnter}
-        exiting={reduceMotion ? undefined : popupExit}
+      <Appear
+        entering={popupEnter}
+        exiting={popupExit}
         accessibilityRole="menu"
         accessibilityLabel={label}
         style={[styles.menu, { top, left, transformOrigin: [originX, 0, 0], maxHeight: window.height - top - spacing.xxl, backgroundColor: theme.surfaceContainer }]}
@@ -130,7 +129,7 @@ function MenuSurface<T extends string>({
           )
         })}
         </ScrollView>
-      </Animated.View>
+      </Appear>
     </>
   )
 }

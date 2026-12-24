@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
@@ -100,7 +101,7 @@ function Summary({ kind, name, books }: Pick<Props, 'kind' | 'name' | 'books'>) 
   const next = nextInGroup(books)
   const nextName = next && ((kind === 'series' && next.book.series && volumeLabel(next.book.series)) || titleInSeries(next.book.title, next.book.series))
   return (
-    <Animated.View entering={enterUp()} style={[styles.summary, { backgroundColor: theme.primaryContainer }]}>
+    <Appear entering={enterUp()} style={[styles.summary, { backgroundColor: theme.primaryContainer }]}>
       <View style={styles.names}>
         <Text variant="labelLarge" color={theme.onPrimaryContainer}>
           {[KINDS[kind].label, groupAuthor(books)].filter(Boolean).join(' · ')}
@@ -128,7 +129,7 @@ function Summary({ kind, name, books }: Pick<Props, 'kind' | 'name' | 'books'>) 
           onPress={() => open(next.book)}
         />
       ) : null}
-    </Animated.View>
+    </Appear>
   )
 }
 

@@ -7,6 +7,7 @@ import { useBooks, useLibrary } from '@/library/LibraryProvider'
 import { titleInSeries, volumeLabel } from '@/library/series'
 import { commonTopics, TOPIC_LABEL } from '@/library/topics'
 import { ANY_MOOD, fitsMood, inDrawnOrder, LENGTH_LABEL, LENGTHS, readyToRead, type Mood } from '@/library/what-next'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
@@ -158,7 +159,7 @@ function Suggestion({ book, onStart, onLater }: { book: Book; onStart: () => voi
     ...(book.topics ?? []).map((topic) => TOPIC_LABEL[topic]),
   ].filter(Boolean)
   return (
-    <Animated.View entering={enterUp()} style={[styles.card, { backgroundColor: theme.primaryContainer }]}>
+    <Appear entering={enterUp()} style={[styles.card, { backgroundColor: theme.primaryContainer }]}>
       <PressableScale accessibilityRole="button" accessibilityLabel={`${book.title}, ${authorsLine(book.authors)}`} accessibilityHint="Abre el detalle del libro" onPress={() => open(book)} pressedScale={0.98} style={styles.book}>
         <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} fallbackUri={book.coverUrl} title={book.title} width={112} />
         <View style={styles.text}>
@@ -182,7 +183,7 @@ function Suggestion({ book, onStart, onLater }: { book: Book; onStart: () => voi
         <Button label="Empezar a leer" icon="menu_book" onPress={onStart} />
         {book.nextUp === undefined ? <Button label="Leerlo a continuación" variant="text" icon="flag" onPress={onLater} style={{ backgroundColor: theme.inset }} /> : null}
       </View>
-    </Animated.View>
+    </Appear>
   )
 }
 

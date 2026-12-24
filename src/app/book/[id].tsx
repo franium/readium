@@ -27,6 +27,7 @@ import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
 import { useMissingCover } from '@/search/useMissingCover'
 import { needsDetails, useFillMissingDetails } from '@/transfer/fill-details'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
@@ -174,7 +175,7 @@ export default function BookScreen() {
         contentContainerStyle={styles.content}
       >
         <BookHero info={info} scrollY={scrollY} />
-        <Animated.View entering={enterUp(120)} style={styles.heroText}>
+        <Appear entering={enterUp(120)} style={styles.heroText}>
           {series ? (
             <PressableScale
               accessibilityRole="button"
@@ -212,9 +213,9 @@ export default function BookScreen() {
               </Text>
             </View>
           ) : null}
-        </Animated.View>
+        </Appear>
 
-        <Animated.View entering={enterUp(180)} style={styles.sections}>
+        <Appear entering={enterUp(180)} style={styles.sections}>
           {/* The primary control stands alone under the hero; only grouped content gets a container. */}
           <View style={styles.shelf}>
             {saved ? null : (
@@ -280,7 +281,7 @@ export default function BookScreen() {
               <Button label="Eliminar de mi biblioteca" variant="text" icon="delete" onPress={remove} />
             </View>
           ) : null}
-        </Animated.View>
+        </Appear>
       </Animated.ScrollView>
       {topBar(
         saved ? (

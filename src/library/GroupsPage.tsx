@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
@@ -113,7 +114,7 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
           />
         }
       />
-      <Animated.View
+      <Appear
         key={view}
         entering={switched ? enterFromSide(view === 'collections' ? 'forward' : 'back') : undefined}
         style={styles.flex}
@@ -147,7 +148,7 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
             )
           }}
         />
-      </Animated.View>
+      </Appear>
       <PageNavigationBar active="library" />
       {creating && view === 'collections' ? (
         <CollectionNameDialog onClose={() => setCreating(false)} onDone={(collection) => open(collection.id)} />

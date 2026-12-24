@@ -15,6 +15,7 @@ import { SessionTime, useReadingClock } from '@/library/ReadingClock'
 import { ReadingCalendar } from '@/library/ReadingCalendar'
 import { WeekStrip } from '@/library/WeekStrip'
 import { backupReminderDue } from '@/transfer/backup'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
@@ -91,9 +92,9 @@ export default function HomeScreen() {
           </Section>
         ) : null}
 
-        <Animated.View entering={enterUp(80)}>
+        <Appear entering={enterUp(80)}>
           <MonthCard summary={month} now={now} />
-        </Animated.View>
+        </Appear>
 
         <SagaNewsCard now={now} />
 
@@ -105,7 +106,7 @@ export default function HomeScreen() {
           <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
         ) : null}
 
-        <Animated.View entering={enterUp(120)}>
+        <Appear entering={enterUp(120)}>
           <YearCard
             now={now}
             year={year}
@@ -114,7 +115,7 @@ export default function HomeScreen() {
             want={summary.wantCount}
             undated={summary.undatedRead}
           />
-        </Animated.View>
+        </Appear>
 
         {summary.lastRead.length > 0 ? <BookRowSection title="Últimos leídos" shelf="read" books={summary.lastRead} /> : null}
 
@@ -273,7 +274,7 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
   const { session } = useReadingClock(book)
 
   return (
-    <Animated.View entering={enterUp()} style={[styles.feature, { backgroundColor: theme.primaryContainer }]}>
+    <Appear entering={enterUp()} style={[styles.feature, { backgroundColor: theme.primaryContainer }]}>
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${book.title}, ${authorsLine(book.authors)}`}
@@ -324,7 +325,7 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
         />
       )}
       {editingPage ? <PageSheet book={book} session={session} onClose={() => setEditingPage(false)} /> : null}
-    </Animated.View>
+    </Appear>
   )
 }
 
@@ -382,11 +383,11 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
       <WeekStrip days={days} onToggle={toggleDay} onOpenMonth={() => setMonthOpen(true)} />
       {monthOpen ? <ReadingCalendar readDays={readDays} now={now} onToggle={toggleDay} onDismiss={() => setMonthOpen(false)} /> : null}
       {cheer ? (
-        <Animated.View entering={enterUp()}>
+        <Appear entering={enterUp()}>
           <Text variant="titleLarge" color={theme.accent} accessibilityLiveRegion="polite">
             {cheer}
           </Text>
-        </Animated.View>
+        </Appear>
       ) : null}
       <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
         {monthLead(summary)}

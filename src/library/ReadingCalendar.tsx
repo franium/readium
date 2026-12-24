@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
-import Animated from 'react-native-reanimated'
+import { Appear } from '@/ui/Appear'
 import { DialogFrame } from '@/ui/Dialog'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
@@ -83,7 +83,7 @@ export function ReadingCalendar({ readDays, now, onToggle, onDismiss }: Props) {
                   </View>
                 ))}
               </View>
-              <Animated.View key={offset} entering={enterFromSide(direction)} style={styles.weeks}>
+              <Appear key={offset} entering={enterFromSide(direction)} style={styles.weeks}>
                 {month.weeks.map((week, row) => (
                   <View key={row} style={styles.row}>
                     {week.map((day, column) => {
@@ -92,7 +92,7 @@ export function ReadingCalendar({ readDays, now, onToggle, onDismiss }: Props) {
                     })}
                   </View>
                 ))}
-              </Animated.View>
+              </Appear>
             </View>
           </GestureDetector>
         </>

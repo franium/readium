@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { StyleSheet, View, type ScrollViewInstance } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Appear } from '@/ui/Appear'
 import { haptic } from '@/ui/haptics'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { enterUp } from '@/ui/motion'
@@ -75,11 +76,11 @@ export function TransferPage({ title, report, scroll, children }: PageProps) {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxl }]}
       >
         {report ? (
-          <Animated.View entering={enterUp()} style={[styles.report, { backgroundColor: theme.primaryContainer }]}>
+          <Appear entering={enterUp()} style={[styles.report, { backgroundColor: theme.primaryContainer }]}>
             <Text variant="bodyLarge" color={theme.onPrimaryContainer} accessibilityLiveRegion="polite">
               {report}
             </Text>
-          </Animated.View>
+          </Appear>
         ) : null}
         <View style={styles.group}>{children}</View>
       </Animated.ScrollView>

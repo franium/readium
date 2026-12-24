@@ -10,6 +10,7 @@ import { averageText, type CommunityRating } from '@/search/community-rating'
 import { useBookSearch } from '@/search/useBookSearch'
 import { useResultRatings } from '@/search/useCommunityRating'
 import { hasNoCover, useMissingCover } from '@/search/useMissingCover'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
@@ -120,7 +121,7 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
   const copies = useMemo(() => savedCopies(books, results), [books, results])
 
   return (
-    <Animated.View entering={fadeIn()} style={styles.flex}>
+    <Appear entering={fadeIn()} style={styles.flex}>
       <Animated.FlatList
         showsVerticalScrollIndicator={false}
         data={results}
@@ -144,7 +145,7 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
         }
         renderItem={({ item }) => <ResultRow result={item} shelf={copies.get(item.id)?.shelf} rating={ratingOf(item.id)} />}
       />
-    </Animated.View>
+    </Appear>
   )
 }
 

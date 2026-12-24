@@ -1,8 +1,8 @@
 import { useSegments } from 'expo-router'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Appear } from './Appear'
 import { enterUp, fadeOut } from './motion'
 import { PressableScale } from './PressableScale'
 import { Text } from './Text'
@@ -57,7 +57,7 @@ function Bar({ message, onDismiss }: { message: Message; onDismiss: () => void }
   const route: string | undefined = useSegments()[0]
   const gap = route !== undefined && RAISED_ROUTES.includes(route) ? RAISED_BOTTOM_GAP : BOTTOM_GAP
   return (
-    <Animated.View
+    <Appear
       entering={enterUp()}
       exiting={fadeOut()}
       accessibilityLiveRegion="polite"
@@ -83,7 +83,7 @@ function Bar({ message, onDismiss }: { message: Message; onDismiss: () => void }
           </PressableScale>
         ) : null}
       </View>
-    </Animated.View>
+    </Appear>
   )
 }
 

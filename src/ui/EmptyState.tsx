@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
+import { Appear } from './Appear'
 import { Cookie } from './Cookie'
 import { Icon, type IconName } from './Icon'
 import { enterUp } from './motion'
@@ -18,7 +19,7 @@ type Props = {
 export function EmptyState({ icon, title, body, action }: Props) {
   const theme = useTheme()
   return (
-    <Animated.View entering={enterUp()} style={styles.root}>
+    <Appear entering={enterUp()} style={styles.root}>
       <Badge icon={icon} />
       <Text variant="titleLarge" style={styles.center}>
         {title}
@@ -29,7 +30,7 @@ export function EmptyState({ icon, title, body, action }: Props) {
         </Text>
       ) : null}
       {action ? <View style={styles.action}>{action}</View> : null}
-    </Animated.View>
+    </Appear>
   )
 }
 

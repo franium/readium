@@ -2,7 +2,6 @@ import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
-import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Line } from 'react-native-svg'
 import { authorsLine, largeCoverUrl, progressLine, type Book } from '@/library/book'
@@ -11,6 +10,7 @@ import { PageSheet } from '@/library/PageProgress'
 import { useReadingMs, useRunningSession } from '@/library/ReadingClock'
 import { titleInSeries } from '@/library/series'
 import { clockText, sessionLine, type ActiveSession } from '@/library/session'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { IconButton } from '@/ui/IconButton'
@@ -70,7 +70,7 @@ function BookHeader({ book }: { book: Book }) {
   const ink = theme.onPrimaryContainer
   const progress = progressLine(book)
   return (
-    <Animated.View entering={enterUp()} style={styles.book}>
+    <Appear entering={enterUp()} style={styles.book}>
       <Cover uri={largeCoverUrl(book.coverUrl)} fallbackUri={book.coverUrl} title={book.title} width={96} style={styles.cover} />
       <Text variant="titleLarge" emphasized color={ink} numberOfLines={2} accessibilityRole="header" style={styles.center}>
         {titleInSeries(book.title, book.series)}
@@ -78,7 +78,7 @@ function BookHeader({ book }: { book: Book }) {
       <Text variant="bodyMedium" color={ink} numberOfLines={1} style={[styles.center, styles.muted]}>
         {[authorsLine(book.authors), progress].filter(Boolean).join(' · ')}
       </Text>
-    </Animated.View>
+    </Appear>
   )
 }
 

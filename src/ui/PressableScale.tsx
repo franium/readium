@@ -30,6 +30,7 @@ export function PressableScale({
   onPressOut,
   onPress,
   onLayout,
+  layout,
   ...rest
 }: Props) {
   const scale = useSharedValue(1)
@@ -47,6 +48,7 @@ export function PressableScale({
   return (
     <AnimatedPressable
       {...rest}
+      layout={reduceMotion ? undefined : layout}
       android_ripple={rippleColor ? { color: rippleColor, foreground: true } : undefined}
       onLayout={(event) => {
         if (pressedRadius !== undefined) height.set(event.nativeEvent.layout.height)

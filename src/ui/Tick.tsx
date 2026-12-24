@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Appear } from './Appear'
 import { Icon } from './Icon'
 import { fadeOut, popIn } from './motion'
 import { motion, useTheme } from './theme'
@@ -8,14 +8,14 @@ import { motion, useTheme } from './theme'
 export function Tick({ checked }: { checked: boolean }) {
   const theme = useTheme()
   return (
-    <Animated.View entering={popIn} style={styles.slot}>
+    <Appear entering={popIn} style={styles.slot}>
       <View style={[styles.unchecked, { borderColor: theme.outline }]} />
       {checked ? (
-        <Animated.View entering={popIn} exiting={fadeOut(motion.fastEffects)} style={styles.mark}>
+        <Appear entering={popIn} exiting={fadeOut(motion.fastEffects)} style={styles.mark}>
           <Icon name="check_circle" size={28} color={theme.primary} filled />
-        </Animated.View>
+        </Appear>
       ) : null}
-    </Animated.View>
+    </Appear>
   )
 }
 

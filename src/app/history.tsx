@@ -6,6 +6,7 @@ import { authorsLine, homeSummary, type Book } from '@/library/book'
 import { bookCount } from '@/library/group'
 import { finishLabel, historyBalance, historyMonths, historyYears, readingHistory, type HistoryEntry, type HistoryMonth } from '@/library/history'
 import { useBooks } from '@/library/LibraryProvider'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
@@ -98,7 +99,7 @@ export default function HistoryScreen() {
           </ScrollView>
         }
       />
-      <Animated.View key={`${year}:${favourites}`} entering={fadeIn()} style={styles.flex}>
+      <Appear key={`${year}:${favourites}`} entering={fadeIn()} style={styles.flex}>
         <Animated.FlatList
           showsVerticalScrollIndicator={false}
           data={rows}
@@ -136,7 +137,7 @@ export default function HistoryScreen() {
           }
           renderItem={({ item }) => ('key' in item ? <EntryCard entry={item} /> : <MonthHeader month={item} />)}
         />
-      </Animated.View>
+      </Appear>
       <PageNavigationBar active="profile" />
     </View>
   )

@@ -22,6 +22,7 @@ import { ReadingBookCard } from '@/library/ReadingBookCard'
 import { useBooks, useLibrary, useLibraryView } from '@/library/LibraryProvider'
 import { librarySelection } from '@/library/selection'
 import { commonTopics, TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
+import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog, Dialog } from '@/ui/Dialog'
 import { EmptyState } from '@/ui/EmptyState'
@@ -178,13 +179,13 @@ export default function LibraryScreen() {
       title={!choosing ? 'Biblioteca' : chosen.length === 0 ? 'Elige libros' : chosen.length === 1 ? '1 libro' : `${chosen.length} libros`}
       trailing={
         choosing ? (
-          <Animated.View key="choosing" entering={fadeIn()} style={styles.actions}>
+          <Appear key="choosing" entering={fadeIn()} style={styles.actions}>
             <Button label="Todos" variant="text" onPress={() => librarySelection.add(visible.map((b) => b.id))} />
             {chosen.length > 0 ? (
               <IconButton icon="delete" accessibilityLabel="Eliminar de mi biblioteca" onPress={() => (chosen.length === 1 ? removeBooks(chosen) : setConfirming(true))} />
             ) : null}
             <IconButton icon="close" accessibilityLabel="Dejar de elegir" onPress={librarySelection.clear} />
-          </Animated.View>
+          </Appear>
         ) : (
           <View style={styles.add}>
             <IconButton icon="add" variant="filled" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
@@ -203,7 +204,7 @@ export default function LibraryScreen() {
       }
     >
       <GestureDetector gesture={swipe}>
-        <Animated.View key={shelf} entering={enterFromSide(direction)} style={styles.flex}>
+        <Appear key={shelf} entering={enterFromSide(direction)} style={styles.flex}>
           <ShelfList
             books={visible}
             chosen={chosen}
@@ -298,7 +299,7 @@ export default function LibraryScreen() {
               )
             }
           />
-        </Animated.View>
+        </Appear>
       </GestureDetector>
       {choosing && chosen.length > 0 ? <SelectionBar chosen={chosen} /> : null}
       {confirming && chosen ? (
@@ -349,7 +350,7 @@ function SelectionBar({ chosen }: { chosen: readonly string[] }) {
   }
   const assign = (kind: 'series' | 'topics' | 'collection') => router.push({ pathname: '/assign', params: { kind } })
   return (
-    <Animated.View entering={enterUp()} exiting={exitDown()} style={[styles.selectionBar, { backgroundColor: theme.surfaceContainer }]}>
+    <Appear entering={enterUp()} exiting={exitDown()} style={[styles.selectionBar, { backgroundColor: theme.surfaceContainer }]}>
       <View style={styles.selectionHeader}>
         <Text variant="labelLarge" color={theme.onSurfaceVariant}>
           Añadir a
@@ -376,7 +377,7 @@ function SelectionBar({ chosen }: { chosen: readonly string[] }) {
           )}
         </Dialog>
       ) : null}
-    </Animated.View>
+    </Appear>
   )
 }
 

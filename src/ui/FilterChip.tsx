@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Appear } from './Appear'
 import { Icon, type IconName } from './Icon'
 import { popIn, reflow } from './motion'
 import { PressableScale } from './PressableScale'
@@ -40,9 +40,9 @@ export function FilterChip({ label, selected, onPress, icon, role = 'radio' }: P
       {icon ? (
         <Icon name={icon} size={18} filled={selected} color={selected ? theme.onSecondaryContainer : theme.onSurfaceVariant} />
       ) : selected ? (
-        <Animated.View entering={popIn}>
+        <Appear entering={popIn}>
           <Icon name="check" size={18} color={theme.onSecondaryContainer} />
-        </Animated.View>
+        </Appear>
       ) : null}
       <Text variant="labelLarge" color={selected ? theme.onSecondaryContainer : theme.onSurface}>
         {label}
