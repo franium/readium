@@ -2,7 +2,7 @@ import { useLibrary } from '@/library/LibraryProvider'
 import { books } from '@/transfer/books-count'
 import { pickTextFile } from '@/transfer/files'
 import { fillDetailsInBackground } from '@/transfer/fill-details'
-import { parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
+import { overLibrary, parseGoodreadsExport, withoutKnownBooks } from '@/transfer/goodreads'
 import { Section, TransferPage, useTransferTask } from '@/transfer/TransferPage'
 import { Button } from '@/ui/Button'
 import { useSnackbar } from '@/ui/Snackbar'
@@ -20,7 +20,8 @@ export default function GoodreadsImportScreen() {
       const text = await pickTextFile(CSV_TYPES)
       if (text === null) return null
       const parsed = parseGoodreadsExport(text)
-      const fresh = withoutKnownBooks(parsed.books, library.getSnapshot())
+      const here = library.getSnapshot()
+      const fresh = overLibrary(withoutKnownBooks(parsed.books, here), here)
       const { added, updated } = library.merge(fresh)
       const already = parsed.books.length - added - updated
       if (added + updated > 0) {

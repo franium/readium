@@ -1,4 +1,4 @@
-import { bookKey, type Book, type Shelf } from '../library/book.ts'
+import { bookKey, moveToShelf, withMissingDetails, type Book, type Shelf } from '../library/book.ts'
 import { toIsbn13 } from '../search/isbn.ts'
 import { parseCsv } from './csv.ts'
 
@@ -104,4 +104,41 @@ export function withoutKnownBooks(imported: readonly Book[], library: readonly B
   return imported.filter(
     (book) => ids.has(book.id) || (!keys.has(bookKey(book)) && !(book.isbn !== null && isbns.has(book.isbn))),
   )
+}
+
+/** A reading Goodreads has over the one here: its shelf, rating and finish date, and nothing else changes. */
+function overBook(current: Book, incoming: Book): Book {
+  // Finished on Goodreads after the last change made here, so it is another reading.
+  const readAgain =
+    current.shelf === 'read' &&
+    current.finishedAt !== null &&
+    incoming.finishedAt !== null &&
+    current.updatedAt > current.finishedAt &&
+    incoming.finishedAt > current.updatedAt
+  const from = readAgain ? moveToShelf(current, 'want', incoming.updatedAt) : current
+  const { finishedYearOnly, ...moved } = moveToShelf(from, incoming.shelf, incoming.updatedAt)
+  const finishedAt = incoming.finishedAt ?? (current.shelf === incoming.shelf ? current.finishedAt : null)
+  // Goodreads does not say when a reading began: the date here stays only while it fits.
+  const began = incoming.shelf === 'reading' && current.shelf !== 'reading' && current.shelf !== 'dropped' ? null : moved.startedAt
+  const startedAt = began !== null && finishedAt !== null && began > finishedAt ? null : began
+  return withMissingDetails(
+    {
+      ...moved,
+      startedAt,
+      finishedAt,
+      ...(finishedYearOnly && incoming.finishedAt === null && { finishedYearOnly }),
+      rating: incoming.rating ?? current.rating,
+      updatedAt: incoming.updatedAt,
+    },
+    incoming,
+  )
+}
+
+/** Puts each book already in the library under its import, so that a re-import keeps notes, pages and past readings. */
+export function overLibrary(imported: readonly Book[], library: readonly Book[]): Book[] {
+  const byId = new Map(library.map((book) => [book.id, book]))
+  return imported.map((book) => {
+    const current = byId.get(book.id)
+    return current ? overBook(current, book) : book
+  })
 }

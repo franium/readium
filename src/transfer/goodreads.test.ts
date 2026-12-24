@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { newBook, type BookInfo } from '../library/book.ts'
+import { moveToShelf, newBook, setNotes, type Book, type BookInfo } from '../library/book.ts'
 import { parseCsv } from './csv.ts'
-import { GoodreadsImportError, parseGoodreadsExport, withoutKnownBooks } from './goodreads.ts'
+import { GoodreadsImportError, overLibrary, parseGoodreadsExport, withoutKnownBooks } from './goodreads.ts'
 
 const HEADER =
   'Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies'
@@ -162,5 +162,37 @@ describe('withoutKnownBooks', () => {
     const { books } = parseGoodreadsExport([HEADER, row({})].join('\n'))
     const existing = [{ ...books[0]!, rating: 2 }]
     assert.equal(withoutKnownBooks(books, existing).length, 1)
+  })
+})
+
+describe('overLibrary', () => {
+  const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime()
+  const imported = (fields: Partial<Record<string, string>>) => parseGoodreadsExport([HEADER, row(fields)].join('\n')).books
+  const over = (fields: Partial<Record<string, string>>, current: Book) => overLibrary(imported(fields), [current])[0]!
+
+  it('finishes a book being read here without losing its notes, start, page or synopsis', () => {
+    const [first] = imported({ 'Exclusive Shelf': 'currently-reading', 'Date Read': '', 'My Rating': '0' })
+    const here = setNotes({ ...first!, startedAt: day(2024, 2, 1), currentPage: 300, description: 'Arrakis.' }, 'Mi reseña', day(2024, 3, 1))
+    const book = over({}, here)
+    assert.deepEqual([book.shelf, book.rating, book.finishedAt], ['read', 5, day(2024, 3, 10)])
+    assert.deepEqual([book.notes, book.startedAt, book.currentPage, book.description], ['Mi reseña', day(2024, 2, 1), 300, 'Arrakis.'])
+    assert.deepEqual(book.pastReads, [])
+  })
+
+  it('keeps the earlier reading when Goodreads has a later one', () => {
+    const here = setNotes({ ...imported({})[0]!, startedAt: day(2024, 2, 1) }, 'Nota', day(2024, 5, 1))
+    const book = over({ 'Date Read': '2026/01/05' }, here)
+    assert.deepEqual([book.finishedAt, book.startedAt], [day(2026, 1, 5), null])
+    assert.deepEqual(book.pastReads, [{ startedAt: day(2024, 2, 1), finishedAt: day(2024, 3, 10) }])
+  })
+
+  it('takes a corrected date as a correction, and keeps the rating here when Goodreads has none', () => {
+    const book = over({ 'Date Read': '2024/04/01', 'My Rating': '0' }, { ...imported({})[0]!, rating: 4.5 })
+    assert.deepEqual([book.finishedAt, book.rating, book.pastReads.length], [day(2024, 4, 1), 4.5, 0])
+  })
+
+  it('does not invent dates for a book read without one', () => {
+    const here = moveToShelf(newBook({ ...imported({})[0]! }, 'want', 1), 'reading', 2)
+    assert.equal(over({ 'Date Read': '' }, here).finishedAt, null)
   })
 })
