@@ -93,9 +93,8 @@ jobs:
       - name: Say what was on screen
         if: failure()
         run: |
-          find e2e-debug -type f | head -60
           python3 .maestro/on-screen.py e2e-debug
-          for shot in $(find e2e-debug -name '*.png' | head -3); do
+          find e2e-debug -name '*assertCondition*.png' | head -3 | while IFS= read -r shot; do
             echo "SHOT $shot"
             convert "$shot" -resize 300x -quality 45 jpg:- | base64 -w 4000 | sed 's/^/B64 /'
           done

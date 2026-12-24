@@ -17,20 +17,7 @@ def texts(node, found):
             texts(value, found)
 
 
-def screens(node):
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if key == "hierarchyRoot":
-                yield value
-            else:
-                yield from screens(value)
-    elif isinstance(node, list):
-        for value in node:
-            yield from screens(value)
-
-
-for path in sorted(pathlib.Path(sys.argv[1]).rglob("commands-*.json")):
-    for screen in screens(json.loads(path.read_text())):
-        found = []
-        texts(screen, found)
-        print(f"{path.stem}: {' | '.join(found)}")
+for path in sorted(pathlib.Path(sys.argv[1]).rglob("screen-hierarchy/*.json")):
+    found = []
+    texts(json.loads(path.read_text()), found)
+    print(f"ON SCREEN {path.parent.parent.name}, {path.stem}: {' | '.join(found)}")
