@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite'
 import type { Book } from './book'
+import { createTurns } from './in-turn'
 import type { LibraryPort } from './library-store'
 import type { SettingsPort } from './settings-store'
 
@@ -14,6 +15,8 @@ const UPSERT_BOOK = 'INSERT OR REPLACE INTO books (id, shelf, updated_at, data) 
 export async function openSqliteStorage(): Promise<{ library: LibraryPort; settings: SettingsPort }> {
   const db = await SQLite.openDatabaseAsync(DATABASE_NAME)
   await migrate(db)
+  // Both ports write through the same connection, so their writes take turns.
+  const inTurn = createTurns()
 
   const library: LibraryPort = {
     async loadAll() {
@@ -21,17 +24,19 @@ export async function openSqliteStorage(): Promise<{ library: LibraryPort; setti
       return rows.map((row) => JSON.parse(row.data) as Book)
     },
     async save(book) {
-      await db.runAsync(UPSERT_BOOK, book.id, book.shelf, book.updatedAt, JSON.stringify(book))
+      await inTurn(() => db.runAsync(UPSERT_BOOK, book.id, book.shelf, book.updatedAt, JSON.stringify(book)))
     },
     async saveMany(books) {
-      await db.withTransactionAsync(async () => {
-        for (const book of books) {
-          await db.runAsync(UPSERT_BOOK, book.id, book.shelf, book.updatedAt, JSON.stringify(book))
-        }
-      })
+      await inTurn(() =>
+        db.withTransactionAsync(async () => {
+          for (const book of books) {
+            await db.runAsync(UPSERT_BOOK, book.id, book.shelf, book.updatedAt, JSON.stringify(book))
+          }
+        }),
+      )
     },
     async remove(id) {
-      await db.runAsync('DELETE FROM books WHERE id = ?', id)
+      await inTurn(() => db.runAsync('DELETE FROM books WHERE id = ?', id))
     },
   }
 
@@ -41,10 +46,10 @@ export async function openSqliteStorage(): Promise<{ library: LibraryPort; setti
       return Object.fromEntries(rows.map((row) => [row.key, row.value]))
     },
     async set(key, value) {
-      await db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', key, value)
+      await inTurn(() => db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', key, value))
     },
     async remove(key) {
-      await db.runAsync('DELETE FROM settings WHERE key = ?', key)
+      await inTurn(() => db.runAsync('DELETE FROM settings WHERE key = ?', key))
     },
   }
 
