@@ -35,7 +35,7 @@ function isAbort(error: unknown): boolean {
 }
 
 /**
- * Book search: Google Books first (fast, rich data), Open Library when Google fails or is slow
+ * Book search: Google Books first (fast, rich data), Open Library when Google fails, finds nothing or is slow
  * (keyless quota is shared per IP and often answers 429). Recent queries are cached in an LRU,
  * and every result is remembered by id so the detail screen opens instantly.
  */
@@ -56,13 +56,12 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
   }
 
   /**
-   * Google Books first. Open Library is asked as well when Google fails, has no result for an ISBN,
-   * or keeps the reader waiting: then whichever answers first with books wins. Neither may hang.
+   * Google Books first. Open Library is asked as well when Google fails, finds nothing or keeps the reader
+   * waiting: then whichever answers first with books wins. Neither may hang.
    */
   function fetchBooks(query: string, signal?: AbortSignal): Promise<BookInfo[]> {
     const googleUrl = buildSearchUrl(query, options.googleApiKey)
     if (!googleUrl) return Promise.resolve([])
-    const isbn = /^isbn:/i.test(query.trim())
     const google = new AbortController()
     const openLibrary = new AbortController()
     const timers: ReturnType<typeof setTimeout>[] = []
@@ -140,7 +139,7 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
         .then(
           (books) => {
             // Google misses many editions (scanned barcodes especially); Open Library often has them.
-            if (books.length > 0 || !isbn) return finish(books)
+            if (books.length > 0) return finish(books)
             googleState = 'empty'
             askOpenLibrary()
             neither()

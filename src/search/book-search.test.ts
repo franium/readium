@@ -233,14 +233,24 @@ describe('ISBN lookups', () => {
     }
   })
 
-  it('keeps an empty Google answer for ordinary text queries', async () => {
+  it('asks Open Library for a title Google does not have', async () => {
     const calls: string[] = []
     const fetchFn = async (url: string) => {
       calls.push(url)
-      return { ok: true, status: 200, json: async () => ({ totalItems: 0 }) }
+      return { ok: true, status: 200, json: async () => (url.includes('openlibrary') ? { docs: [{ key: '/works/OL1W', title: 'Dune' }] } : { totalItems: 0 }) }
     }
-    assert.deepEqual(await createSearchClient(fetchFn).search('zzzz'), [])
-    assert.equal(calls.length, 1)
+    assert.deepEqual((await createSearchClient(fetchFn).search('dune')).map((b) => b.id), ['ol:OL1W'])
+    assert.equal(calls.length, 2)
+  })
+
+  it('finds nothing when neither has it, even if Open Library fails', async () => {
+    for (const ok of [true, false]) {
+      const fetchFn = async (url: string) => {
+        const up = ok || !url.includes('openlibrary')
+        return { ok: up, status: up ? 200 : 503, json: async () => ({}) }
+      }
+      assert.deepEqual(await createSearchClient(fetchFn).search('zzzz'), [])
+    }
   })
 })
 

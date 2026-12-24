@@ -1,6 +1,6 @@
 # Política de privacidad de Readium
 
-Última actualización: 18 de diciembre de 2026
+Última actualización: 24 de diciembre de 2026
 
 Readium es una app para llevar tu registro de lecturas. Está hecha para que tus datos se queden en tu teléfono.
 
@@ -13,7 +13,7 @@ Readium es una app para llevar tu registro de lecturas. Está hecha para que tus
 
 ## Qué sale del teléfono
 
-- **Búsquedas**: cuando buscas un libro o escaneas un código de barras, el texto buscado o el ISBN se envía a [Google Books](https://policies.google.com/privacy) y, si no responde, a [Open Library](https://openlibrary.org/privacy) para obtener los resultados. Esas peticiones no incluyen nada de tu biblioteca.
+- **Búsquedas**: cuando buscas un libro o escaneas un código de barras, el texto buscado o el ISBN se envía a [Google Books](https://policies.google.com/privacy) y, si no responde, tarda o no encuentra nada, a [Open Library](https://openlibrary.org/privacy) para obtener los resultados. Esas peticiones no incluyen nada de tu biblioteca.
 - **Portadas**: las imágenes de las portadas se descargan de esos mismos servicios. Si buscas otra portada para un libro, se les envía su título y su autor.
 - **Series y temas**: para reconocer la serie y los temas de tus libros y proponerte los libros que te faltan de una serie, Readium consulta [Open Library](https://openlibrary.org) con el ISBN o el título y el autor de cada libro guardado. Para mostrar el nombre de cada serie en español, consulta [Wikidata](https://www.wikidata.org) con los identificadores públicos de los libros de esa serie. No envía tus notas, puntuaciones, fechas ni quién eres.
 - **Copia automática de Android**: si tienes activada la copia de seguridad de Google en tu teléfono, Android puede incluir los datos de Readium en ella, cifrada y asociada a tu cuenta de Google. Puedes desactivarla en los ajustes de Android.
