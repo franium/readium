@@ -18,7 +18,12 @@ concurrency:
 
 jobs:
   e2e:
-    name: Android emulator
+    name: ${{ matrix.still && 'Without animations' || 'With animations' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android's "Remove animations" is an accessibility setting: the app has to work with it too.
+        still: [false, true]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -83,7 +88,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          disable-animations: true
+          disable-animations: ${{ matrix.still }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install readium-e2e.apk
@@ -94,6 +99,7 @@ jobs:
         if: failure()
         run: |
           python3 .maestro/on-screen.py e2e-debug
+          sudo apt-get install -y -qq imagemagick > /dev/null
           find e2e-debug -name '*assertCondition*.png' | head -3 | while IFS= read -r shot; do
             echo "SHOT $shot"
             convert "$shot" -resize 300x -quality 45 jpg:- | base64 -w 4000 | sed 's/^/B64 /'
@@ -103,7 +109,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e
+          name: e2e-${{ matrix.still && 'still' || 'moving' }}
           path: |
             e2e-report.xml
             e2e-debug
