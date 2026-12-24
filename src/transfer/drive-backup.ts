@@ -109,7 +109,8 @@ export async function runDriveBackup({
   const personal = personalData(settings)
   try {
     if (!replace && (await findForeignCopy(client, settings)) !== null) return 'found'
-    await client.upload(serializeBackup(books, now, goals, personal))
+    // Replacing a copy made elsewhere keeps it among the earlier ones.
+    await client.upload(serializeBackup(books, now, goals, personal), { books: books.length, now, apart: replace })
   } catch (error) {
     settings.setText(DRIVE_KEYS.lastError, error instanceof Error ? error.message : String(error))
     return 'failed'

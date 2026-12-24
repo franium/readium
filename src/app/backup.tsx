@@ -4,13 +4,13 @@ import { formatDateTime } from '@/library/book'
 import { useBackupTimes, useCollections, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { backupFileName, parseBackup, personalData, restoreKept, serializeBackup } from '@/transfer/backup'
 import { books } from '@/transfer/books-count'
-import { createDriveClient, DriveError } from '@/transfer/drive'
+import { createDriveClient, DRIVE_VERSIONS, DriveError, type RemoteBackup } from '@/transfer/drive'
 import { DRIVE_KEYS, driveStatus, findForeignCopy, markDriveRestored, runDriveBackup, type DriveStatus } from '@/transfer/drive-backup'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
 import { connectGoogleDrive, disconnectGoogleDrive, googleDriveAuth } from '@/transfer/google-drive-auth'
 import { cardStyles, Section, TransferPage, useTransferTask } from '@/transfer/TransferPage'
 import { Button } from '@/ui/Button'
-import { ConfirmDialog, Dialog, dialogActions } from '@/ui/Dialog'
+import { ConfirmDialog, Dialog, dialogActions, DialogFrame } from '@/ui/Dialog'
 import { Icon } from '@/ui/Icon'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { Text } from '@/ui/Text'
@@ -29,6 +29,8 @@ export default function BackupScreen() {
   /** The time of the copy just shared, until the reader says whether it was saved. */
   const [shared, setShared] = useState<number | null>(null)
   const [replacing, setReplacing] = useState(false)
+  /** The copies on Drive to choose from. */
+  const [versions, setVersions] = useState<RemoteBackup[] | null>(null)
   const { busy, report, run, scroll } = useTransferTask<'export' | 'restore' | 'drive'>()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
@@ -74,15 +76,23 @@ export default function BackupScreen() {
 
   const restoreFromDrive = () =>
     run('drive', async () => {
-      const text = await driveClient().download()
-      if (text === null) {
-        settings.clear(DRIVE_KEYS.foundAt)
-        return 'No hay ninguna copia de Readium en este Google Drive.'
+      const found = await driveClient().list()
+      if (found.length > 1) {
+        setVersions(found)
+        return null
       }
-      const restored = applyBackup(text)
-      markDriveRestored(settings)
-      return restored
+      if (found[0]) return restoreVersion(found[0])
+      settings.clear(DRIVE_KEYS.foundAt)
+      return 'No hay ninguna copia de Readium en este Google Drive.'
     })
+
+  const restoreVersion = async ({ id }: RemoteBackup) => {
+    const text = await driveClient().download(id)
+    if (text === null) throw new DriveError(404)
+    const restored = applyBackup(text)
+    markDriveRestored(settings)
+    return restored
+  }
 
   const backUpToDrive = (replace = false) =>
     run('drive', async () => {
@@ -159,7 +169,7 @@ export default function BackupScreen() {
       {replacing ? (
         <ConfirmDialog
           title="¿Reemplazar la copia de Drive?"
-          supporting="Los libros que solo estén en esa copia se perderán. Si la restauras, se juntan con los de este teléfono."
+          supporting={`La de este teléfono pasará a ser la actual. La otra se conserva mientras esté entre las ${DRIVE_VERSIONS} últimas. Si la restauras, sus libros se juntan con los de aquí.`}
           confirmLabel="Reemplazar"
           onConfirm={() => {
             setReplacing(false)
@@ -167,6 +177,36 @@ export default function BackupScreen() {
           }}
           onDismiss={() => setReplacing(false)}
         />
+      ) : null}
+      {versions ? (
+        <DialogFrame placement="sheet" onDismiss={() => setVersions(null)}>
+          {(leave) => (
+            <>
+              <Text variant="headlineSmall" accessibilityRole="header">
+                ¿Qué copia restauro?
+              </Text>
+              <Text variant="bodyMedium">Sus libros se juntan con los de este teléfono. No se borra ninguno.</Text>
+              <View style={cardStyles.stack}>
+                {versions.map((version) => (
+                  <Button
+                    key={version.id}
+                    label={[formatDateTime(version.modifiedAt), version.books === null ? null : books(version.books)].filter(Boolean).join(' · ')}
+                    variant="tonal"
+                    onPress={() =>
+                      leave(() => {
+                        setVersions(null)
+                        void run('drive', () => restoreVersion(version))
+                      })
+                    }
+                  />
+                ))}
+              </View>
+              <View style={dialogActions}>
+                <Button label="Cancelar" variant="text" onPress={() => leave(() => setVersions(null))} />
+              </View>
+            </>
+          )}
+        </DialogFrame>
       ) : null}
       {shared !== null ? (
         <Dialog title="¿Guardaste la copia?" supporting="Así sabremos cuándo recordarte la próxima." onDismiss={() => setShared(null)}>
@@ -240,6 +280,7 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
           ? [
               failed && status.lastBackupAt ? `Última copia guardada: ${formatDateTime(status.lastBackupAt)}.` : null,
               'Al salir de la app, si cambiaste algo, la copia se actualiza sola, como mucho cada media hora.',
+              `Se guardan las de los últimos ${DRIVE_VERSIONS} días con cambios.`,
             ]
               .filter(Boolean)
               .join(' ')

@@ -130,7 +130,7 @@ describe('runDriveBackup', () => {
 describe('a copy made elsewhere', () => {
   const drive = () => {
     const uploads: string[] = []
-    return { uploads, find: async () => ({ id: 'f', modifiedAt: 7 }), upload: async (text: string) => (uploads.push(text), { modifiedAt: 9 }) }
+    return { uploads, find: async () => ({ id: 'f', modifiedAt: 7, books: null }), upload: async (text: string) => (uploads.push(text), { modifiedAt: 9 }) }
   }
 
   it('is not replaced by the first upload of a phone, and waits for the reader', async () => {

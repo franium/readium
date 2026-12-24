@@ -63,30 +63,53 @@ describe('Drive backup client', () => {
     assert.equal(drive.call(0).auth, 'Bearer t1')
   })
 
+  const UPLOADS = 'https://www.googleapis.com/upload/drive/v3/files'
+  const saved = () => json({ modifiedTime: '2026-12-09T08:00:00.000Z' })
+  const noon = (day: number) => new Date(2026, 11, day, 12)
+  const versions = (...days: number[]) => json({ files: days.map((day) => ({ id: `d${day}`, modifiedTime: noon(day).toISOString() })) })
+  const upload = (drive: ReturnType<typeof fakeDrive>, options: { apart?: boolean } = {}) =>
+    createDriveClient(auth(), drive.fetch).upload('{"books":[]}', { books: 3, now: noon(9).getTime() + 3_600_000, ...options })
+
   it('creates the file in the app data folder on the first upload', async () => {
-    const drive = fakeDrive({
-      [LIST]: noFile,
-      'POST https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart': () =>
-        json({ id: 'f1', modifiedTime: '2026-12-09T08:00:00.000Z' }),
-    })
-    const result = await createDriveClient(auth(), drive.fetch).upload('{"books":[]}')
+    const drive = fakeDrive({ [LIST]: noFile, [`POST ${UPLOADS}?uploadType=multipart`]: saved })
+    const result = await upload(drive)
     const post = drive.call(1)
     assert.match(post.contentType ?? '', /^multipart\/related; boundary=/)
-    assert.ok(post.body?.includes(JSON.stringify({ name: DRIVE_BACKUP_NAME, parents: ['appDataFolder'], mimeType: 'application/json' })))
+    assert.ok(post.body?.includes(JSON.stringify({ name: DRIVE_BACKUP_NAME, parents: ['appDataFolder'], mimeType: 'application/json', appProperties: { books: '3' } })))
     assert.ok(post.body?.includes('{"books":[]}'))
     assert.deepEqual(result, { modifiedAt: Date.parse('2026-12-09T08:00:00.000Z') })
   })
 
-  it('overwrites the existing file on later uploads', async () => {
-    const drive = fakeDrive({
-      [LIST]: oneFile,
-      'PATCH https://www.googleapis.com/upload/drive/v3/files/f1?uploadType=media': () =>
-        json({ id: 'f1', modifiedTime: '2026-12-09T09:00:00.000Z' }),
-    })
-    await createDriveClient(auth(), drive.fetch).upload('{"v":2}')
+  it('writes over the copy of the same day, and leaves the others', async () => {
+    const drive = fakeDrive({ [LIST]: () => versions(9, 8, 7, 6, 5), [`PATCH ${UPLOADS}/d9?uploadType=multipart`]: saved })
+    await upload(drive)
     assert.equal(drive.calls.length, 2)
-    assert.equal(drive.call(1).body, '{"v":2}')
-    assert.equal(drive.call(1).contentType, 'application/json')
+    // Drive refuses to change the folder of a file in an update.
+    assert.ok(!drive.call(1).body?.includes('parents'))
+    assert.ok(drive.call(1).body?.includes('{"books":[]}'))
+  })
+
+  it('adds a copy on another day, or when asked to, and keeps the last five', async () => {
+    for (const [days, options, gone] of [[[8, 7, 6, 5, 4, 3], {}, ['d4', 'd3']], [[9, 8, 7, 6, 5], { apart: true }, ['d5']], [[8, 7], {}, []]] as const) {
+      const drive = fakeDrive({ [LIST]: () => versions(...days), [`POST ${UPLOADS}`]: saved, 'DELETE https://www.googleapis.com/drive/v3/files/': () => new Response(null, { status: 204 }) })
+      await upload(drive, options)
+      assert.deepEqual(drive.calls.slice(2).map(({ method, url }) => [method, url.split('/').at(-1)]), gone.map((id) => ['DELETE', id]))
+    }
+  })
+
+  it('counts as saved even when an old copy cannot be deleted', async () => {
+    const drive = fakeDrive({ [LIST]: () => versions(8, 7, 6, 5, 4), [`POST ${UPLOADS}`]: saved, 'DELETE https://www.googleapis.com/drive/v3/files/': () => json({}, 500) })
+    assert.ok((await upload(drive)).modifiedAt)
+  })
+
+  it('lists the copies with their books, and downloads the one chosen', async () => {
+    const drive = fakeDrive({
+      [LIST]: () => json({ files: [{ id: 'a', modifiedTime: '2026-12-02T10:00:00.000Z', appProperties: { books: '120' } }, { id: 'b', modifiedTime: '2026-12-01T10:00:00.000Z' }] }),
+      'GET https://www.googleapis.com/drive/v3/files/b?alt=media': () => new Response('b'),
+    })
+    const client = createDriveClient(auth(), drive.fetch)
+    assert.deepEqual((await client.list()).map(({ id, books }) => [id, books]), [['a', 120], ['b', null]])
+    assert.equal(await client.download('b'), 'b')
   })
 
   it('downloads the backup text, or null when there is none', async () => {
@@ -105,6 +128,7 @@ describe('Drive backup client', () => {
     assert.deepEqual(await createDriveClient(auth(), drive.fetch).find(), {
       id: 'f1',
       modifiedAt: Date.parse('2026-12-01T10:00:00.000Z'),
+      books: null,
     })
   })
 
