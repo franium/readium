@@ -84,7 +84,7 @@ export function NextInSeries({ books, now, children }: { books: Book[]; now: num
           book={book}
           meta={
             <Text variant="labelLarge" color={theme.primary} numberOfLines={2}>
-              {`Sigue a ${series.name}`}
+              {`Sigue a ${series.after}`}
             </Text>
           }
           trailing={

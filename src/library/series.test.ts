@@ -115,6 +115,10 @@ describe('seriesProgress', () => {
     assert.deepEqual(next([book('a', vol(1), { shelf: 'read', finishedAt: NOW - 400 * DAY }), book('b', vol(2))]), [])
     assert.deepEqual(next([book('a', vol(1), { shelf: 'read', finishedAt: null }), book('b', vol(2))]), [])
   })
+  it('says which book it follows by its own title, without the series in it', () => {
+    const shining = book('a', vol(1, 'The Shining'), { ...read, title: 'El resplandor (The Shining #1)' })
+    assert.deepEqual(seriesProgress([shining, book('b', vol(2, 'The Shining'))], NOW).map((p) => p.after), ['El resplandor'])
+  })
   it('goes by the furthest volume read, most recent series first', () => {
     const books = [
       book('a', vol(1), read),

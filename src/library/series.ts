@@ -139,6 +139,8 @@ export type SeriesProgress = {
   name: string
   /** The furthest volume read. */
   position: number
+  /** Its title, in the reader's own edition: the name of the series is often in English. */
+  after: string
   finishedAt: number
   /** The following volume, waiting on "Por leer"; null when it is not in the library. */
   next: Book | null
@@ -167,7 +169,7 @@ export function seriesProgress(books: readonly Book[], now: number): SeriesProgr
       })
       const next = follows.find((b) => b.shelf === 'want') ?? null
       if (!next && (follows.length > 0 || !group.key)) return []
-      return [{ id: group.id, name: group.name, position, finishedAt: last.finishedAt, next, key: group.key }]
+      return [{ id: group.id, name: group.name, position, after: titleInSeries(last.title, last.series), finishedAt: last.finishedAt, next, key: group.key }]
     })
     .sort((a, b) => b.finishedAt - a.finishedAt)
 }
