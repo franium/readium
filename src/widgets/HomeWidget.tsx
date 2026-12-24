@@ -4,6 +4,7 @@ import { useLibrary, useSettings } from '@/library/LibraryProvider'
 import { readingWidget } from './ReadingWidget'
 import { widgetCover } from './widget-cover'
 import { widgetBook, widgetData } from './widget-data'
+import { widgetTint } from './widget-tint'
 
 /** Several changes usually come together, such as a page and the day it was read. */
 const SETTLE_MS = 400
@@ -22,7 +23,9 @@ export function HomeWidget() {
       const mine = turn
       const now = Date.now()
       const books = library.getSnapshot()
-      const data = { ...widgetData(books, settings.readDays(), now, settings.goal(new Date(now).getFullYear())), cover: await widgetCover(widgetBook(books, now)) }
+      const base = widgetData(books, settings.readDays(), now, settings.goal(new Date(now).getFullYear()))
+      const cover = await widgetCover(widgetBook(books, now))
+      const data = { ...base, cover, tint: settings.widgetTint() ? await widgetTint(cover) : '' }
       const next = JSON.stringify(data)
       // A later change may have overtaken a cover still on its way.
       if (mine !== turn || next === shown) return

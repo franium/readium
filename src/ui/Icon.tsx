@@ -61,6 +61,7 @@ export type IconName =
   | 'redeem'
   | 'bar_chart'
   | 'timer'
+  | 'palette'
   | 'pause'
   | 'play_arrow'
   | 'keyboard_arrow_down'

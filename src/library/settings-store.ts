@@ -27,6 +27,7 @@ const DAY_READ_PREFIX = 'day-read:'
 const APPEARANCE_KEY = 'appearance'
 const LIBRARY_VIEW_KEY = 'library:view'
 const SEARCH_RATINGS_KEY = 'search:ratings'
+const WIDGET_TINT_KEY = 'widget:tint'
 const READER_NAME_KEY = 'reader:name'
 const READER_PHOTO_KEY = 'reader:photo'
 
@@ -159,6 +160,9 @@ export function createSettingsStore(
     /** Whether search results show other readers' ratings; on until turned off. */
     searchRatings: (): boolean => values.get(SEARCH_RATINGS_KEY) !== 'off',
     setSearchRatings: (show: boolean) => setText(SEARCH_RATINGS_KEY, show ? 'on' : 'off'),
+    /** Whether the widget takes the colours of the cover; off until turned on. */
+    widgetTint: (): boolean => values.get(WIDGET_TINT_KEY) === 'on',
+    setWidgetTint: (on: boolean) => setText(WIDGET_TINT_KEY, on ? 'on' : 'off'),
     /** Every text stored under keys that start with `prefix`. */
     textsWithPrefix: (prefix: string): string[] =>
       [...values].filter(([key]) => key.startsWith(prefix)).map(([, value]) => value),

@@ -136,6 +136,13 @@ function ProfileContent() {
           label="Tema"
           detail={APPEARANCES.find(({ value }) => value === appearance)?.label ?? ''}
           onPress={() => setChoosingTheme(true)}
+        />
+        <Row
+          icon="palette"
+          label="Widget con los colores del libro"
+          detail="El fondo sale de la portada"
+          checked={settings.widgetTint()}
+          onPress={() => settings.setWidgetTint(!settings.widgetTint())}
           last
         />
         {choosingTheme ? (

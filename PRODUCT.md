@@ -46,7 +46,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - The library search also looks in notes, quotes, series and loans, and says where it found the book.
 - Every quote together, searchable, from Perfil.
 - When the book in hand will be finished, at the pace of the last two weeks.
-- Home screen widget: the book in hand, its page, the streak while it holds, and two buttons, to note the page and to mark today as read.
+- Home screen widget: the book in hand, its page, the streak while it holds, and two buttons, to note the page and to mark today as read. Its colours can come from the cover (Perfil, off by default).
 - Summary of a year, from Inicio and the history, which can be shared as a picture.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.

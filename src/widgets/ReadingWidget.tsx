@@ -10,10 +10,17 @@ import type { WidgetData } from './widget-data'
  */
 function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
   'widget'
-  const colors =
+  const own =
     environment.colorScheme === 'dark'
       ? { surface: '#1B1C19', text: '#E4E2DD', muted: '#C2C8C2', bar: '#B0CDBD', track: '#353531', button: '#233D31', onButton: '#B0CDBD', accent: '#FFB59C' }
       : { surface: '#F4F0E7', text: '#292B27', muted: '#5A5A52', bar: '#0D271C', track: '#E0D9CA', button: '#EFE2CD', onButton: '#3B2A17', accent: '#A23E18' }
+
+  // White text on a deep tone of the cover, day and night (src/widgets/tint.ts).
+  const [surface, muted, track, button, onButton] = (data.tint || '').split(',')
+  const colors =
+    surface && muted && track && button && onButton
+      ? { surface, text: '#FFFFFF', muted, bar: '#FFFFFF', track, button, onButton, accent: '#FFFFFF' }
+      : own
 
   // The widget may be drawn days after the app was last open: a streak holds until the day after its last day.
   const today = new Date()
@@ -65,7 +72,7 @@ function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
             {data.readUrl ? (
               // Once marked it only opens Readium: a stray tap must not take the day back.
               <Box modifiers={[background(readToday ? colors.track : colors.button), cornerRadius(16), openURL(readToday ? data.url : data.readUrl), padding(12, 7, 12, 7)]}>
-                <Text color={readToday ? colors.muted : colors.onButton} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
+                <Text color={readToday ? colors.text : colors.onButton} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
                   {readToday ? 'Leído hoy' : 'He leído hoy'}
                 </Text>
               </Box>
@@ -85,6 +92,7 @@ const EMPTY: WidgetData = {
   pages: '',
   progress: -1,
   cover: '',
+  tint: '',
   url: 'readium://',
   noteUrl: '',
   streak: 0,

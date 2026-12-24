@@ -13,6 +13,8 @@ export type WidgetData = {
   progress: number
   /** A picture in the widgets' folder, or empty. */
   cover: string
+  /** Colours out of the cover, by commas: surface, muted text, track, button and its text. Empty for Readium's own. */
+  tint: string
   /** What a tap opens. */
   url: string
   /** Opens the book ready to note the page; empty when it is not being read. */
@@ -39,7 +41,7 @@ export function widgetData(
   readDays: readonly string[],
   now: number,
   yearGoal: number | null = null,
-): Omit<WidgetData, 'cover'> {
+): Omit<WidgetData, 'cover' | 'tint'> {
   const book = widgetBook(books, now)
   const summary = homeSummary(books, now)
   const goalYear = new Date(now).getFullYear()
