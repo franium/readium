@@ -10,6 +10,7 @@ import {
   DRIVE_KEYS,
   driveBackupDue,
   driveStatus,
+  markDriveRestored,
   runDriveBackup,
 } from './drive-backup.ts'
 
@@ -72,12 +73,12 @@ describe('runDriveBackup', () => {
     settings.setText(DRIVE_KEYS.lastError, 'old failure')
     const uploads: string[] = []
     const ok = await runDriveBackup({
-      client: { upload: async (text) => (uploads.push(text), { modifiedAt: 7 }) },
+      client: { find: async () => null, upload: async (text) => (uploads.push(text), { modifiedAt: 7 }) },
       books: [book('a', 5)],
       settings,
       now: 42,
     })
-    assert.equal(ok, true)
+    assert.equal(ok, 'saved')
     assert.equal(uploads.length, 1)
     const uploaded = JSON.parse(uploads[0] ?? '{}') as { format: string; books: { id: string }[] }
     assert.equal(uploaded.books[0]?.id, 'a')
@@ -85,7 +86,7 @@ describe('runDriveBackup', () => {
     assert.equal(settings.time(LAST_BACKUP_KEY), 42)
     assert.equal(settings.text(DRIVE_KEYS.fingerprint), backupFingerprint([book('a', 5)], {}))
     assert.equal(settings.text(DRIVE_KEYS.lastError), null)
-    assert.deepEqual(driveStatus(settings), { account: null, lastBackupAt: 42, lastError: null })
+    assert.deepEqual(driveStatus(settings), { account: null, lastBackupAt: 42, lastError: null, foundAt: null })
   })
 
   it('includes the collections and the profile', async () => {
@@ -95,7 +96,7 @@ describe('runDriveBackup', () => {
     const { id } = createCollections(settings).create('Verano', ['a'])
     const uploads: string[] = []
     await runDriveBackup({
-      client: { upload: async (text) => (uploads.push(text), { modifiedAt: 7 }) },
+      client: { find: async () => null, upload: async (text) => (uploads.push(text), { modifiedAt: 7 }) },
       books: [],
       settings,
       now: 42,
@@ -110,6 +111,7 @@ describe('runDriveBackup', () => {
     settings.setTime(DRIVE_KEYS.lastBackupAt, 10)
     const ok = await runDriveBackup({
       client: {
+        find: async () => null,
         upload: async () => {
           throw new Error('offline')
         },
@@ -118,9 +120,46 @@ describe('runDriveBackup', () => {
       settings,
       now: 42,
     })
-    assert.equal(ok, false)
+    assert.equal(ok, 'failed')
     assert.equal(settings.time(DRIVE_KEYS.lastBackupAt), 10)
     assert.equal(settings.time(LAST_BACKUP_KEY), null)
     assert.equal(settings.text(DRIVE_KEYS.lastError), 'offline')
+  })
+})
+
+describe('a copy made elsewhere', () => {
+  const drive = () => {
+    const uploads: string[] = []
+    return { uploads, find: async () => ({ id: 'f', modifiedAt: 7 }), upload: async (text: string) => (uploads.push(text), { modifiedAt: 9 }) }
+  }
+
+  it('is not replaced by the first upload of a phone, and waits for the reader', async () => {
+    const settings = memorySettings()
+    const client = drive()
+    assert.equal(await runDriveBackup({ client, books: [book('a')], settings, now: 42 }), 'found')
+    assert.equal(client.uploads.length, 0)
+    assert.deepEqual([driveStatus(settings).foundAt, driveStatus(settings).lastBackupAt], [7, null])
+  })
+
+  it('is replaced once restored here, or when the reader says so', async () => {
+    const restored = memorySettings()
+    const client = drive()
+    await runDriveBackup({ client, books: [book('a')], settings: restored, now: 42 })
+    markDriveRestored(restored)
+    assert.equal(driveStatus(restored).foundAt, null)
+    assert.equal(await runDriveBackup({ client, books: [book('a')], settings: restored, now: 43 }), 'saved')
+
+    const replaced = memorySettings()
+    await runDriveBackup({ client, books: [book('a')], settings: replaced, now: 42 })
+    assert.equal(await runDriveBackup({ client, books: [book('a')], settings: replaced, now: 43, replace: true }), 'saved')
+    assert.equal(driveStatus(replaced).foundAt, null)
+    // From then on the copy is its own.
+    assert.equal(await runDriveBackup({ client, books: [book('b')], settings: replaced, now: 44 }), 'saved')
+  })
+
+  it('does not stop a phone that already backed up there', async () => {
+    const settings = memorySettings()
+    settings.setTime(DRIVE_KEYS.lastBackupAt, 10)
+    assert.equal(await runDriveBackup({ client: drive(), books: [book('a')], settings, now: 42 }), 'saved')
   })
 })

@@ -19,6 +19,8 @@ export function DriveAutoBackup() {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'background' || running.current) return
       if (!settings.text(DRIVE_KEYS.account)) return
+      // A copy made elsewhere waits for the reader to restore or replace it.
+      if (settings.time(DRIVE_KEYS.foundAt) !== null) return
       const books = library.getSnapshot()
       const now = Date.now()
       const due = driveBackupDue({

@@ -1,22 +1,24 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { formatDateTime } from '@/library/book'
 import { useBackupTimes, useCollections, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { backupFileName, parseBackup, personalData, restoreKept, serializeBackup } from '@/transfer/backup'
 import { books } from '@/transfer/books-count'
 import { createDriveClient, DriveError } from '@/transfer/drive'
-import { DRIVE_KEYS, driveStatus, runDriveBackup, type DriveStatus } from '@/transfer/drive-backup'
+import { DRIVE_KEYS, driveStatus, findForeignCopy, markDriveRestored, runDriveBackup, type DriveStatus } from '@/transfer/drive-backup'
 import { pickTextFile, shareTextFile } from '@/transfer/files'
 import { connectGoogleDrive, disconnectGoogleDrive, googleDriveAuth } from '@/transfer/google-drive-auth'
 import { cardStyles, Section, TransferPage, useTransferTask } from '@/transfer/TransferPage'
 import { Button } from '@/ui/Button'
+import { ConfirmDialog, Dialog, dialogActions } from '@/ui/Dialog'
 import { Icon } from '@/ui/Icon'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
-import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 
 const JSON_TYPES = ['application/json', 'text/plain', 'application/octet-stream']
+
+const FOUND_COPY = 'Este Google Drive ya tiene una copia de Readium. Elige abajo qué hacer con ella.'
 
 /** Keeps the library safe: the automatic copy in Google Drive, and copies in a file. */
 export default function BackupScreen() {
@@ -24,7 +26,9 @@ export default function BackupScreen() {
   const settings = useSettings()
   const collections = useCollections()
   const backupTimes = useBackupTimes()
-  const showSnackbar = useSnackbar()
+  /** The time of the copy just shared, until the reader says whether it was saved. */
+  const [shared, setShared] = useState<number | null>(null)
+  const [replacing, setReplacing] = useState(false)
   const { busy, report, run, scroll } = useTransferTask<'export' | 'restore' | 'drive'>()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
   const drive = driveStatus(settings)
@@ -34,14 +38,15 @@ export default function BackupScreen() {
       const now = Date.now()
       const snapshot = library.getSnapshot()
       await shareTextFile(backupFileName(now), serializeBackup(snapshot, now, settings.goals(), personalData(settings)), 'application/json', 'Guardar copia de Readium')
-      backupTimes.markExported(now)
+      // Android does not say whether the reader shared the file or closed the sheet.
+      setShared(now)
       return null
     })
 
   /** Merges a backup into the library; never deletes a book. */
   const applyBackup = (text: string) => {
     const backup = parseBackup(text)
-    const { added, updated } = library.merge(backup.books)
+    const { added, updated } = library.merge(backup.books, { complete: backup.complete })
     const goals = settings.restoreGoals(backup.goals)
     const collected = collections.merge(backup.collections ?? [])
     const profile = settings.restoreProfile(backup.profile ?? {})
@@ -70,15 +75,22 @@ export default function BackupScreen() {
   const restoreFromDrive = () =>
     run('drive', async () => {
       const text = await driveClient().download()
-      return text === null ? 'No hay ninguna copia de Readium en este Google Drive.' : applyBackup(text)
+      if (text === null) {
+        settings.clear(DRIVE_KEYS.foundAt)
+        return 'No hay ninguna copia de Readium en este Google Drive.'
+      }
+      const restored = applyBackup(text)
+      markDriveRestored(settings)
+      return restored
     })
 
-  const backUpToDrive = () =>
+  const backUpToDrive = (replace = false) =>
     run('drive', async () => {
       const snapshot = library.getSnapshot()
       if (snapshot.length === 0) return 'Tu biblioteca está vacía: no hay nada que copiar.'
-      const ok = await runDriveBackup({ client: driveClient(), books: snapshot, settings, now: Date.now() })
-      if (!ok) throw new DriveError(0)
+      const result = await runDriveBackup({ client: driveClient(), books: snapshot, settings, now: Date.now(), replace })
+      if (result === 'failed') throw new DriveError(0)
+      if (result === 'found') return FOUND_COPY
       return `Copia guardada en Google Drive: ${books(snapshot.length)}.`
     })
 
@@ -89,17 +101,12 @@ export default function BackupScreen() {
       settings.setText(DRIVE_KEYS.account, email)
       const snapshot = library.getSnapshot()
       if (snapshot.length === 0) {
-        // A new phone: offer what this account already saved.
-        const remote = await driveClient().find()
-        if (remote) {
-          showSnackbar(`Hay una copia en Drive del ${formatDateTime(remote.modifiedAt)}.`, {
-            label: 'Restaurar',
-            onPress: restoreFromDrive,
-          })
-        }
-        return `Google Drive conectado con ${email}.`
+        // A new phone: the card offers what this account already saved.
+        const found = await findForeignCopy(driveClient(), settings)
+        return found === null ? `Google Drive conectado con ${email}.` : FOUND_COPY
       }
-      await runDriveBackup({ client: driveClient(), books: snapshot, settings, now: Date.now() })
+      const result = await runDriveBackup({ client: driveClient(), books: snapshot, settings, now: Date.now() })
+      if (result === 'found') return FOUND_COPY
       return `Google Drive conectado con ${email}. A partir de ahora tu biblioteca se copia sola.`
     })
 
@@ -118,10 +125,17 @@ export default function BackupScreen() {
       <DriveCard status={drive} busy={busy === 'drive'}>
         {drive.account ? (
           <View style={cardStyles.stack}>
-            <View style={cardStyles.buttons}>
-              <Button label="Copiar ahora" variant="tonal" icon="cloud_upload" onPress={backUpToDrive} style={cardStyles.button} />
-              <Button label="Restaurar" variant="outlined" icon="cloud_download" onPress={restoreFromDrive} style={cardStyles.button} />
-            </View>
+            {drive.foundAt !== null ? (
+              <View style={cardStyles.buttons}>
+                <Button label="Restaurarla" icon="cloud_download" onPress={restoreFromDrive} style={cardStyles.button} />
+                <Button label="Reemplazarla" variant="outlined" icon="cloud_upload" onPress={() => setReplacing(true)} style={cardStyles.button} />
+              </View>
+            ) : (
+              <View style={cardStyles.buttons}>
+                <Button label="Copiar ahora" variant="tonal" icon="cloud_upload" onPress={() => backUpToDrive()} style={cardStyles.button} />
+                <Button label="Restaurar" variant="outlined" icon="cloud_download" onPress={restoreFromDrive} style={cardStyles.button} />
+              </View>
+            )}
             <Button label="Desconectar" variant="text" onPress={disconnectDrive} style={cardStyles.alignStart} />
           </View>
         ) : (
@@ -141,6 +155,38 @@ export default function BackupScreen() {
           <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={cardStyles.button} />
         </View>
       </Section>
+
+      {replacing ? (
+        <ConfirmDialog
+          title="¿Reemplazar la copia de Drive?"
+          supporting="Los libros que solo estén en esa copia se perderán. Si la restauras, se juntan con los de este teléfono."
+          confirmLabel="Reemplazar"
+          onConfirm={() => {
+            setReplacing(false)
+            void backUpToDrive(true)
+          }}
+          onDismiss={() => setReplacing(false)}
+        />
+      ) : null}
+      {shared !== null ? (
+        <Dialog title="¿Guardaste la copia?" supporting="Así sabremos cuándo recordarte la próxima." onDismiss={() => setShared(null)}>
+          {(leave) => (
+            <View style={dialogActions}>
+              <Button label="No" variant="text" onPress={() => leave(() => setShared(null))} />
+              <Button
+                label="Sí, guardada"
+                variant="text"
+                onPress={() =>
+                  leave(() => {
+                    backupTimes.markExported(shared)
+                    setShared(null)
+                  })
+                }
+              />
+            </View>
+          )}
+        </Dialog>
+      ) : null}
     </TransferPage>
   )
 }
@@ -152,15 +198,16 @@ export default function BackupScreen() {
 function DriveCard({ status, busy, children }: { status: DriveStatus; busy: boolean; children: ReactNode }) {
   const theme = useTheme()
   const connected = status.account !== null
-  const failed = connected && status.lastError !== null
+  const found = connected ? status.foundAt : null
+  const failed = connected && found === null && status.lastError !== null
   const color = connected ? theme.onSurfaceVariant : theme.onPrimaryContainer
   return (
     <View style={[cardStyles.section, { backgroundColor: connected ? theme.surfaceContainerLow : theme.primaryContainer }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <Icon
-          name={failed ? 'error' : connected ? 'check_circle' : 'cloud_off'}
+          name={failed || found !== null ? 'error' : connected ? 'check_circle' : 'cloud_off'}
           size={32}
-          filled={connected && !failed}
+          filled={connected && !failed && found === null}
           color={failed ? theme.error : connected ? theme.primary : theme.onPrimaryContainer}
         />
         <View style={cardStyles.flex}>
@@ -175,7 +222,9 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
           ) : null}
           {connected ? (
             <Text variant="bodyMedium" color={failed ? theme.error : theme.onSurfaceVariant}>
-              {failed
+              {found !== null
+                ? `Hay una copia del ${formatDateTime(found)}`
+                : failed
                 ? 'La última copia no se pudo guardar. Se volverá a intentar.'
                 : status.lastBackupAt
                   ? `Última copia: ${formatDateTime(status.lastBackupAt)}`
@@ -185,7 +234,9 @@ function DriveCard({ status, busy, children }: { status: DriveStatus; busy: bool
         </View>
       </View>
       <Text variant="bodyMedium" color={color}>
-        {connected
+        {found !== null
+          ? 'Se hizo desde otro teléfono o antes de reinstalar Readium. Si la restauras, sus libros se juntan con los de aquí. Hasta que elijas, no se copia nada.'
+          : connected
           ? [
               failed && status.lastBackupAt ? `Última copia guardada: ${formatDateTime(status.lastBackupAt)}.` : null,
               'Al salir de la app, si cambiaste algo, la copia se actualiza sola, como mucho cada media hora.',

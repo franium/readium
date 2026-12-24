@@ -151,18 +151,20 @@ function ProfileContent() {
 
       <Section title="Datos y privacidad">
         <Row
-          icon={drive.account && !drive.lastError ? 'cloud_upload' : 'cloud_off'}
+          icon={drive.account && !drive.lastError && drive.foundAt === null ? 'cloud_upload' : 'cloud_off'}
           label="Copias de seguridad"
           detail={
             !drive.account
               ? 'Tus libros solo están en este teléfono'
-              : drive.lastError
+              : drive.foundAt !== null
+                ? 'Hay una copia en Drive: elige qué hacer con ella'
+                : drive.lastError
                 ? 'La última copia no se pudo guardar'
                 : drive.lastBackupAt
                   ? `Google Drive, ${formatDateTime(drive.lastBackupAt)}`
                   : 'Google Drive conectado'
           }
-          tone={!drive.account || drive.lastError !== null ? 'warning' : undefined}
+          tone={!drive.account || drive.lastError !== null || drive.foundAt !== null ? 'warning' : undefined}
           onPress={() => router.push('/backup')}
         />
         <Row

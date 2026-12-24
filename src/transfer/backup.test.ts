@@ -93,7 +93,7 @@ describe('backup v2', () => {
   it('round-trips yearly goals, past readings and ISBN', () => {
     const reread: Book = { ...book, isbn: '9780441013593', pastReads: [{ startedAt: null, finishedAt: 1 }] }
     const parsed = parseBackup(serializeBackup([reread], NOW, { '2025': 12, '2026': 24 }))
-    assert.deepEqual(parsed, { books: [reread], goals: { '2025': 12, '2026': 24 } })
+    assert.deepEqual(parsed, { books: [reread], goals: { '2025': 12, '2026': 24 }, complete: true })
   })
 
   it('rejects invalid goals, past readings or ISBN', () => {
@@ -144,7 +144,7 @@ describe('collections and profile in backups', () => {
 
   it('round-trips them', () => {
     const parsed = parseBackup(serializeBackup([], 5, {}, { collections: [collection], profile }))
-    assert.deepEqual(parsed, { books: [], goals: {}, collections: [collection], profile })
+    assert.deepEqual(parsed, { books: [], goals: {}, complete: true, collections: [collection], profile })
   })
 
   it('drops unknown fields and accepts a profile with only a name', () => {
@@ -261,7 +261,7 @@ describe('everything the reader owns', () => {
       kept: { seriesNames: ['OL1L'], covers: ['v1'] },
     }
     const backup = parseBackup(serializeBackup([full], NOW, { 2026: 30 }, personal))
-    assert.deepEqual(backup, { books: [full], goals: { 2026: 30 }, ...personal })
+    assert.deepEqual(backup, { books: [full], goals: { 2026: 30 }, complete: true, ...personal })
     assert.throws(() => parseBackup(JSON.stringify({ format: 'readium-backup', version: 2, books: [], kept: { covers: [3] } })), BackupError)
   })
 })

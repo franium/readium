@@ -13,6 +13,10 @@ export const DRIVE_KEYS = {
   /** Fingerprint of the content last uploaded, to skip uploads when nothing changed. */
   fingerprint: 'drive:fingerprint',
   lastError: 'drive:lastError',
+  /** Set once the copy on Drive was restored here: this phone may write over it from then on. */
+  restored: 'drive:restored',
+  /** When the copy found on Drive was made, while the reader has not said what to do with it. */
+  foundAt: 'drive:foundAt',
 } as const
 
 /** A cheap content hash (FNV-1a, 32 bit) of what a backup would contain. */
@@ -45,39 +49,75 @@ export function driveBackupDue({
   return lastAt === null || now - lastAt >= DRIVE_BACKUP_INTERVAL
 }
 
-export type DriveStatus = { account: string | null; lastBackupAt: number | null; lastError: string | null }
+export type DriveStatus = {
+  account: string | null
+  lastBackupAt: number | null
+  lastError: string | null
+  /** A copy made elsewhere waits on Drive: nothing is uploaded until the reader restores or replaces it. */
+  foundAt: number | null
+}
+
+/** Whether the copy on Drive has nothing this phone lacks, as far as it knows: it was made or restored here. */
+const ownsCopy = (settings: SettingsStore) =>
+  settings.time(DRIVE_KEYS.lastBackupAt) !== null || settings.text(DRIVE_KEYS.restored) !== null
+
+/** After restoring the copy on Drive, the next upload may replace it: the library here includes it. */
+export function markDriveRestored(settings: SettingsStore): void {
+  settings.setText(DRIVE_KEYS.restored, '1')
+  settings.clear(DRIVE_KEYS.foundAt)
+}
+
+/** Looks for a copy made elsewhere before the first upload, and remembers it for the reader to decide. */
+export async function findForeignCopy(client: Pick<DriveClient, 'find'>, settings: SettingsStore): Promise<number | null> {
+  if (ownsCopy(settings)) return null
+  const remote = await client.find()
+  if (remote) settings.setTime(DRIVE_KEYS.foundAt, remote.modifiedAt)
+  else settings.clear(DRIVE_KEYS.foundAt)
+  return remote?.modifiedAt ?? null
+}
 
 export function driveStatus(settings: SettingsStore): DriveStatus {
   return {
     account: settings.text(DRIVE_KEYS.account),
     lastBackupAt: settings.time(DRIVE_KEYS.lastBackupAt),
     lastError: settings.text(DRIVE_KEYS.lastError),
+    foundAt: settings.time(DRIVE_KEYS.foundAt),
   }
 }
 
-/** Uploads the library to Drive and records the outcome. Never throws; resolves whether it worked. */
+/** `found`: a copy made elsewhere is there, so nothing was uploaded. */
+export type DriveBackupResult = 'saved' | 'found' | 'failed'
+
+/**
+ * Uploads the library to Drive and records the outcome. Never throws. The first upload of a phone
+ * never replaces a copy made elsewhere, unless the reader asked to with `replace`.
+ */
 export async function runDriveBackup({
   client,
   books,
   settings,
   now,
+  replace = false,
 }: {
-  client: Pick<DriveClient, 'upload'>
+  client: Pick<DriveClient, 'upload' | 'find'>
   books: readonly Book[]
   settings: SettingsStore
   now: number
-}): Promise<boolean> {
+  replace?: boolean
+}): Promise<DriveBackupResult> {
   const goals = settings.goals()
   const personal = personalData(settings)
   try {
+    if (!replace && (await findForeignCopy(client, settings)) !== null) return 'found'
     await client.upload(serializeBackup(books, now, goals, personal))
   } catch (error) {
     settings.setText(DRIVE_KEYS.lastError, error instanceof Error ? error.message : String(error))
-    return false
+    return 'failed'
   }
   settings.setTime(DRIVE_KEYS.lastBackupAt, now)
   settings.setText(DRIVE_KEYS.fingerprint, backupFingerprint(books, goals, personal))
   settings.setTime(LAST_BACKUP_KEY, now)
   settings.clear(DRIVE_KEYS.lastError)
-  return true
+  settings.clear(DRIVE_KEYS.foundAt)
+  return 'saved'
 }

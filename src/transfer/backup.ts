@@ -28,10 +28,15 @@ export type Kept = { seriesNames?: string[]; covers?: string[] }
 
 export type Personal = { collections?: Collection[]; profile?: Profile; readDays?: string[]; kept?: Kept }
 
-export type Backup = { books: Book[]; goals: Goals } & Personal
+export type Backup = {
+  books: Book[]
+  goals: Goals
+  /** Its app knew of formats and loans: a book without them has none. Older copies just do not say. */
+  complete?: true
+} & Personal
 
 export function serializeBackup(books: readonly Book[], now: number, goals: Goals = {}, personal: Personal = {}): string {
-  return JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now, books, goals, ...personal })
+  return JSON.stringify({ format: FORMAT, version: VERSION, exportedAt: now, complete: true, books, goals, ...personal })
 }
 
 export function personalData(settings: SettingsStore): Personal {
@@ -262,12 +267,13 @@ export function parseBackup(text: string): Backup {
   if (typeof doc !== 'object' || doc === null || (doc as Json).format !== FORMAT) {
     throw new BackupError('The file is not a Readium backup')
   }
-  const { version, books, goals, collections, profile, readDays, kept } = doc as Json
+  const { version, complete, books, goals, collections, profile, readDays, kept } = doc as Json
   if (!SUPPORTED.includes(version as number)) throw new BackupError(`Unsupported backup version ${String(version)}`)
   if (!Array.isArray(books)) throw new BackupError('The backup has no book list')
   return {
     books: books.map(toBook),
     goals: toGoals(goals),
+    ...(complete === true && { complete }),
     ...(collections !== undefined && { collections: toCollections(collections) }),
     ...(profile !== undefined && { profile: toProfile(profile) }),
     ...(readDays !== undefined && { readDays: toReadDays(readDays) }),
