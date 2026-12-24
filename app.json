@@ -95,6 +95,7 @@
           "color": "#315345"
         }
       ],
+      "./plugins/without-gwp-asan",
       "./plugins/with-app-shortcuts",
       "./plugins/with-widget-refresh",
       [
