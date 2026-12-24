@@ -137,7 +137,8 @@ export function moveToShelf(book: Book, shelf: Shelf, now: number): Book {
     pastReads: archived,
     shelf,
     updatedAt: now,
-    startedAt: shelf === 'reading' && !(resumes && book.startedAt !== null) ? now : book.startedAt,
+    // Back from Leídos to Por leer, the start belongs to the reading that ended, not to the next one.
+    startedAt: shelf === 'reading' && !(resumes && book.startedAt !== null) ? now : book.shelf === 'read' ? null : book.startedAt,
     finishedAt: shelf === 'read' ? now : null,
     currentPage: shelf === 'reading' && !resumes ? null : book.currentPage,
     ...(listened !== undefined && !(shelf === 'reading' && !resumes) && { listened }),
@@ -419,6 +420,24 @@ export function findDuplicate(books: readonly Book[], info: Pick<BookInfo, 'id' 
   return others.find((b) => bookKey(b) === key)
 }
 
+/** `findDuplicate` for a whole list of results, the saved copy itself included: the book of the library each one is, by id. */
+export function savedCopies(books: readonly Book[], results: readonly Pick<BookInfo, 'id' | 'title' | 'authors' | 'isbn'>[]): Map<string, Book> {
+  const byId = new Map(books.map((b) => [b.id, b]))
+  const byIsbn = new Map<string, Book>()
+  const byKey = new Map<string, Book>()
+  for (const book of books) {
+    if (book.isbn && !byIsbn.has(book.isbn)) byIsbn.set(book.isbn, book)
+    const key = bookKey(book)
+    if (!byKey.has(key)) byKey.set(key, book)
+  }
+  const copies = new Map<string, Book>()
+  for (const result of results) {
+    const copy = byId.get(result.id) ?? (result.isbn ? byIsbn.get(result.isbn) : undefined) ?? byKey.get(bookKey(result))
+    if (copy) copies.set(result.id, copy)
+  }
+  return copies
+}
+
 /** Every date the book was finished: past readings plus the current one when it is in Leídos. */
 export function finishDates(book: Pick<Book, 'shelf' | 'finishedAt' | 'pastReads'>): number[] {
   const past = book.pastReads.map((r) => r.finishedAt)
@@ -468,6 +487,13 @@ export function setCurrentPage(book: Book, page: number, now: number): Book {
 }
 
 const isSameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
+
+/** The page at a share of the book. The page it is on stays when it already is that share: saving again must not move it. */
+export function pageAtPercent(book: Pick<Book, 'currentPage'>, percent: number, pageCount: number): number {
+  const { currentPage } = book
+  if (currentPage !== null && Math.round((currentPage / pageCount) * 100) === percent) return currentPage
+  return Math.round((percent / 100) * pageCount)
+}
 
 /** Share of the book read, from 0 to 1, or null without a page or page count. */
 export function readingProgress(book: ProgressFields): number | null {
@@ -589,15 +615,15 @@ export function setNotes(book: Book, notes: string, now: number): Book {
 
 export const QUOTE_MAX_LENGTH = 2000
 
-/** Adds a quote, or replaces the one with the same id. */
-export function saveQuote(book: Book, quote: Quote, now: number): Book {
+/** Adds a quote, at the end or at a place of the list, or replaces the one with the same id. */
+export function saveQuote(book: Book, quote: Quote, now: number, place = Infinity): Book {
   const text = quote.text.trim()
   if (text === '' || text.length > QUOTE_MAX_LENGTH) throw new RangeError(`A quote has 1 to ${QUOTE_MAX_LENGTH} characters`)
   if (quote.page !== null && (!Number.isInteger(quote.page) || quote.page < 1)) throw new RangeError(`Invalid page ${quote.page}`)
   const saved = { id: quote.id, text, page: quote.page }
   const quotes = book.quotes ?? []
   const known = quotes.some(({ id }) => id === quote.id)
-  return { ...book, quotes: known ? quotes.map((q) => (q.id === quote.id ? saved : q)) : [...quotes, saved], updatedAt: now }
+  return { ...book, quotes: known ? quotes.map((q) => (q.id === quote.id ? saved : q)) : [...quotes.slice(0, place), saved, ...quotes.slice(place)], updatedAt: now }
 }
 
 /** Leaves an empty list behind, which says they were removed here. */

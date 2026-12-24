@@ -222,9 +222,9 @@ export function createLibraryStore(
     editDetails(id: string, details: BookDetails) {
       update(id, (book) => ({ ...book, ...details, updatedAt: clock() }))
     },
-    /** Adds a quote, or changes the one with its id. */
-    saveQuote(id: string, quote: Quote) {
-      update(id, (book) => saveQuote(book, quote, clock()))
+    /** Adds a quote, or changes the one with its id. `place` puts a removed one back where it was. */
+    saveQuote(id: string, quote: Quote, place?: number) {
+      update(id, (book) => saveQuote(book, quote, clock(), place))
     },
     removeQuote(id: string, quoteId: string) {
       update(id, (book) => removeQuote(book, quoteId, clock()))
@@ -297,9 +297,10 @@ export function createLibraryStore(
     removeMany,
     /**
      * Merges books from an import or a backup: adds new ones, replaces a book only when the
-     * incoming copy was updated more recently, and never removes anything.
+     * incoming copy was updated more recently, and never removes anything. In a `complete` copy, a
+     * book without format or loan has none; otherwise the copy may just not know of them.
      */
-    merge(incoming: readonly Book[]): { added: number; updated: number; unchanged: number } {
+    merge(incoming: readonly Book[], { complete = false }: { complete?: boolean } = {}): { added: number; updated: number; unchanged: number } {
       const next = new Map(books)
       const changed: Book[] = []
       let added = 0
@@ -310,7 +311,8 @@ export function createLibraryStore(
         else if (book.updatedAt > current.updatedAt) updated += 1
         else continue
         // Imports and older backups know nothing of series, topics, daily pages, quotes, format or loans: keep the ones here.
-        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog, quotes = current?.quotes, format = current?.format, lentTo = current?.lentTo } = book
+        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog, quotes = current?.quotes } = book
+        const { format = complete ? undefined : current?.format, lentTo = complete ? undefined : current?.lentTo } = book
         const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }), ...(quotes && { quotes }), ...(format && { format }), ...(lentTo && { lentTo }) }
         next.set(book.id, merged)
         pendingRemovals.delete(book.id)

@@ -40,6 +40,12 @@ describe('saga news', () => {
     const books = [book('a', 'want', { name: 'Dune', position: 2, key: 'K1' })]
     assert.deepEqual(currentNews(news, books, NEWS_KEPT_MS + 50).map((n) => n.position), [3])
   })
+  it('follows the series when it is renamed, and forgets it when it is gone', () => {
+    const news = [{ seriesKey: 'K1', group: 'mistborn', name: 'Mistborn', position: 3, title: 'Tres', at: 100 }]
+    const books = [book('a', 'read', { name: 'Nacidos de la bruma', position: 1, key: 'K1' })]
+    assert.deepEqual(currentNews(news, books, 200).map((n) => [n.group, n.name]), [['nacidos de la bruma', 'Nacidos de la bruma']])
+    assert.deepEqual(currentNews(news, [book('a', 'read', null)], 200), [])
+  })
   it('reads stored notices safely', () => {
     assert.deepEqual([parseNews(null), parseNews('{'), parseNews('{}')], [[], [], []])
   })

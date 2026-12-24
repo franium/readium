@@ -23,6 +23,15 @@ describe('monthSummary', () => {
     assert.equal(monthSummary([finished], now).pages, 200)
   })
 
+  it('does not take the pages of an earlier reading from a re-read with no start date', () => {
+    const reread = book('a', 'read', {
+      finishedAt: at(2026, 12, 10),
+      pageLog: [{ at: at(2024, 1, 5), from: 0, to: 100 }],
+      pastReads: [{ startedAt: at(2024, 1, 1), finishedAt: at(2024, 1, 10) }],
+    })
+    assert.equal(monthSummary([reread], now).pages, 100)
+  })
+
   it('sums the books finished this month', () => {
     const summary = monthSummary(
       [

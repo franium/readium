@@ -72,9 +72,10 @@ function QuoteSheet({ book, quote, onClose }: { book: Book; quote: Quote | null;
 
   const remove = () => {
     if (!quote) return
+    const place = (book.quotes ?? []).findIndex(({ id }) => id === quote.id)
     library.removeQuote(book.id, quote.id)
     onClose()
-    showSnackbar('Cita eliminada', { label: 'Deshacer', onPress: () => library.saveQuote(book.id, quote) })
+    showSnackbar('Cita eliminada', { label: 'Deshacer', onPress: () => library.saveQuote(book.id, quote, place) })
   }
 
   const field = { color: theme.onSurface, backgroundColor: theme.surface }

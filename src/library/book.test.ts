@@ -28,6 +28,8 @@ import {
   setNotes,
   withBookDefaults,
   newBook,
+  pageAtPercent,
+  savedCopies,
   rateBook,
   setFinishedAt,
   setFinishedYear,
@@ -77,6 +79,13 @@ describe('moveToShelf', () => {
     const moved = moveToShelf(reading, 'read', T1)
     assert.equal(moved.finishedAt, T1)
     assert.equal(moved.startedAt, T0)
+  })
+
+  it('does not give the next reading the start of the one that ended', () => {
+    const read = moveToShelf(newBook(info, 'reading', T0), 'read', T1)
+    const again = moveToShelf(moveToShelf(read, 'want', T1 + 1), 'read', T1 + 2)
+    assert.equal(again.startedAt, null)
+    assert.deepEqual(again.pastReads, [{ startedAt: T0, finishedAt: T1 }])
   })
 
   it('moving to the same shelf returns the same book', () => {
@@ -799,5 +808,22 @@ describe('next in reading order', () => {
   it('offers the next volume once the earlier ones are read, and keeps the reader\'s own choice', () => {
     assert.equal(homeSummary([make('v2', 'want', 1, 2), make('v1', 'read', 0, 1), make('other', 'want', 2)], now).next?.id, 'v2')
     assert.equal(homeSummary([make('v2', 'want', 1, 2, { nextUp: 5 }), make('v1', 'want', 3, 1)], now).next?.id, 'v2')
+  })
+})
+
+describe('savedCopies', () => {
+  it('knows a result by its id, its ISBN or its title and author', () => {
+    const own = newBook({ ...info, id: 'gr:1', title: 'Dune', authors: ['Frank Herbert'], isbn: '9780441013593' }, 'read', 1)
+    const result = (id: string, title: string, isbn: string | null = null) => ({ id, title, authors: ['Frank Herbert'], isbn })
+    const copies = savedCopies([own], [result('gr:1', 'x'), result('g1', 'DUNE'), result('g2', 'Dune: edición especial', '9780441013593'), result('g3', 'El mesías de Dune')])
+    assert.deepEqual([...copies.keys()], ['gr:1', 'g1', 'g2'])
+  })
+})
+
+describe('pageAtPercent', () => {
+  it('keeps the page when the share is the one it already had', () => {
+    assert.equal(pageAtPercent({ currentPage: 333 }, 33, 1000), 333)
+    assert.equal(pageAtPercent({ currentPage: 333 }, 34, 1000), 340)
+    assert.equal(pageAtPercent({ currentPage: null }, 0, 1000), 0)
   })
 })

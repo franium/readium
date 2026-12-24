@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { SHELF_LABEL, type BookInfo, type Shelf } from '@/library/book'
+import { savedCopies, SHELF_LABEL, type BookInfo, type Shelf } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
 import { useBooks, useLibrary, useSearchRatings } from '@/library/LibraryProvider'
 import { toIsbn13 } from '@/search/isbn'
@@ -116,7 +116,8 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
     [],
   )
   const ratingOf = useResultRatings(results, { enabled: showRatings, searching, visible })
-  const savedShelf = new Map(books.map((b) => [b.id, b.shelf]))
+  // By book and not by id: the copy saved may come from another catalogue or from Goodreads.
+  const copies = useMemo(() => savedCopies(books, results), [books, results])
 
   return (
     <Animated.View entering={fadeIn()} style={styles.flex}>
@@ -141,7 +142,7 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
             <AddByHand query={query} />
           </View>
         }
-        renderItem={({ item }) => <ResultRow result={item} shelf={savedShelf.get(item.id)} rating={ratingOf(item.id)} />}
+        renderItem={({ item }) => <ResultRow result={item} shelf={copies.get(item.id)?.shelf} rating={ratingOf(item.id)} />}
       />
     </Animated.View>
   )

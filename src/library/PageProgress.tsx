@@ -7,7 +7,7 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { Slider } from '@/ui/Slider'
 import { Text } from '@/ui/Text'
 import { radius, spacing, tabular, typescale, useTheme } from '@/ui/theme'
-import { DURATION_MAX, formatDuration, progressLine, progressUnit, readingProgress, type Book } from './book'
+import { DURATION_MAX, formatDuration, pageAtPercent, progressLine, progressUnit, readingProgress, type Book } from './book'
 import { useLibrary, useSettings } from './LibraryProvider'
 import { dayKey } from './month'
 
@@ -71,7 +71,7 @@ function PositionSheet({ book, onClose }: { book: Book; onClose: () => void }) {
   const [missing, setMissing] = useState(false)
   const typed = Number(text)
   const max = byShare ? 100 : pageCount
-  const page = byShare && pageCount ? Math.round((typed / 100) * pageCount) : typed
+  const page = byShare && pageCount ? pageAtPercent(book, typed, pageCount) : typed
   const tooFar = max !== null && typed > max
   const error = tooFar
     ? byShare

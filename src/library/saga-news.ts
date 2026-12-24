@@ -1,5 +1,5 @@
 import type { Book } from './book.ts'
-import { seriesGroups, seriesStage, type SeriesGroup } from './series.ts'
+import { seriesGroups, seriesId, seriesStage, type SeriesGroup } from './series.ts'
 
 /** Sagas are looked at again after this long: new volumes come out in months, not days. */
 export const NEWS_EVERY_MS = 7 * 24 * 60 * 60 * 1000
@@ -40,11 +40,13 @@ export const lastVolume = (catalogue: ReadonlyMap<number, string>, owned: readon
 
 /** Notices still worth showing: recent, of sagas the reader still has, and not of a volume now here. */
 export function currentNews(news: readonly SagaNews[], books: readonly Book[], now: number): SagaNews[] {
-  return news.filter(
-    (n) =>
-      now - n.at < NEWS_KEPT_MS &&
-      !books.some((b) => b.series?.key === n.seriesKey && b.series.position === n.position),
-  )
+  return news.flatMap((n) => {
+    const own = books.flatMap((b) => (b.series?.key === n.seriesKey ? [b.series] : []))
+    const [series] = own
+    if (!series || now - n.at >= NEWS_KEPT_MS || own.some((s) => s.position === n.position)) return []
+    // The series may have been renamed or translated since, and its name is the address of its page.
+    return [{ ...n, name: series.name, group: seriesId(series.name) }]
+  })
 }
 
 export function parseNews(text: string | null): SagaNews[] {

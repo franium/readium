@@ -387,6 +387,9 @@ describe('quotes', () => {
     store.saveQuote('v1', { id: 'b', text: 'Dos', page: null })
     store.saveQuote('v1', { id: 'a', text: 'Uno más', page: 4 })
     assert.deepEqual(store.get('v1')?.quotes, [{ id: 'a', text: 'Uno más', page: 4 }, { id: 'b', text: 'Dos', page: null }])
+    store.removeQuote('v1', 'a')
+    store.saveQuote('v1', { id: 'a', text: 'Uno más', page: 4 }, 0)
+    assert.deepEqual(store.get('v1')?.quotes?.map((q) => q.id), ['a', 'b'])
     store.move('v1', 'read')
     store.move('v1', 'reading')
     store.merge([{ ...bare, updatedAt: 9999 }])
@@ -453,5 +456,19 @@ describe('upgradeCover', () => {
     const before = store.get('v1') as Book
     store.upgradeCover('v1', 'https://covers.openlibrary.org/b/isbn/1-L.jpg?default=false')
     assert.deepEqual(store.get('v1'), { ...before, coverUrl: 'https://covers.openlibrary.org/b/isbn/1-L.jpg?default=false' })
+  })
+})
+
+describe('merging a loan or a format taken back', () => {
+  it('takes them off with a complete copy, and keeps them with one that may not know of them', () => {
+    for (const complete of [true, false]) {
+      const store = createLibraryStore(fakePort(), () => 100)
+      store.add(info, 'read')
+      const bare = store.get('v1') as Book
+      store.setFormat('v1', 'paper')
+      store.setLoan('v1', 'Ana')
+      store.merge([{ ...bare, updatedAt: 9999 }], { complete })
+      assert.deepEqual([store.get('v1')?.format, store.get('v1')?.lentTo?.name], complete ? [undefined, undefined] : ['paper', 'Ana'])
+    }
   })
 })

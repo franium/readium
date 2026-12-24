@@ -27,7 +27,11 @@ export function readings(book: Book): Reading[] {
 const pagesOf = (notes: readonly PageNote[]) => notes.reduce((sum, { from, to }) => sum + Math.max(0, to - from), 0)
 
 /** Notes of the current reading; earlier readings leave theirs in the log. */
-const currentNotes = (book: Book) => (book.pageLog ?? []).filter(({ at }) => at >= (book.startedAt ?? 0))
+function currentNotes(book: Book): PageNote[] {
+  // Without a start date, whatever came after the last reading that ended.
+  const since = book.startedAt ?? (book.pastReads.at(-1)?.finishedAt ?? -1) + 1
+  return (book.pageLog ?? []).filter(({ at }) => at >= since)
+}
 
 /** Pages of a finished reading that belong to the months before. Only the current reading is told apart. */
 function notedBefore(book: Book, finishedAt: number, start: number): number {
