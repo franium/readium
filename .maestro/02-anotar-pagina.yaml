@@ -1,0 +1,13 @@
+appId: com.franium.readium
+name: Anotar la página
+---
+- runFlow: shared/add-book.yaml
+- tapOn: "Empezar a leer"
+- tapOn: "Anotar página"
+- tapOn:
+    id: "field-page"
+- inputText: "50"
+- tapOn: "Guardar"
+- extendedWaitUntil:
+    visible: "50 / 200 pág. · 25 %"
+    timeout: 10000

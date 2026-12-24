@@ -128,6 +128,7 @@ function PositionSheet({ book, session, onClose }: { book: Book; session: Active
           <View style={styles.entry}>
             <TextInput
               ref={input}
+              testID="field-page"
               value={text}
               onChangeText={(next) => {
                 setText(next.replace(/[^\d]/g, ''))
@@ -198,6 +199,7 @@ function PositionSheet({ book, session, onClose }: { book: Book; session: Active
                   Has leído
                 </Text>
                 <TextInput
+                  testID="field-minutes"
                   value={minutesText}
                   onChangeText={(next) => {
                     setMinutesText(digits(next))

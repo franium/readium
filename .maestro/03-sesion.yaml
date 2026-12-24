@@ -1,0 +1,30 @@
+appId: com.franium.readium
+name: Sesión de lectura
+---
+- runFlow: shared/add-book.yaml
+- tapOn: "Empezar a leer"
+- tapOn: "Empezar una sesión"
+- extendedWaitUntil:
+    visible: "Terminar"
+    timeout: 10000
+- tapOn: "Pausar"
+- assertVisible: "En pausa"
+- tapOn: "Seguir"
+# El reloj sigue aunque se cierre la app.
+- killApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Terminar sesión"
+    timeout: 60000
+- tapOn: "Terminar sesión"
+- tapOn:
+    id: "field-page"
+- inputText: "30"
+- tapOn: "Guardar"
+- extendedWaitUntil:
+    visible: "Anotar página"
+    timeout: 10000
+- tapOn: "El faro de prueba"
+- scrollUntilVisible:
+    element: ".* en 1 sesión"
+    timeout: 40000

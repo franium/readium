@@ -1,0 +1,10 @@
+appId: com.franium.readium
+name: Añadir un libro
+---
+- runFlow: shared/add-book.yaml
+# Sigue ahí al volver a abrir la app: ha llegado a la base de datos.
+- launchApp
+- extendedWaitUntil:
+    visible: "Tu próxima lectura"
+    timeout: 60000
+- assertVisible: "El faro de prueba"

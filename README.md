@@ -95,7 +95,7 @@ pnpm typecheck
 pnpm lint
 ```
 
-El CI ejecuta las mismas tres comprobaciones en cada push y pull request.
+El CI ejecuta las mismas tres comprobaciones en cada push y pull request. En `main`, además, recorre la app en un emulador con [Maestro](https://maestro.dev): los recorridos están en `.maestro` y, con la app instalada en un emulador, se lanzan con `maestro test .maestro`.
 
 ### Orientarse en el código
 
@@ -197,7 +197,7 @@ pnpm typecheck
 pnpm lint
 ```
 
-CI runs the same three checks on every push and pull request.
+CI runs the same three checks on every push and pull request. On `main` it also goes through the app in an emulator with [Maestro](https://maestro.dev): the flows are in `.maestro` and, with the app installed on an emulator, run with `maestro test .maestro`.
 
 #### Find your way around
 

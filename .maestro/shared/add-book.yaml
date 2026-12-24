@@ -1,0 +1,22 @@
+# Un libro a mano: así ningún recorrido depende de los catálogos ni de la red.
+appId: com.franium.readium
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Tu biblioteca empieza aquí"
+    timeout: 60000
+- openLink: readium://edit-book
+- tapOn:
+    id: "field-title"
+- inputText: "El faro de prueba"
+- scrollUntilVisible:
+    element:
+      id: "field-pages"
+- tapOn:
+    id: "field-pages"
+- inputText: "200"
+- tapOn: "Guardar"
+- extendedWaitUntil:
+    visible: "Empezar a leer"
+    timeout: 15000

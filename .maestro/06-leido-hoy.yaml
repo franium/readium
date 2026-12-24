@@ -1,0 +1,8 @@
+appId: com.franium.readium
+name: He leído hoy, desde el widget
+---
+- runFlow: shared/add-book.yaml
+- openLink: readium://read-today
+- extendedWaitUntil:
+    visible: "Lectura de hoy registrada"
+    timeout: 15000

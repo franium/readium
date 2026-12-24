@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { newBook, type Book } from '../library/book.ts'
 import { BackupError, backupFileName, backupReminderDue, parseBackup, serializeBackup } from './backup.ts'
@@ -264,5 +265,12 @@ describe('everything the reader owns', () => {
     const backup = parseBackup(serializeBackup([full], NOW, { 2026: 30 }, personal))
     assert.deepEqual(backup, { books: [full], goals: { 2026: 30 }, complete: true, ...personal })
     assert.throws(() => parseBackup(JSON.stringify({ format: 'readium-backup', version: 2, books: [], kept: { covers: [3] } })), BackupError)
+  })
+})
+
+describe('the copy of the emulator tests', () => {
+  it('is one this version restores', () => {
+    const { books } = parseBackup(readFileSync('.maestro/fixtures/readium-e2e.json', 'utf8'))
+    assert.deepEqual(books.map((b) => b.title), ['Libro restaurado', 'Otro libro restaurado'])
   })
 })

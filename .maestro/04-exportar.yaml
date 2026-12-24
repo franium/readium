@@ -1,0 +1,16 @@
+appId: com.franium.readium
+name: Exportar una copia
+---
+- runFlow: shared/add-book.yaml
+- openLink: readium://backup
+- scrollUntilVisible:
+    element: "Exportar"
+- tapOn: "Exportar"
+# La hoja de compartir es de Android: se cierra sin elegir nada.
+- waitForAnimationToEnd
+- back
+- extendedWaitUntil:
+    visible: "¿Guardaste la copia?"
+    timeout: 15000
+- tapOn: "No"
+- assertNotVisible: "Última copia.*"

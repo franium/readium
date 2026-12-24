@@ -1,0 +1,53 @@
+{
+  "format": "readium-backup",
+  "version": 2,
+  "exportedAt": 1767268800000,
+  "complete": true,
+  "books": [
+    {
+      "id": "own:e2e-1",
+      "title": "Libro restaurado",
+      "authors": [
+        "Autora de prueba"
+      ],
+      "coverUrl": null,
+      "publishedYear": 2001,
+      "pageCount": 200,
+      "description": null,
+      "shelf": "read",
+      "rating": 4,
+      "addedAt": 1767268800000,
+      "updatedAt": 1767268800000,
+      "startedAt": null,
+      "finishedAt": 1767268800000,
+      "currentPage": null,
+      "notes": "Una nota.",
+      "pastReads": [],
+      "isbn": null
+    },
+    {
+      "id": "own:e2e-2",
+      "title": "Otro libro restaurado",
+      "authors": [
+        "Autora de prueba"
+      ],
+      "coverUrl": null,
+      "publishedYear": 2001,
+      "pageCount": 200,
+      "description": null,
+      "shelf": "want",
+      "rating": null,
+      "addedAt": 1767268800000,
+      "updatedAt": 1767268800000,
+      "startedAt": null,
+      "finishedAt": null,
+      "currentPage": null,
+      "notes": null,
+      "pastReads": [],
+      "isbn": null
+    }
+  ],
+  "goals": {
+    "2026": 12
+  }
+}

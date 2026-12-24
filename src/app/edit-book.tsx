@@ -112,6 +112,7 @@ export default function EditBookScreen() {
             {(style) => (
               <TextInput
                 {...style}
+                testID="field-title"
                 value={form.title}
                 onChangeText={set('title')}
                 maxLength={TITLE_MAX}
@@ -129,7 +130,7 @@ export default function EditBookScreen() {
           <View style={styles.pair}>
             <Field label="Páginas" error={errors.pages}>
               {(style) => (
-                <TextInput {...style} value={form.pages} onChangeText={(text) => set('pages')(digits(text))} keyboardType="number-pad" maxLength={6} accessibilityLabel="Páginas" />
+                <TextInput {...style} testID="field-pages" value={form.pages} onChangeText={(text) => set('pages')(digits(text))} keyboardType="number-pad" maxLength={6} accessibilityLabel="Páginas" />
               )}
             </Field>
             <Field label="Año" error={errors.year}>

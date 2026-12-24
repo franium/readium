@@ -1,0 +1,28 @@
+appId: com.franium.readium
+name: Restaurar una copia
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Tu biblioteca empieza aquí"
+    timeout: 60000
+- openLink: readium://backup
+- scrollUntilVisible:
+    element: "Restaurar"
+- tapOn: "Restaurar"
+- waitForAnimationToEnd
+# El selector de archivos de Android se abre en Recientes o en la última carpeta.
+- runFlow:
+    when:
+      notVisible: "readium-e2e.json"
+    commands:
+      - tapOn: "Show roots"
+      - tapOn: "Downloads"
+- tapOn: "readium-e2e.json"
+- extendedWaitUntil:
+    visible: "Copia restaurada: 2 libros nuevos.*"
+    timeout: 20000
+- openLink: readium://library?shelf=read
+- extendedWaitUntil:
+    visible: "Libro restaurado"
+    timeout: 15000
