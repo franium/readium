@@ -17,18 +17,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e:
-    name: ${{ matrix.still && 'Without animations' || 'With animations' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Android's "Remove animations" is an accessibility setting: the app has to work with it too.
-        still: [false, true]
+  build:
+    name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      MAESTRO_VERSION: 2.14.0
-      MAESTRO_CLI_NO_ANALYTICS: 1
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -70,6 +62,32 @@ jobs:
           (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon)
           cp android/app/build/outputs/apk/release/app-release.apk readium-e2e.apk
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: readium-e2e.apk
+          retention-days: 1
+
+  e2e:
+    name: ${{ matrix.still && 'Without animations' || 'With animations' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android's "Remove animations" is an accessibility setting: the app has to work with it too.
+        still: [false, true]
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_CLI_NO_ANALYTICS: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+
       - name: Install Maestro
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
@@ -91,6 +109,8 @@ jobs:
           disable-animations: ${{ matrix.still }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            # The emulator's own launcher can hang and cover the app with its notice.
+            adb shell settings put global hide_error_dialogs 1
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
             maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
@@ -99,6 +119,7 @@ jobs:
         if: failure()
         run: |
           python3 .maestro/on-screen.py e2e-debug
+          find e2e-debug -name maestro.log -path '*/logs/*' -exec grep -hE 'Tapping|Running command|FAILED|keyboard' {} + | cut -c1-260 | tail -150
           sudo apt-get install -y -qq imagemagick > /dev/null
           find e2e-debug -name '*assertCondition*.png' | head -3 | while IFS= read -r shot; do
             echo "SHOT $shot"
