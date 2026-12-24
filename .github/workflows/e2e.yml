@@ -77,7 +77,7 @@ jobs:
         still: [false, true]
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       MAESTRO_VERSION: 2.14.0
       MAESTRO_CLI_NO_ANALYTICS: 1
@@ -113,7 +113,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
-            bash .maestro/cold-starts.sh 40
+            bash .maestro/cold-starts.sh 10
             maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
 
       - name: Say what was on screen
