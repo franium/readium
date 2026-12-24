@@ -14,9 +14,11 @@ import * as SystemUI from 'expo-system-ui'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { AppCrash, ScreenCrash } from '@/library/CrashScreen'
 import { FinishProvider } from '@/library/FinishCelebration'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
 import { ReadingReminder } from '@/library/ReadingReminder'
+import { SessionNotice } from '@/library/SessionNotice'
 import { SagaWatcher } from '@/library/SagaNews'
 import { LoanReminders } from '@/library/LoanReminders'
 import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
@@ -27,6 +29,10 @@ import { useTheme } from '@/ui/theme'
 import { HomeWidget } from '@/widgets/HomeWidget'
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
+
+/** A screen that fails leaves the rest standing; a failure of the app itself takes the whole window. */
+export const unstable_settings = { screenErrorBoundary: ScreenCrash }
+export { AppCrash as ErrorBoundary }
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -76,6 +82,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
       <DriveAutoBackup />
       <ReadingReminder />
       <LoanReminders />
+      <SessionNotice />
       <SagaWatcher />
       <HomeWidget />
       <Stack

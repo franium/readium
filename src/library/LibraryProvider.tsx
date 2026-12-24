@@ -61,6 +61,9 @@ export function useLibraryReady(): boolean {
   return useContext(LibraryContext)?.ready ?? false
 }
 
+/** The stores, or null before they are ready or outside their provider: for the error screen alone. */
+export const useStoresIfReady = (): Pick<LibraryContextValue, 'store' | 'settings'> | null => useContext(LibraryContext)
+
 function useStores(): LibraryContextValue {
   const value = useContext(LibraryContext)
   if (!value) throw new Error('Library stores are used once the library is ready')
