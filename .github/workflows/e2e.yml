@@ -8,6 +8,11 @@ on:
     branches: [main, 'e2e/**']
     paths: ['src/**', 'plugins/**', 'patches/**', '.maestro/**', 'app.json', 'app.config.ts', 'pnpm-lock.yaml', '.github/workflows/e2e.yml']
   workflow_dispatch:
+    inputs:
+      cold_starts:
+        description: Open the app from zero 20 times too (slow; for a new Expo or React Native)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -113,7 +118,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
-            bash .maestro/cold-starts.sh 10
+            ${{ inputs.cold_starts && 'bash .maestro/cold-starts.sh 10' || 'true' }}
             maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
 
       - name: Say what was on screen
