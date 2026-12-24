@@ -78,13 +78,13 @@ export function NextInSeries({ books, now, children }: { books: Book[]; now: num
   if (suggestions.length === 0) return null
   return children(
     <View style={styles.rows}>
-      {suggestions.map(({ series, book, saved }) => (
+      {suggestions.map(({ series, book }) => (
         <BookRow
           key={series.id}
           book={book}
           meta={
             <Text variant="labelLarge" color={theme.primary} numberOfLines={2}>
-              {saved ? `Sigue a ${series.name}, en Por leer` : `Sigue a ${series.name}`}
+              {`Sigue a ${series.name}`}
             </Text>
           }
           trailing={
