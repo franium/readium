@@ -36,21 +36,34 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # A change in the flows alone does not need the app built again.
+      - name: Look for this same build
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: readium-e2e.apk
+          key: e2e-apk-${{ hashFiles('src/**', 'assets/**', 'plugins/**', 'patches/**', 'app.json', 'app.config.ts', 'package.json', 'pnpm-lock.yaml') }}
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.apk.outputs.cache-hit != 'true'
 
       - run: pnpm install --frozen-lockfile
+        if: steps.apk.outputs.cache-hit != 'true'
 
       - name: Generate native Android project
+        if: steps.apk.outputs.cache-hit != 'true'
         run: pnpm exec expo prebuild --platform android --no-install --clean
 
       - name: Build
-        working-directory: android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon)
+          cp android/app/build/outputs/apk/release/app-release.apk readium-e2e.apk
 
       - name: Install Maestro
         run: |
@@ -73,9 +86,19 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install android/app/build/outputs/apk/release/app-release.apk
+            adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
             maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
+
+      - name: Say what was on screen
+        if: failure()
+        run: |
+          find e2e-debug -type f | head -60
+          python3 .maestro/on-screen.py e2e-debug
+          for shot in $(find e2e-debug -name '*.png' | head -3); do
+            echo "SHOT $shot"
+            convert "$shot" -resize 300x -quality 45 jpg:- | base64 -w 4000 | sed 's/^/B64 /'
+          done
 
       - name: Keep what was on screen
         if: failure()
