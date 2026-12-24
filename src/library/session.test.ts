@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { newBook, recordSession, removeSession, setSessionMinutes, type Book } from './book.ts'
-import { activeSession, clockText, minutesOf, newSession, paceLine, sessionLabel, sessionLine, sessionPace, sessionsTotal, timedReading, togglePause } from './session.ts'
+import { activeSession, clockText, minutesOf, newSession, paceLine, sessionLabel, sessionLine, sessionNotice, sessionPace, sessionsTotal, timedReading, togglePause } from './session.ts'
 
 const at = (day: number, hour = 12, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
 const reading = (extra: Partial<Book> = {}): Book => ({
@@ -47,6 +47,11 @@ describe('pausing', () => {
     const again = togglePause(resumed, at(12, 11, 10))
     assert.deepEqual(activeSession(JSON.stringify(again), () => reading()), again)
     assert.equal(minutesOf(togglePause(again, at(12, 12)), at(12, 12, 5)), 35)
+  })
+  it('says in the notification since when, or that it is paused', () => {
+    const session = newSession(reading({ currentPage: 80 }), at(12, 21, 5))
+    assert.deepEqual(sessionNotice(session, { title: 'Dune' }, at(12, 22)), { title: 'Dune', body: 'Leyendo desde las 21:05. Toca para volver al reloj.' })
+    assert.equal(sessionNotice(togglePause(session, at(12, 21, 28)), { title: 'Dune' }, at(13)).body, 'En pausa, con 23 min leídos. Toca para seguir.')
   })
   it('shows the time as a clock', () => {
     assert.deepEqual([0, 249_999, 1_385_000, 3_729_000].map(clockText), ['0:00', '4:09', '23:05', '1:02:09'])

@@ -82,6 +82,17 @@ export function sessionLine(session: Clock, now: number): string {
 
 const sum = (numbers: readonly number[]) => numbers.reduce((a, b) => a + b, 0)
 
+const HOUR = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/**
+ * What the notification says while Readium is out of sight. Nothing updates it there, so it tells
+ * when the sitting began and not how long it has been.
+ */
+export function sessionNotice(session: ActiveSession, book: Pick<Book, 'title'>, now: number): { title: string; body: string } {
+  const body = session.pausedAt === undefined ? `Leyendo desde las ${HOUR.format(session.at)}. Toca para volver al reloj.` : `${sessionLine(session, now)} Toca para seguir.`
+  return { title: book.title, body }
+}
+
 /** Pages an hour over the sittings that say how many pages they went through; null when they are too short to tell. */
 function paceOf(sessions: readonly ReadingSession[]): number | null {
   const timed = sessions.filter(({ from, to }) => to > from)

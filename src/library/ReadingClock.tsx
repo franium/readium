@@ -9,6 +9,7 @@ import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import type { Book } from './book'
 import { useBook, useLibrary, useSettings } from './LibraryProvider'
+import { askForSessionNotice } from './SessionNotice'
 import { activeSession, canTime, newSession, readingMs, SESSION_KEY, sessionLine, togglePause, type ActiveSession } from './session'
 
 /** The sitting being timed, whatever its book, and its pause. */
@@ -47,6 +48,7 @@ export function useReadingClock(book: Book | undefined): { session: ActiveSessio
       haptic.confirm()
       settings.setText(SESSION_KEY, JSON.stringify(newSession(book, Date.now())))
       router.push('/session')
+      void askForSessionNotice()
     },
   }
 }
