@@ -169,6 +169,7 @@ export default function BookScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <Animated.ScrollView
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}

@@ -22,7 +22,11 @@ type FrameProps = {
   children: (leave: Leave) => ReactNode
 }
 
-/** The window, scrim, surface and motion of every dialog. Mount it only while it is open. */
+/**
+ * The window, scrim, surface and motion of every dialog. Mount it only while it is open.
+ * Inside a list, the list needs `keyboardShouldPersistTaps="handled"`: without it, and with the keyboard up,
+ * it takes the first tap on the dialog's buttons for itself.
+ */
 export function DialogFrame({ onDismiss, onShow, color, placement = 'center', children }: FrameProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()

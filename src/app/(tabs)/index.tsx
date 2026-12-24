@@ -130,6 +130,7 @@ function HomeScroll({ children }: { children: React.ReactNode }) {
   const { inset, onScroll } = useScreenScroll()
   return (
     <Animated.ScrollView
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}
@@ -177,6 +178,7 @@ function BookRowSection({ title, shelf, books }: { title: string; shelf: Shelf; 
   return (
     <Section title={title} action={<SeeAll shelf={shelf} />}>
       <FlatList
+        keyboardShouldPersistTaps="handled"
         horizontal
         data={books}
         keyExtractor={(item) => item.id}
@@ -205,6 +207,7 @@ function ReadingCarousel({ books }: { books: Book[] }) {
   })
   return (
     <Animated.FlatList
+      keyboardShouldPersistTaps="handled"
       horizontal
       data={books}
       keyExtractor={(item) => item.id}

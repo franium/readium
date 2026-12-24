@@ -55,7 +55,7 @@ export function ReorderList<T extends { id: string }>({
   paddingBottom,
 }: Props<T>) {
   const ids = items.map((item) => item.id)
-  const list = useAnimatedRef<Animated.ScrollView>()
+  const list = useAnimatedRef<Animated.ScrollView keyboardShouldPersistTaps="handled">()
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollY.set(event.contentOffset.y)
   })
@@ -69,7 +69,7 @@ export function ReorderList<T extends { id: string }>({
   }, [idsKey, order])
 
   return (
-    <Animated.ScrollView showsVerticalScrollIndicator={false} ref={list} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom }}>
+    <Animated.ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} ref={list} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom }}>
       <View style={{ height: items.length * rowHeight }}>
         {items.map((item, index) => (
           <Row
@@ -101,7 +101,7 @@ type RowProps = {
   height: number
   label: string
   order: SharedValue<string[]>
-  list: ReturnType<typeof useAnimatedRef<Animated.ScrollView>>
+  list: ReturnType<typeof useAnimatedRef<Animated.ScrollView keyboardShouldPersistTaps="handled">>
   scrollY: SharedValue<number>
   paddingBottom: number
   onDrop: (ids: string[]) => void

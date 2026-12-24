@@ -120,6 +120,7 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
         style={styles.flex}
       >
         <Animated.FlatList
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           data={rows}
           keyExtractor={(row) => ('heading' in row ? `heading:${row.heading}` : row.id)}

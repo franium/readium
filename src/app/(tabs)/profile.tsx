@@ -69,6 +69,7 @@ function ProfileContent() {
 
   return (
     <Animated.ScrollView
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}

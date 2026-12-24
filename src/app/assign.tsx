@@ -221,6 +221,7 @@ function Page({ title, goBack, trailing, children }: { title: string; goBack: ()
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <TopBar title={title} onBack={goBack} scrollY={scrollY} trailing={trailing} />
       <Animated.ScrollView
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
