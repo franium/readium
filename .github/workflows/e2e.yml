@@ -122,7 +122,10 @@ jobs:
           find e2e-debug -name maestro.log -path '*/logs/*' -exec grep -hE 'Tapping|Running command|FAILED|keyboard' {} + | cut -c1-260 | tail -150
           # Only the flows that failed leave a screenshot of the check: their system log says if the app closed.
           find e2e-debug -name '*assertCondition*.png' | while IFS= read -r shot; do
-            grep -hE 'AndroidRuntime|FATAL|F DEBUG|ReactNativeJS|am_crash|Force stopping|Force finishing|(Start proc|Killing|START|has died|ANR in|Displayed).*readium' "$(dirname "$shot")/../logs/device-logcat.txt" | cut -c1-300 | tail -80 | sed 's/^/LOGCAT /'
+            log="$(dirname "$shot")/../logs/device-logcat.txt"
+            grep -hE 'AndroidRuntime|ReactNativeJS|Force finishing|(Start proc|Killing|has died|ANR in).*readium' "$log" | cut -c1-300 | tail -40 | sed 's/^/LOGCAT /'
+            # Around the moment it closed: the crash itself, native or not.
+            grep -hE -B 60 -A 40 'Force finishing.*readium' "$log" | cut -c1-300 | sed 's/^/CRASH /'
           done
           sudo apt-get install -y -qq imagemagick > /dev/null
           find e2e-debug -name '*assertCondition*.png' | head -3 | while IFS= read -r shot; do
