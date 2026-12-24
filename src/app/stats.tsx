@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { FORMAT_LABEL, FORMATS } from '@/library/book'
 import { useBooks } from '@/library/LibraryProvider'
-import { PACE_DAYS, readerStatistics } from '@/library/stats'
+import { readerStatistics } from '@/library/stats'
 import { EmptyState } from '@/ui/EmptyState'
 import { Figure } from '@/ui/Figure'
 import { PageNavigationBar } from '@/ui/NavigationBar'
@@ -49,7 +49,7 @@ export default function StatsScreen() {
               <Figure centered icon="star" value={stats.averageRating === null ? '—' : tenths(stats.averageRating)} label="media" />
             </View>
             <Text variant="bodySmall" color={theme.onPrimaryContainer}>
-              Páginas al día en los últimos {PACE_DAYS} días, según las que anotas. Los días por libro son lo habitual: la mitad tardan menos.
+              {stats.paceDays === 1 ? 'Páginas de hoy' : `Páginas al día en los últimos ${stats.paceDays} días`}, según las que anotas. Los días por libro son lo habitual: la mitad tardan menos.
             </Text>
           </Section>
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { newBook, type Book, type Shelf } from './book.ts'
-import { finishLabel, historyBalance, historyMonths, readingHistory } from './history.ts'
+import { finishLabel, historyBalance, historyMonths, historyYears, readingHistory } from './history.ts'
 
 const at = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime()
 const book = (id: string, shelf: Shelf, extra: Partial<Book> = {}): Book => ({
@@ -40,6 +40,11 @@ describe('reading history', () => {
       ['Diciembre 2025', ['old']],
       ['Sin fecha', ['undated']],
     ])
+  })
+
+  it('knows the years with something read, past readings included', () => {
+    const twice = book('a', 'want', { pastReads: [{ startedAt: null, finishedAt: at(2019, 3, 1) }] })
+    assert.deepEqual(historyYears([...books, twice]), [2026, 2025, 2019])
   })
 
   it('adds up each month', () => {

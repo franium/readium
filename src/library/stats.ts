@@ -1,8 +1,9 @@
 import { averageRatingOf, finishDates, type Book, type BookFormat } from './book.ts'
+import { readingDays } from './finish.ts'
 import { TOPIC_LABEL, type Topic } from './topics.ts'
 
 const DAY_MS = 86_400_000
-/** The days the pace is told over. */
+/** The days the pace is told over, at most. */
 export const PACE_DAYS = 30
 const TOP = 5
 
@@ -17,8 +18,21 @@ export type ReaderStats = {
   averageRating: number | null
   /** Pages a day over the last days, as far as pages were noted; null without any. */
   pagesPerDay: number | null
+  /** The days that pace is over: fewer than PACE_DAYS for who began to note pages later than that. */
+  paceDays: number
   /** Days it takes, half of the books with known dates take less. */
   medianDays: number | null
+}
+
+/** Days from the first page known to be noted, or the start of that reading, to today, both included. */
+function daysNoting(books: readonly Book[], now: number): number {
+  const first = Math.min(
+    ...books.flatMap(({ pageLog, startedAt }) => {
+      if (!pageLog?.length) return []
+      return [...pageLog.map(({ at }) => at), ...(startedAt === null ? [] : [startedAt])]
+    }),
+  )
+  return first === Infinity || first > now ? PACE_DAYS : Math.min(PACE_DAYS, readingDays(first, now + DAY_MS))
 }
 
 const top = <K>(counts: Map<K, number>) =>
@@ -51,6 +65,7 @@ export function readerStatistics(books: readonly Book[], now: number): ReaderSta
     if (book.format) formats[book.format] = (formats[book.format] ?? 0) + 1
   }
   const since = now - PACE_DAYS * DAY_MS
+  const paceDays = daysNoting(books, now)
   const noted = books.flatMap((b) => b.pageLog ?? []).filter(({ at }) => at >= since).reduce((sum, { from, to }) => sum + Math.max(0, to - from), 0)
   const sorted = [...durations].sort((a, b) => a - b)
   return {
@@ -59,7 +74,8 @@ export function readerStatistics(books: readonly Book[], now: number): ReaderSta
     authors: top(authors).filter(([, n]) => n > 1).map(([name, n]) => ({ name, books: n })),
     formats,
     averageRating: averageRatingOf(read),
-    pagesPerDay: noted > 0 ? Math.round(noted / PACE_DAYS) : null,
+    pagesPerDay: noted > 0 ? Math.round(noted / paceDays) : null,
+    paceDays,
     medianDays: sorted.length === 0 ? null : (sorted[Math.floor((sorted.length - 1) / 2)] ?? null),
   }
 }

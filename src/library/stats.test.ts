@@ -33,6 +33,10 @@ describe('readerStatistics', () => {
   it('tells the pace of the last month from the pages noted', () => {
     const log = [{ at: at(2026, 12, 1), from: 0, to: 300 }, { at: at(2026, 12, 10), from: 300, to: 600 }, { at: at(2026, 10, 1), from: 0, to: 900 }]
     assert.equal(readerStatistics([book('a', 'reading', { pageLog: log })], now).pagesPerDay, 20)
+    assert.equal(readerStatistics([book('a', 'reading', { pageLog: log })], now).paceDays, 30)
+    // Five days with Readium: the 25 before them do not count.
+    const recent = readerStatistics([book('a', 'reading', { startedAt: at(2026, 12, 13), pageLog: [{ at: at(2026, 12, 17), from: 0, to: 400 }] })], now)
+    assert.deepEqual([recent.pagesPerDay, recent.paceDays], [80, 5])
     const empty = readerStatistics([], now)
     assert.deepEqual([empty.pagesPerDay, empty.medianDays, empty.averageRating, empty.years], [null, null, null, []])
   })

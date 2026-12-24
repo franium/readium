@@ -1,4 +1,4 @@
-import { averageRatingOf, type Book } from './book.ts'
+import { averageRatingOf, finishDates, type Book } from './book.ts'
 import { readingDays } from './finish.ts'
 import { readings, type Reading } from './month.ts'
 
@@ -34,6 +34,10 @@ export function readingHistory(books: readonly Book[], year: number | null): His
       return Number(a.finishedYearOnly ?? false) - Number(b.finishedYearOnly ?? false) || (b.finishedAt ?? 0) - (a.finishedAt ?? 0)
     })
 }
+
+/** The years with a finished reading, the latest first. */
+export const historyYears = (books: readonly Book[]): number[] =>
+  [...new Set(books.flatMap(finishDates).map((date) => new Date(date).getFullYear()))].sort((a, b) => b - a)
 
 function monthTitle({ finishedAt, finishedYearOnly }: Reading): string {
   if (finishedAt === null) return 'Sin fecha'

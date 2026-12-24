@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { authorsLine, homeSummary, type Book } from '@/library/book'
 import { bookCount } from '@/library/group'
-import { finishLabel, historyBalance, historyMonths, readingHistory, type HistoryEntry, type HistoryMonth } from '@/library/history'
+import { finishLabel, historyBalance, historyMonths, historyYears, readingHistory, type HistoryEntry, type HistoryMonth } from '@/library/history'
 import { useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
@@ -14,6 +14,7 @@ import { Figure } from '@/ui/Figure'
 import { FilterChip } from '@/ui/FilterChip'
 import { Icon } from '@/ui/Icon'
 import { fadeIn } from '@/ui/motion'
+import { MenuChip } from '@/ui/Menu'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { PressableScale } from '@/ui/PressableScale'
 import { ratingText, tenths } from '@/ui/rating'
@@ -40,6 +41,8 @@ export default function HistoryScreen() {
   /** Null shows every year. */
   const [year, setYear] = useState<number | null>(thisYear)
   const [favourites, setFavourites] = useState(false)
+  // This year and the last are one tap away; the rest are in a menu.
+  const earlier = useMemo(() => historyYears(books).filter((y) => y < thisYear - 1), [books, thisYear])
 
   const entries = useMemo(() => readingHistory(books, year), [books, year])
   const rows = useMemo(
@@ -75,6 +78,16 @@ export default function HistoryScreen() {
                 <FilterChip key={value} label={value === null ? 'Todo' : String(value)} selected={year === value} onPress={() => showYear(value)} />
               ))}
             </View>
+            {earlier.length > 0 ? (
+              <MenuChip
+                label="Otro año"
+                placeholder="Otro año"
+                icon="calendar_month"
+                value={year !== null && earlier.includes(year) ? String(year) : null}
+                onChange={(value) => showYear(Number(value))}
+                options={earlier.map((y) => ({ value: String(y), label: String(y) }))}
+              />
+            ) : null}
             <FilterChip
               role="checkbox"
               icon="star"

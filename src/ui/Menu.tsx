@@ -14,10 +14,12 @@ type Option<T extends string> = { value: T; label: string; chip?: string }
 type Props<T extends string> = {
   /** Read before the chosen value, e.g. "Ordenar por". */
   label: string
-  value: T
+  value: T | null
   options: readonly Option<T>[]
   onChange: (value: T) => void
   icon?: IconName
+  /** On the closed chip, outlined, while `value` is none of the options. */
+  placeholder?: string
 }
 
 const MENU_WIDTH = 232
@@ -27,13 +29,14 @@ const ITEM_HEIGHT = 48
  * A dropdown chip that opens an M3 menu anchored under it; for a single choice that
  * would otherwise spend a whole row of chips.
  */
-export function MenuChip<T extends string>({ label, value, options, onChange, icon = 'sort' }: Props<T>) {
+export function MenuChip<T extends string>({ label, value, options, onChange, icon = 'sort', placeholder = '' }: Props<T>) {
   const theme = useTheme()
   const overlay = useOverlay()
   const window = useWindowDimensions()
   const anchor = useRef<ComponentRef<typeof View>>(null)
   const [expanded, setExpanded] = useState(false)
   const current = options.find((option) => option.value === value)
+  const ink = current ? theme.onSecondaryContainer : theme.onSurfaceVariant
 
   const close = () => {
     overlay.hide()
@@ -62,19 +65,19 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
     <Animated.View ref={anchor} layout={reflow} collapsable={false} style={styles.anchor}>
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${current?.label ?? ''}`}
+        accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}
         accessibilityState={{ expanded }}
         onPress={open}
         hitSlop={8}
         haptic
         rippleColor={theme.ripple}
-        style={[styles.chip, { backgroundColor: theme.secondaryContainer }]}
+        style={[styles.chip, current ? { backgroundColor: theme.secondaryContainer, borderColor: theme.secondaryContainer } : { borderColor: theme.outlineVariant }]}
       >
-        <Icon name={icon} size={18} color={theme.onSecondaryContainer} />
-        <Text variant="labelLarge" color={theme.onSecondaryContainer}>
-          {current?.chip ?? current?.label}
+        <Icon name={icon} size={18} color={ink} />
+        <Text variant="labelLarge" color={current ? ink : theme.onSurface}>
+          {current?.chip ?? current?.label ?? placeholder}
         </Text>
-        <Icon name="arrow_drop_down" size={18} color={theme.onSecondaryContainer} />
+        <Icon name="arrow_drop_down" size={18} color={ink} />
       </PressableScale>
     </Animated.View>
   )
@@ -142,6 +145,7 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.lg,
     paddingRight: spacing.md,
     borderRadius: radius.full,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   menu: {
