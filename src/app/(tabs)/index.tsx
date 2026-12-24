@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, type Book, type Shelf } from '@/library/book'
-import { GridItem, useGridColumns } from '@/library/BookGrid'
 import { useFinishBook } from '@/library/FinishCelebration'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useBackupTimes, useBooks, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
@@ -102,7 +101,9 @@ export default function HomeScreen() {
           {(rows) => <Section title="Sigue la serie">{rows}</Section>}
         </NextInSeries>
 
-        {summary.waiting.length > 0 ? <WaitingSection books={summary.waiting} /> : null}
+        {summary.wantCount > 0 ? (
+          <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
+        ) : null}
 
         <Animated.View entering={enterUp(120)}>
           <YearCard
@@ -167,24 +168,6 @@ function SeeAll({ shelf }: { shelf: Shelf }) {
       variant="text"
       onPress={() => router.navigate({ pathname: '/library', params: { shelf } })}
     />
-  )
-}
-
-const WAITING_ROWS = 2
-
-/** The first books waiting on Por leer, as Biblioteca shows them. */
-function WaitingSection({ books }: { books: Book[] }) {
-  const router = useRouter()
-  const { columns, coverWidth } = useGridColumns()
-  return (
-    <Section title="Por leer" action={<SeeAll shelf="want" />}>
-      <View style={styles.grid}>
-        {books.slice(0, columns * WAITING_ROWS).map((book) => (
-          <GridItem key={book.id} book={book} width={coverWidth} byline />
-        ))}
-      </View>
-      <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
-    </Section>
   )
 }
 
@@ -571,7 +554,6 @@ const styles = StyleSheet.create({
   reminder: { borderRadius: radius.card, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
   reminderActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
   bleed: { marginHorizontal: -spacing.gutter },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg },
   carousel: { paddingHorizontal: spacing.gutter, gap: spacing.md },
   carouselItem: { width: 104 },
   readingCarousel: { paddingHorizontal: spacing.gutter, gap: spacing.md },
