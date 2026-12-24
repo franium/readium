@@ -3,9 +3,12 @@ import { bareTitle, titleParts, type Series } from '../library/series.ts'
 import type { MissingVolumes } from './catalog-facts.ts'
 import { normalizeTitle, type HardcoverTokens } from './community-rating.ts'
 import { toIsbn13 } from './isbn.ts'
+import { withTimeout } from './timeout.ts'
 
 type FetchInit = { signal?: AbortSignal; method?: string; headers?: Record<string, string>; body?: string }
 type FetchLike = (url: string, init?: FetchInit) => Promise<{ ok: boolean; json: () => Promise<unknown> }>
+
+const TIMEOUT_MS = 15_000
 
 /** Searches for one book, when its title joins several: each costs a request. */
 const MAX_TITLES = 4
@@ -181,15 +184,18 @@ export class HardcoverSeriesError extends Error {
 /** The missing volumes of a series from Hardcover, which knows sagas better than Open Library. */
 export function createHardcoverSeriesClient(fetchFn: FetchLike, tokens: HardcoverTokens) {
   async function query<T>(token: string, text: string, variables: Record<string, unknown>): Promise<T> {
-    const response = await fetchFn(HARDCOVER, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ query: text, variables }),
+    const body = await withTimeout(TIMEOUT_MS, async (signal) => {
+      const response = await fetchFn(HARDCOVER, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query: text, variables }),
+        signal,
+      })
+      if (!response.ok) throw new Error('Hardcover answered with an error')
+      return (await response.json()) as { data?: T; errors?: unknown }
     }).catch((cause: unknown) => {
       throw new HardcoverSeriesError('Hardcover did not answer', { cause })
     })
-    if (!response.ok) throw new HardcoverSeriesError('Hardcover did not answer')
-    const body = (await response.json()) as { data?: T; errors?: unknown }
     // GraphQL reports failures (expired token, missing scope, limits) with a 200 and an errors list.
     if (body.errors || !body.data) throw new HardcoverSeriesError('Hardcover rejected the series lookup')
     return body.data

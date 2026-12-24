@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { haptic } from '@/ui/haptics'
 import { LoadingIndicator } from '@/ui/LoadingIndicator'
 import { enterUp } from '@/ui/motion'
+import { TimeoutError } from '@/search/timeout'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
@@ -41,7 +42,7 @@ export function useTransferTask<Kind extends string>() {
             ? 'Ese archivo no es una copia de Readium válida. No se cambió nada.'
             : error instanceof DriveNotConnectedError
               ? 'Google Drive se desconectó. Vuelve a conectarlo.'
-              : error instanceof DriveError
+              : error instanceof DriveError || error instanceof TimeoutError
                 ? 'Google Drive no respondió. Inténtalo de nuevo en un rato.'
                 : `No se pudo completar. Inténtalo de nuevo.${errorCode(error)}`,
       )

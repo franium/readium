@@ -1,4 +1,5 @@
 import type { BookInfo } from '../library/book.ts'
+import { withTimeout } from './timeout.ts'
 
 /** Average rating other readers gave a book, and where it comes from. */
 export type CommunityRating = { average: number; count: number; source: 'Open Library' | 'Google Books' | 'Hardcover' }
@@ -15,6 +16,8 @@ export type HardcoverTokens = { accessToken: () => Promise<string | null> }
 const GOOGLE = 'https://www.googleapis.com/books/v1/volumes'
 const OPEN_LIBRARY = 'https://openlibrary.org'
 const GOOGLE_FIELDS = 'averageRating,ratingsCount'
+/** A source that has not answered by then is not going to. */
+const TIMEOUT_MS = 15_000
 /** After Hardcover fails (its limits, above all), a list leaves it alone for this long. */
 const HARDCOVER_PAUSE_MS = 60_000
 const HARDCOVER = 'https://api.hardcover.app/v1/graphql'
@@ -153,9 +156,15 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
   let pausedUntil = 0
 
   async function json(url: string, signal?: AbortSignal, init: Omit<FetchInit, 'signal'> = {}): Promise<unknown> {
-    const response = await fetchFn(url, { ...init, signal })
-    if (!response.ok) throw new Error('Rating lookup responded with an error')
-    return response.json()
+    return withTimeout(
+      TIMEOUT_MS,
+      async (limited) => {
+        const response = await fetchFn(url, { ...init, signal: limited })
+        if (!response.ok) throw new Error('Rating lookup responded with an error')
+        return response.json()
+      },
+      signal,
+    )
   }
 
   function withKey(url: string): string {

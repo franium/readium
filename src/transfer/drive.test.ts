@@ -130,3 +130,10 @@ describe('Drive backup client', () => {
     assert.equal(quota.calls.length, 1)
   })
 })
+
+describe('a Drive that never answers', () => {
+  it('gives up, so that the next backup can run', async () => {
+    const client = createDriveClient(auth(), () => new Promise(() => {}), 5)
+    await assert.rejects(client.find(), { name: 'TimeoutError' })
+  })
+})

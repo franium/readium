@@ -1,3 +1,5 @@
+import { withTimeout } from '../search/timeout.ts'
+
 /**
  * Google Drive transport for the backup file. The file lives in the app data folder:
  * private to Readium, invisible in the user's Drive, and needs only the non-sensitive
@@ -6,6 +8,9 @@
 
 export const DRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
 export const DRIVE_BACKUP_NAME = 'readium-backup.json'
+
+/** For each request to Drive. A library with its own covers takes a while to go up on a slow network. */
+const TIMEOUT_MS = 60_000
 
 const FILES = 'https://www.googleapis.com/drive/v3/files'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
@@ -29,9 +34,12 @@ export class DriveError extends Error {
   }
 }
 
-export function createDriveClient(auth: DriveAuth, fetchImpl: Fetch = fetch) {
-  /** Authorized request; one retry with a fresh token after a 401. */
-  async function request(url: string, init: RequestInit = {}): Promise<Response> {
+export function createDriveClient(auth: DriveAuth, fetchImpl: Fetch = fetch, timeoutMs = TIMEOUT_MS) {
+  /** Authorized request and its body, within the time limit; one retry with a fresh token after a 401. */
+  const request = <T>(url: string, read: (response: Response) => Promise<T>, init: RequestInit = {}): Promise<T> =>
+    withTimeout(timeoutMs, async (signal) => read(await authorized(url, { ...init, signal })))
+
+  async function authorized(url: string, init: RequestInit): Promise<Response> {
     for (let attempt = 0; ; attempt += 1) {
       const token = await auth.accessToken()
       const headers = new Headers(init.headers)
@@ -54,7 +62,7 @@ export function createDriveClient(auth: DriveAuth, fetchImpl: Fetch = fetch) {
       orderBy: 'modifiedTime desc',
       pageSize: '1',
     })
-    const { files } = (await (await request(`${FILES}?${params}`)).json()) as {
+    const { files } = (await request(`${FILES}?${params}`, (response) => response.json())) as {
       files?: { id: string; modifiedTime: string }[]
     }
     const file = files?.[0]
@@ -68,15 +76,16 @@ export function createDriveClient(auth: DriveAuth, fetchImpl: Fetch = fetch) {
     async download(): Promise<string | null> {
       const file = await find()
       if (!file) return null
-      return (await request(`${FILES}/${file.id}?alt=media`)).text()
+      return request(`${FILES}/${file.id}?alt=media`, (response) => response.text())
     },
 
     /** Writes the backup: creates the file the first time, overwrites it afterwards. */
     async upload(text: string): Promise<{ modifiedAt: number }> {
       const existing = await find()
-      let response: Response
+      const written = (response: Response) => response.json() as Promise<{ modifiedTime: string }>
+      let answer: { modifiedTime: string }
       if (existing) {
-        response = await request(`${UPLOAD}/${existing.id}?uploadType=media&fields=modifiedTime`, {
+        answer = await request(`${UPLOAD}/${existing.id}?uploadType=media&fields=modifiedTime`, written, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: text,
@@ -96,14 +105,13 @@ export function createDriveClient(auth: DriveAuth, fetchImpl: Fetch = fetch) {
           `--${boundary}--`,
           '',
         ].join('\r\n')
-        response = await request(`${UPLOAD}?uploadType=multipart&fields=modifiedTime`, {
+        answer = await request(`${UPLOAD}?uploadType=multipart&fields=modifiedTime`, written, {
           method: 'POST',
           headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
           body,
         })
       }
-      const { modifiedTime } = (await response.json()) as { modifiedTime: string }
-      return { modifiedAt: Date.parse(modifiedTime) }
+      return { modifiedAt: Date.parse(answer.modifiedTime) }
     },
   }
 }
