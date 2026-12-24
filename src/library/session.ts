@@ -4,7 +4,15 @@ import { formatDuration, formatRecentDate, isSameDay, progressUnit, type Book, t
 export const SESSION_KEY = 'session:active'
 
 /** `from` is the page it began on, or null when nobody had noted one. */
-export type ActiveSession = { bookId: string; at: number; from: number | null }
+export type ActiveSession = {
+  bookId: string
+  at: number
+  from: number | null
+  /** Milliseconds spent in the pauses already over. */
+  paused?: number
+  /** When the pause going on began. */
+  pausedAt?: number
+}
 
 /** Longer than this, the reader most likely forgot to stop the clock. */
 export const FORGOTTEN_MINUTES = 3 * 60
@@ -34,14 +42,41 @@ export function activeSession(text: string | null, find: (id: string) => Book | 
   if (!book || !canTime(book)) return null
   const { startedAt } = book
   if (startedAt !== null && startedAt > session.at && !isSameDay(startedAt, session.at)) return null
-  return { bookId: session.bookId, at: session.at, from: typeof session.from === 'number' ? session.from : null }
+  return {
+    bookId: session.bookId,
+    at: session.at,
+    from: typeof session.from === 'number' ? session.from : null,
+    ...(typeof session.paused === 'number' && { paused: session.paused }),
+    ...(typeof session.pausedAt === 'number' && { pausedAt: session.pausedAt }),
+  }
 }
 
-export const minutesOf = ({ at }: Pick<ActiveSession, 'at'>, now: number): number => Math.max(0, Math.floor((now - at) / 60_000))
+type Clock = Pick<ActiveSession, 'at' | 'paused' | 'pausedAt'>
+
+/** Milliseconds read, pauses apart. */
+export const readingMs = ({ at, paused = 0, pausedAt }: Clock, now: number): number => Math.max(0, (pausedAt ?? now) - at - paused)
+
+export const minutesOf = (session: Clock, now: number): number => Math.floor(readingMs(session, now) / 60_000)
+
+/** Pauses the clock, or sets it going again. */
+export function togglePause({ pausedAt, paused = 0, ...session }: ActiveSession, now: number): ActiveSession {
+  return pausedAt === undefined
+    ? { ...session, ...(paused > 0 && { paused }), pausedAt: now }
+    : { ...session, paused: paused + Math.max(0, now - pausedAt) }
+}
+
+/** "4:09", "23:05", "1:02:09" */
+export function clockText(ms: number): string {
+  const seconds = Math.floor(ms / 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
 
 /** "Llevas 23 min leyendo." */
-export function sessionLine(session: Pick<ActiveSession, 'at'>, now: number): string {
+export function sessionLine(session: Clock, now: number): string {
   const minutes = minutesOf(session, now)
+  if (session.pausedAt !== undefined) return minutes === 0 ? 'Sesión en pausa.' : `En pausa, con ${formatDuration(minutes)} leídos.`
   return minutes === 0 ? 'Sesión en marcha. Buena lectura.' : `Llevas ${formatDuration(minutes)} leyendo.`
 }
 

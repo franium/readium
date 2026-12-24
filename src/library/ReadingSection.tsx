@@ -160,7 +160,7 @@ export function ReadingSection({
             {forecast}
           </Text>
         ) : null}
-        {session ? <SessionTime session={session} color={theme.onPrimaryContainer} /> : null}
+        {session ? <SessionTime session={session} /> : null}
         <View style={styles.pair}>
           <Button label={session ? 'Terminar sesión' : 'Anotar página'} variant="tonal" onPress={() => setEditingPage(true)} style={styles.action} />
           <Button label="Lo terminé" onPress={() => finishBook(info.id)} style={styles.action} />

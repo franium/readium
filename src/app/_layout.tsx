@@ -110,6 +110,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="hardcover" />
         <Stack.Screen name="mark-read" />
         <Stack.Screen name="what-next" />
+        <Stack.Screen name="session" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
     </FinishProvider>

@@ -1,60 +1,109 @@
 import { useRouter } from 'expo-router'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { AppState } from 'react-native'
+import { AppState, StyleSheet } from 'react-native'
 import { haptic } from '@/ui/haptics'
+import { Icon } from '@/ui/Icon'
+import { PressableScale } from '@/ui/PressableScale'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
+import { radius, spacing, useTheme } from '@/ui/theme'
 import type { Book } from './book'
-import { useLibrary, useSettings } from './LibraryProvider'
-import { activeSession, canTime, newSession, SESSION_KEY, sessionLine, type ActiveSession } from './session'
+import { useBook, useLibrary, useSettings } from './LibraryProvider'
+import { activeSession, canTime, newSession, readingMs, SESSION_KEY, sessionLine, togglePause, type ActiveSession } from './session'
 
-/** The sitting being timed with this book, if any, and how to begin one: only one runs at a time. */
-export function useReadingClock(book: Book | undefined): { session: ActiveSession | null; start: (() => void) | null } {
-  const router = useRouter()
+/** The sitting being timed, whatever its book, and its pause. */
+export function useRunningSession(): { session: ActiveSession | null; book: Book | undefined; toggle: () => void } {
   const library = useLibrary()
   const settings = useSettings()
-  const showSnackbar = useSnackbar()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
-  const running = activeSession(settings.text(SESSION_KEY), library.get)
-  if (!book || !canTime(book)) return { session: null, start: null }
-  if (running?.bookId === book.id) return { session: running, start: null }
+  const session = activeSession(settings.text(SESSION_KEY), library.get)
+  const book = useBook(session?.bookId)
   return {
-    session: null,
-    start: () => {
-      const other = running && library.get(running.bookId)
-      if (other) {
-        showSnackbar(`Ya tienes una sesión en marcha con ${other.title}.`, {
-          label: 'Ver el libro',
-          onPress: () => router.push({ pathname: '/book/[id]', params: { id: other.id } }),
-        })
-        return
-      }
-      haptic.confirm()
-      settings.setText(SESSION_KEY, JSON.stringify(newSession(book, Date.now())))
+    session,
+    book,
+    toggle: () => {
+      if (!session) return
+      haptic.toggle()
+      settings.setText(SESSION_KEY, JSON.stringify(togglePause(session, Date.now())))
     },
   }
 }
 
-const TICK_MS = 10_000
+/** The sitting being timed with this book, if any, and how to begin one: only one runs at a time. */
+export function useReadingClock(book: Book | undefined): { session: ActiveSession | null; start: (() => void) | null } {
+  const router = useRouter()
+  const settings = useSettings()
+  const showSnackbar = useSnackbar()
+  const { session, book: other } = useRunningSession()
+  if (!book || !canTime(book)) return { session: null, start: null }
+  if (session?.bookId === book.id) return { session, start: null }
+  return {
+    session: null,
+    start: () => {
+      if (other) {
+        showSnackbar(`Ya tienes una sesión en marcha con ${other.title}.`, { label: 'Ver el reloj', onPress: () => router.push('/session') })
+        return
+      }
+      haptic.confirm()
+      settings.setText(SESSION_KEY, JSON.stringify(newSession(book, Date.now())))
+      router.push('/session')
+    },
+  }
+}
 
-/** How long the sitting has been going, kept up to date while it shows. */
-export function SessionTime({ session, color }: { session: ActiveSession; color: string }) {
+/** The time read so far, in milliseconds, on every full second of it; still during a pause. */
+export function useReadingMs(session: ActiveSession): number {
+  const { at, paused, pausedAt } = session
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const tick = () => setNow(Date.now())
-    const timer = setInterval(tick, TICK_MS)
+    if (pausedAt !== undefined) return
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const time = Date.now()
+      setNow(time)
+      clearTimeout(timer)
+      // To the next full second, so that none is skipped.
+      timer = setTimeout(tick, 1000 - (readingMs({ at, paused }, time) % 1000))
+    }
+    timer = setTimeout(tick, 0)
     // Timers stop in the background.
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') tick()
     })
     return () => {
-      clearInterval(timer)
+      clearTimeout(timer)
       subscription.remove()
     }
-  }, [])
+  }, [at, paused, pausedAt])
+  return readingMs(session, now)
+}
+
+/** On a card: how long the sitting has been going. Opens the clock. */
+export function SessionTime({ session }: { session: ActiveSession }) {
+  const router = useRouter()
+  const theme = useTheme()
+  const ms = useReadingMs(session)
+  // The line only knows of the time read, so it is told as if it had begun just that long ago.
+  const line = sessionLine({ at: 0, ...(session.pausedAt !== undefined && { pausedAt: ms }) }, ms)
   return (
-    <Text variant="labelLarge" color={color}>
-      {sessionLine(session, now)}
-    </Text>
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityHint="Abre el reloj"
+      onPress={() => router.push('/session')}
+      pressedScale={0.98}
+      rippleColor={theme.ripple}
+      style={[styles.pill, { backgroundColor: theme.inset }]}
+    >
+      <Icon name={session.pausedAt === undefined ? 'timer' : 'pause'} size={20} color={theme.primary} />
+      <Text variant="labelLarge" color={theme.onSurface} style={styles.line}>
+        {line}
+      </Text>
+      <Icon name="chevron_right" size={20} />
+    </PressableScale>
   )
 }
+
+const styles = StyleSheet.create({
+  pill: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radius.full, overflow: 'hidden' },
+  line: { flex: 1 },
+})

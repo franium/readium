@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { newBook, recordSession, removeSession, setSessionMinutes, type Book } from './book.ts'
-import { activeSession, minutesOf, newSession, paceLine, sessionLabel, sessionLine, sessionPace, sessionsTotal, timedReading } from './session.ts'
+import { activeSession, clockText, minutesOf, newSession, paceLine, sessionLabel, sessionLine, sessionPace, sessionsTotal, timedReading, togglePause } from './session.ts'
 
 const at = (day: number, hour = 12, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
 const reading = (extra: Partial<Book> = {}): Book => ({
@@ -33,6 +33,23 @@ describe('timing a sitting', () => {
     assert.equal(minutesOf({ at: at(12, 10) }, at(12, 10, 23) + 59_000), 23)
     assert.equal(sessionLine({ at: at(12, 10) }, at(12, 11, 5)), 'Llevas 1 h 5 min leyendo.')
     assert.equal(sessionLine({ at: at(12, 10) }, at(12, 10)), 'Sesión en marcha. Buena lectura.')
+  })
+})
+
+describe('pausing', () => {
+  it('leaves out every pause, the one going on included, and survives being stored', () => {
+    const start = newSession(reading({ currentPage: 80 }), at(12, 10))
+    const paused = togglePause(start, at(12, 10, 20))
+    assert.equal(minutesOf(paused, at(13)), 20)
+    assert.equal(sessionLine(paused, at(13)), 'En pausa, con 20 min leídos.')
+    const resumed = togglePause(paused, at(12, 11))
+    assert.equal(minutesOf(resumed, at(12, 11, 10)), 30)
+    const again = togglePause(resumed, at(12, 11, 10))
+    assert.deepEqual(activeSession(JSON.stringify(again), () => reading()), again)
+    assert.equal(minutesOf(togglePause(again, at(12, 12)), at(12, 12, 5)), 35)
+  })
+  it('shows the time as a clock', () => {
+    assert.deepEqual([0, 249_999, 1_385_000, 3_729_000].map(clockText), ['0:00', '4:09', '23:05', '1:02:09'])
   })
 })
 

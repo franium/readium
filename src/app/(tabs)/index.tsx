@@ -318,9 +318,9 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
               {forecast}
             </Text>
           ) : null}
-          {session ? <SessionTime session={session} color={theme.onPrimaryContainer} /> : null}
         </View>
       </PressableScale>
+      {session ? <SessionTime session={session} /> : null}
       {mode === 'reading' ? (
         <View style={styles.featureActions}>
           <Button label={session ? 'Terminar sesión' : 'Anotar página'} variant="tonal" onPress={() => setEditingPage(true)} style={styles.featureAction} />

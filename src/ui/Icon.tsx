@@ -61,6 +61,9 @@ export type IconName =
   | 'redeem'
   | 'bar_chart'
   | 'timer'
+  | 'pause'
+  | 'play_arrow'
+  | 'keyboard_arrow_down'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {
