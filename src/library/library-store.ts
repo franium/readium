@@ -7,6 +7,7 @@ import {
   rateBook,
   recordSession,
   removeQuote,
+  removeSession,
   saveQuote,
   setCurrentPage,
   setFinishedAt,
@@ -17,6 +18,7 @@ import {
   setLoan,
   setNextUp,
   setNotes,
+  setSessionMinutes,
   setStartedAt,
   withBookDefaults,
   withMissingDetails,
@@ -219,6 +221,15 @@ export function createLibraryStore(
     /** Records a timed sitting and the page it reached. */
     recordSession(id: string, session: { at: number; from: number | null }, page: number, minutes: number) {
       update(id, (book) => recordSession(book, session, page, minutes, clock()))
+    },
+    setSessionMinutes(id: string, at: number, minutes: number) {
+      update(id, (book) => setSessionMinutes(book, at, minutes, clock()))
+    },
+    /** Forgets a timed sitting. Returns the book as it was, for undo. */
+    removeSession(id: string, at: number): Book | undefined {
+      const before = books.get(id)
+      update(id, (book) => removeSession(book, at, clock()))
+      return before
     },
     setNotes(id: string, notes: string) {
       update(id, (book) => ((book.notes ?? '') === notes.trim() ? book : setNotes(book, notes, clock())))

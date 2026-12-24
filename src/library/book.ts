@@ -501,6 +501,17 @@ export function recordSession(book: Book, { at, from }: { at: number; from: numb
   return { ...noted, sessions: [...(book.sessions ?? []), { at, minutes, from: from ?? page, to: page }], updatedAt: now }
 }
 
+/** Corrects how long a timed sitting took; `at`, when it began, tells it from the others. */
+export function setSessionMinutes(book: Book, at: number, minutes: number, now: number): Book {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > SESSION_MAX_MINUTES) throw new RangeError(`Invalid minutes ${minutes}`)
+  return { ...book, sessions: (book.sessions ?? []).map((s) => (s.at === at ? { ...s, minutes } : s)), updatedAt: now }
+}
+
+/** Forgets a timed sitting, not the page it reached. An empty list says they were removed here. */
+export function removeSession(book: Book, at: number, now: number): Book {
+  return { ...book, sessions: (book.sessions ?? []).filter((s) => s.at !== at), updatedAt: now }
+}
+
 export const isSameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
 
 /** The page at a share of the book. The page it is on stays when it already is that share: saving again must not move it. */

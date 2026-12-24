@@ -38,7 +38,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - "¿Qué leo ahora?": one waiting book at a time, by lot, by topic, length or format; only those at home, and never skipping a volume.
-- Reading sessions timed by hand, with the app closed too: the pages an hour of a book and the time left. Past three hours the clock was most likely forgotten, and the minutes are asked.
+- Reading sessions timed by hand, with the app closed too: the pages an hour of a book and the time left. Past three hours the clock was most likely forgotten, and the minutes are asked. Each book lists its sessions, to correct or delete them, and the statistics add them up.
 - Quotes of each book, with their page, apart from the private notes; each can be shared as a picture or as text.
 - The next book to read, chosen on its page; else the oldest waiting.
 - Each copy's format (paper, ebook, audiobook) and to whom it is lent, with the list of books lent in Perfil.

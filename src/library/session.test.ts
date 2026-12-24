@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { newBook, recordSession, type Book } from './book.ts'
-import { activeSession, minutesOf, newSession, paceLine, sessionLine, sessionPace } from './session.ts'
+import { newBook, recordSession, removeSession, setSessionMinutes, type Book } from './book.ts'
+import { activeSession, minutesOf, newSession, paceLine, sessionLabel, sessionLine, sessionPace, sessionsTotal, timedReading } from './session.ts'
 
 const at = (day: number, hour = 12, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
 const reading = (extra: Partial<Book> = {}): Book => ({
@@ -62,5 +62,30 @@ describe('sessionPace', () => {
   it('keeps quiet with little to go by, and forgets other readings and sittings of unknown start', () => {
     assert.equal(sessionPace(reading({ currentPage: 5, sessions: [session(11, 9, 0, 5)] })), null)
     assert.equal(sessionPace(reading({ currentPage: 90, sessions: [session(2, 60, 0, 40), session(12, 60, 90, 90)] })), null)
+  })
+})
+
+describe('the record of sittings', () => {
+  const sessions = [
+    { at: new Date(2026, 10, 30, 22).getTime(), minutes: 60, from: 0, to: 40 },
+    { at: at(12), minutes: 45, from: 40, to: 70 },
+    { at: at(13), minutes: 20, from: 70, to: 70 },
+  ]
+  it('says each one, and what they add up to', () => {
+    assert.deepEqual(sessions.map((s) => sessionLabel(s, at(24))), ['30 nov · 1 h · pág. 0 a 40', '12 dic · 45 min · pág. 40 a 70', '13 dic · 20 min'])
+    assert.equal(sessionsTotal(sessions), '2 h 5 min en 3 sesiones')
+    assert.equal(sessionsTotal(sessions.slice(1, 2)), '45 min en 1 sesión')
+  })
+  it('adds up the month, everything and the pace of the whole library', () => {
+    assert.deepEqual(timedReading([reading({ sessions }), reading({ shelf: 'read' })], at(24)), { month: 65, total: 125, pagesPerHour: 40 })
+    assert.deepEqual(timedReading([], at(24)), { month: 0, total: 0, pagesPerHour: null })
+  })
+  it('corrects or forgets one without touching the page', () => {
+    const book = reading({ sessions, currentPage: 70 })
+    assert.deepEqual(setSessionMinutes(book, at(12), 30, at(24)).sessions?.map((s) => s.minutes), [60, 30, 20])
+    assert.throws(() => setSessionMinutes(book, at(12), 0, at(24)), RangeError)
+    const without = removeSession(book, at(12), at(24))
+    assert.deepEqual([without.sessions?.length, without.currentPage], [2, 70])
+    assert.deepEqual(removeSession({ ...book, sessions: sessions.slice(0, 1) }, sessions[0]!.at, 1).sessions, [])
   })
 })

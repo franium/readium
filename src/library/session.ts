@@ -1,4 +1,4 @@
-import { formatDuration, isSameDay, progressUnit, type Book } from './book.ts'
+import { formatDuration, formatRecentDate, isSameDay, progressUnit, type Book, type ReadingSession } from './book.ts'
 
 /** The sitting being timed, kept in the settings so that it goes on with the app closed. */
 export const SESSION_KEY = 'session:active'
@@ -45,14 +45,44 @@ export function sessionLine(session: Pick<ActiveSession, 'at'>, now: number): st
   return minutes === 0 ? 'Sesión en marcha. Buena lectura.' : `Llevas ${formatDuration(minutes)} leyendo.`
 }
 
+const sum = (numbers: readonly number[]) => numbers.reduce((a, b) => a + b, 0)
+
+/** Pages an hour over the sittings that say how many pages they went through; null when they are too short to tell. */
+function paceOf(sessions: readonly ReadingSession[]): number | null {
+  const timed = sessions.filter(({ from, to }) => to > from)
+  const minutes = sum(timed.map((s) => s.minutes))
+  return minutes < MIN_PACE_MINUTES ? null : (sum(timed.map((s) => s.to - s.from)) * 60) / minutes
+}
+
+/** "5 h 20 min en 8 sesiones" */
+export function sessionsTotal(sessions: readonly ReadingSession[]): string {
+  const count = sessions.length
+  return `${formatDuration(sum(sessions.map((s) => s.minutes)))} en ${count === 1 ? '1 sesión' : `${count} sesiones`}`
+}
+
+/** "24 dic · 45 min · pág. 80 a 110"; no pages when it did not advance, or nobody knows where it began. */
+export function sessionLabel({ at, minutes, from, to }: ReadingSession, now: number): string {
+  return [formatRecentDate(at, now), formatDuration(minutes), to > from ? `pág. ${from} a ${to}` : null].filter(Boolean).join(' · ')
+}
+
+/** The time timed over the whole library, in minutes, and the pace of those sittings. */
+export function timedReading(books: readonly Book[], now: number): { month: number; total: number; pagesPerHour: number | null } {
+  const sessions = books.flatMap((book) => book.sessions ?? [])
+  const today = new Date(now)
+  const start = new Date(today.getFullYear(), today.getMonth(), 1).getTime()
+  return {
+    month: sum(sessions.filter(({ at }) => at >= start).map((s) => s.minutes)),
+    total: sum(sessions.map((s) => s.minutes)),
+    pagesPerHour: paceOf(sessions),
+  }
+}
+
 /** Pages an hour in the timed sittings of this reading, and the minutes left at that pace; null without enough to go by. */
 export function sessionPace(book: Book): { pagesPerHour: number; minutesLeft: number | null } | null {
-  const timed = (book.sessions ?? []).filter(
-    ({ at, from, to }) => to > from && (book.startedAt === null || at >= book.startedAt || isSameDay(at, book.startedAt)),
+  const pagesPerHour = paceOf(
+    (book.sessions ?? []).filter(({ at }) => book.startedAt === null || at >= book.startedAt || isSameDay(at, book.startedAt)),
   )
-  const minutes = timed.reduce((sum, s) => sum + s.minutes, 0)
-  if (minutes < MIN_PACE_MINUTES) return null
-  const pagesPerHour = (timed.reduce((sum, s) => sum + s.to - s.from, 0) * 60) / minutes
+  if (pagesPerHour === null) return null
   const left = book.pageCount && book.currentPage !== null ? book.pageCount - book.currentPage : 0
   return { pagesPerHour, minutesLeft: left > 0 ? Math.ceil((left * 60) / pagesPerHour) : null }
 }

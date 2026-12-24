@@ -17,6 +17,7 @@ import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { CopySection } from '@/library/BookCopy'
 import { FinishedWhen } from '@/library/FinishedWhen'
 import { QuotesSection } from '@/library/BookQuotes'
+import { SessionsSection } from '@/library/BookSessions'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { useSharperCover } from '@/library/useSharperCover'
@@ -256,6 +257,7 @@ export default function BookScreen() {
               <CollectionsSection bookId={saved.id} />
               {/* Waiting on Por leer there is little to say about the copy, unless it is lent. */}
               {saved.shelf !== 'want' || saved.lentTo ? <CopySection book={saved} /> : null}
+              <SessionsSection book={saved} />
               <QuotesSection book={saved} />
               <Section title="Notas privadas">
                 <Notes book={saved} />

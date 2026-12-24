@@ -2,8 +2,9 @@ import { useRouter } from 'expo-router'
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
-import { FORMAT_LABEL, FORMATS } from '@/library/book'
+import { FORMAT_LABEL, FORMATS, formatDuration } from '@/library/book'
 import { useBooks } from '@/library/LibraryProvider'
+import { timedReading } from '@/library/session'
 import { readerStatistics } from '@/library/stats'
 import { EmptyState } from '@/ui/EmptyState'
 import { Figure } from '@/ui/Figure'
@@ -30,13 +31,14 @@ export default function StatsScreen() {
   const books = useBooks()
   const now = useNow()
   const stats = useMemo(() => readerStatistics(books, now), [books, now])
+  const timed = useMemo(() => timedReading(books, now), [books, now])
   const most = Math.max(1, ...stats.years.map((y) => y.books))
   const formats = FORMATS.filter((format) => stats.formats[format])
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <TopBar prominent title="Estadísticas" onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} scrollY={scrollY} />
-      {stats.years.length === 0 ? (
+      {stats.years.length === 0 && timed.total === 0 ? (
         <View style={styles.flex}>
           <EmptyState icon="history" title="Aún no hay nada que contar" body="Cuando termines tus primeros libros, aquí verás cómo lees año a año." />
         </View>
@@ -53,32 +55,49 @@ export default function StatsScreen() {
             </Text>
           </Section>
 
-          <Section title="Año a año">
-            <View style={styles.years}>
-              {stats.years.map(({ year, books: count, pages }) => (
-                <PressableScale
-                  key={year}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${year}: ${plural(count, 'libro', 'libros')}, ${plural(pages, 'página', 'páginas')}`}
-                  accessibilityHint="Abre el resumen del año"
-                  onPress={() => router.push({ pathname: '/year/[year]', params: { year: String(year) } })}
-                  pressedScale={0.98}
-                  rippleColor={theme.ripple}
-                  style={styles.year}
-                >
-                  <Text variant="figure" style={styles.yearLabel}>
-                    {year}
-                  </Text>
-                  <View style={[styles.track, { backgroundColor: theme.surfaceContainerHigh }]}>
-                    <View style={[styles.bar, { width: `${(count / most) * 100}%`, backgroundColor: theme.primary }]} />
-                  </View>
-                  <Text variant="figure" color={theme.onSurfaceVariant} style={[styles.count, tabular]}>
-                    {count}
-                  </Text>
-                </PressableScale>
-              ))}
-            </View>
-          </Section>
+          {timed.total > 0 ? (
+            <Section title="Tiempo de lectura">
+              <Facts
+                items={[
+                  { label: 'Este mes', value: formatDuration(timed.month) },
+                  { label: 'En total', value: formatDuration(timed.total) },
+                  ...(timed.pagesPerHour === null ? [] : [{ label: 'Ritmo medio', value: `${NUMBER_FORMAT.format(Math.max(1, Math.round(timed.pagesPerHour)))} pág. por hora` }]),
+                ]}
+              />
+              <Text variant="bodySmall" color={theme.onSurfaceVariant} style={styles.note}>
+                Solo cuenta las sesiones que cronometras.
+              </Text>
+            </Section>
+          ) : null}
+
+          {stats.years.length > 0 ? (
+            <Section title="Año a año">
+              <View style={styles.years}>
+                {stats.years.map(({ year, books: count, pages }) => (
+                  <PressableScale
+                    key={year}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${year}: ${plural(count, 'libro', 'libros')}, ${plural(pages, 'página', 'páginas')}`}
+                    accessibilityHint="Abre el resumen del año"
+                    onPress={() => router.push({ pathname: '/year/[year]', params: { year: String(year) } })}
+                    pressedScale={0.98}
+                    rippleColor={theme.ripple}
+                    style={styles.year}
+                  >
+                    <Text variant="figure" style={styles.yearLabel}>
+                      {year}
+                    </Text>
+                    <View style={[styles.track, { backgroundColor: theme.surfaceContainerHigh }]}>
+                      <View style={[styles.bar, { width: `${(count / most) * 100}%`, backgroundColor: theme.primary }]} />
+                    </View>
+                    <Text variant="figure" color={theme.onSurfaceVariant} style={[styles.count, tabular]}>
+                      {count}
+                    </Text>
+                  </PressableScale>
+                ))}
+              </View>
+            </Section>
+          ) : null}
 
           {stats.topics.length > 0 ? (
             <Section title="Lo que más lees">
@@ -105,16 +124,21 @@ export default function StatsScreen() {
 }
 
 function Ranking({ items }: { items: { label: string; count: number }[] }) {
+  return <Facts items={items.map(({ label, count }) => ({ label, value: plural(count, 'libro', 'libros') }))} />
+}
+
+/** A line each: what it is, and its figure at the end. */
+function Facts({ items }: { items: { label: string; value: string }[] }) {
   const theme = useTheme()
   return (
     <View style={styles.ranking}>
-      {items.map(({ label, count }) => (
-        <View key={label} accessible accessibilityLabel={`${label}, ${plural(count, 'libro', 'libros')}`} style={styles.rankRow}>
+      {items.map(({ label, value }) => (
+        <View key={label} accessible accessibilityLabel={`${label}, ${value}`} style={styles.rankRow}>
           <Text variant="bodyLarge" numberOfLines={1} style={styles.flex}>
             {label}
           </Text>
           <Text variant="figure" color={theme.onSurfaceVariant}>
-            {plural(count, 'libro', 'libros')}
+            {value}
           </Text>
         </View>
       ))}
@@ -132,6 +156,7 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 12, borderRadius: radius.full, overflow: 'hidden' },
   bar: { height: '100%', borderRadius: radius.full },
   count: { minWidth: 28, textAlign: 'right' },
+  note: { paddingTop: spacing.sm },
   ranking: { gap: spacing.sm, paddingTop: spacing.xs },
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 32 },
 })
