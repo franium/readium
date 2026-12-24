@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { AppState, StyleSheet, TextInput, View } from 'react-native'
 import Animated, {
   Extrapolation,
   interpolate,
@@ -309,6 +309,9 @@ export default function BookScreen() {
   )
 }
 
+/** While writing, notes are saved after this pause: Android may close the app at any moment. */
+const NOTES_PAUSE_MS = 800
+
 function Notes({ book }: { book: Book }) {
   const theme = useTheme()
   const library = useLibrary()
@@ -317,6 +320,16 @@ function Notes({ book }: { book: Book }) {
   const save = () => library.setNotes(book.id, latest.current)
   // Leaving the screen with the keyboard open does not always blur the field.
   useEffect(() => () => library.setNotes(book.id, latest.current), [library, book.id])
+  useEffect(() => {
+    const timer = setTimeout(() => library.setNotes(book.id, latest.current), NOTES_PAUSE_MS)
+    return () => clearTimeout(timer)
+  }, [library, book.id, text])
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') library.setNotes(book.id, latest.current)
+    })
+    return () => subscription.remove()
+  }, [library, book.id])
   return (
     <TextInput
       value={text}
