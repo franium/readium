@@ -1,5 +1,5 @@
 # Builds a signed Android App Bundle, an installable APK or both, and publishes them to GitHub Releases.
-# Version tags always build the bundle; a manual run chooses. Only the bundle goes to Google Play.
+# Version tags build both; a manual run chooses. Only the bundle goes to Google Play.
 #
 # One-time setup:
 #   1. Create the upload keystore (keep it and its passwords outside the repo):
@@ -51,7 +51,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build signed ${{ inputs.format == 'both' && '.aab and .apk' || format('.{0}', inputs.format || 'aab') }}
+    name: Build signed ${{ (!inputs.format || inputs.format == 'both') && '.aab and .apk' || format('.{0}', inputs.format) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -59,9 +59,9 @@ jobs:
       # every earlier upload (they used the bare run number); if this workflow is ever renamed and
       # its run counter restarts, raise the base past the last code in Play Console.
       VERSION_CODE_BASE: 2000
-      # Tags have no inputs: they build the bundle.
+      # Tags have no inputs: they build both, since the README sends readers to Releases for the APK.
       BUILD_AAB: ${{ inputs.format != 'apk' }}
-      BUILD_APK: ${{ inputs.format == 'apk' || inputs.format == 'both' }}
+      BUILD_APK: ${{ !inputs.format || inputs.format == 'apk' || inputs.format == 'both' }}
 
     steps:
       - name: Compute version

@@ -59,7 +59,7 @@
 2. Ábrelo. Android puede pedirte permiso para instalar apps desde el navegador o el gestor de archivos: dáselo solo a esa app.
 3. Abre Readium y añade tu primer libro. Si vienes de otro móvil, restaura una copia desde Google Drive o desde un archivo.
 
-Readium necesita Android 7 o posterior. Todavía no está en Google Play.
+Readium necesita Android 7 o posterior y un móvil con procesador ARM de 64 bits, como casi todos los actuales. Todavía no está en Google Play.
 
 ## Para desarrolladores
 
@@ -117,7 +117,7 @@ Tres reglas explican casi todo el código:
 
 ### Publicar
 
-Al subir una etiqueta como `v1.2.0` se compila un Android App Bundle firmado, se publica en GitHub Releases y, si está configurado, se sube a Google Play. Los secretos necesarios se explican al principio de [android-build.yml](.github/workflows/android-build.yml).
+Al subir una etiqueta como `v1.2.0` se compilan un Android App Bundle y un APK firmados, se publican en GitHub Releases y, si está configurado, el bundle se sube a Google Play. Los secretos necesarios se explican al principio de [android-build.yml](.github/workflows/android-build.yml).
 
 Para probar una build en el móvil, lanza a mano **Android release bundle** desde la pestaña Actions y elige `apk` (o `both`). El APK se adjunta a una pre-release y nunca va a Google Play.
 
@@ -159,7 +159,7 @@ Para probar una build en el móvil, lanza a mano **Android release bundle** desd
 2. Open it. Android may ask you to allow installing apps from your browser or file manager: allow it for that app only.
 3. Open Readium and add your first book. To move from another phone, restore a copy from Google Drive or from a file.
 
-Readium needs Android 7 or later. It is not on Google Play yet.
+Readium needs Android 7 or later and a phone with a 64-bit ARM processor, as nearly all current ones have. It is not on Google Play yet.
 
 ### For developers
 
@@ -217,7 +217,7 @@ Three rules explain most of the code:
 
 #### Release
 
-Pushing a tag such as `v1.2.0` builds a signed Android App Bundle, publishes it to GitHub Releases and, if configured, uploads it to Google Play. The required secrets are described at the top of [android-build.yml](.github/workflows/android-build.yml).
+Pushing a tag such as `v1.2.0` builds a signed Android App Bundle and APK, publishes them to GitHub Releases and, if configured, uploads the bundle to Google Play. The required secrets are described at the top of [android-build.yml](.github/workflows/android-build.yml).
 
 To try a build on a phone, run **Android release bundle** by hand from the Actions tab and choose `apk` (or `both`). The APK is attached to a pre-release and never goes to Google Play.
 
