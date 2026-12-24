@@ -23,7 +23,7 @@ const ACTION_DURATION_MS = 10000
 const BOTTOM_GAP = spacing.lg
 /** Clears an 80dp bottom bar: the tabs (also on the pages of a book, a series or a collection), the scanner's hint or the confirm button of a selection. */
 const RAISED_BOTTOM_GAP = 80 + spacing.sm
-const RAISED_ROUTES = ['(tabs)', 'book', 'scan', 'mark-read', 'series', 'collection', 'collections']
+const RAISED_ROUTES = ['(tabs)', 'book', 'scan', 'mark-read', 'series', 'collection', 'collections', 'quotes', 'what-next']
 
 /** M3 snackbar: inverse surface, one optional action, auto-dismiss. */
 export function SnackbarProvider({ children }: { children: ReactNode }) {

@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native'
 import { Button } from '@/ui/Button'
 import { DialogFrame, dialogActions, type Leave } from '@/ui/Dialog'
 import { haptic } from '@/ui/haptics'
+import { IconButton } from '@/ui/IconButton'
 import { PressableScale } from '@/ui/PressableScale'
 import { Section, sectionAction } from '@/ui/Section'
 import { useSnackbar } from '@/ui/Snackbar'
@@ -10,12 +11,14 @@ import { Text } from '@/ui/Text'
 import { radius, spacing, typescale, useTheme } from '@/ui/theme'
 import { QUOTE_MAX_LENGTH, type Book, type Quote } from './book'
 import { useLibrary } from './LibraryProvider'
+import { QuoteShareSheet } from './QuoteShare'
 
 /** The passages the reader copied; tap one to change it. */
 export function QuotesSection({ book }: { book: Book }) {
   const theme = useTheme()
   const quotes = book.quotes ?? []
   const [editing, setEditing] = useState<Quote | 'new' | null>(null)
+  const [sharing, setSharing] = useState<Quote | null>(null)
   return (
     <>
       <Section
@@ -25,26 +28,29 @@ export function QuotesSection({ book }: { book: Book }) {
         {quotes.length > 0 ? (
           <View style={styles.list}>
             {quotes.map((quote) => (
-              <PressableScale
-                key={quote.id}
-                accessibilityRole="button"
-                accessibilityHint="Abre la cita para cambiarla"
-                onPress={() => setEditing(quote)}
-                pressedScale={0.98}
-                rippleColor={theme.ripple}
-                style={[styles.quote, { backgroundColor: theme.surfaceContainerLowest }]}
-              >
-                <Text variant="bodyLarge">{quote.text}</Text>
-                {quote.page !== null ? (
-                  <Text variant="figure" color={theme.onSurfaceVariant}>
-                    Pág. {quote.page}
-                  </Text>
-                ) : null}
-              </PressableScale>
+              <View key={quote.id} style={[styles.tile, { backgroundColor: theme.surfaceContainerLowest }]}>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityHint="Abre la cita para cambiarla"
+                  onPress={() => setEditing(quote)}
+                  pressedScale={0.98}
+                  rippleColor={theme.ripple}
+                  style={styles.quote}
+                >
+                  <Text variant="bodyLarge">{quote.text}</Text>
+                  {quote.page !== null ? (
+                    <Text variant="figure" color={theme.onSurfaceVariant}>
+                      Pág. {quote.page}
+                    </Text>
+                  ) : null}
+                </PressableScale>
+                <IconButton icon="share" accessibilityLabel="Compartir la cita" onPress={() => setSharing(quote)} />
+              </View>
             ))}
           </View>
         ) : null}
       </Section>
+      {sharing ? <QuoteShareSheet book={book} quote={sharing} onClose={() => setSharing(null)} /> : null}
       {editing ? <QuoteSheet book={book} quote={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </>
   )
@@ -140,7 +146,8 @@ function QuoteSheet({ book, quote, onClose }: { book: Book; quote: Quote | null;
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
-  quote: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.md, overflow: 'hidden' },
+  tile: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: radius.md, overflow: 'hidden' },
+  quote: { flex: 1, gap: spacing.xs, padding: spacing.lg, paddingRight: 0 },
   input: { minHeight: 56, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   // Grows with the passage, and scrolls before it pushes the buttons off the screen.
   passage: { minHeight: 120, maxHeight: 220 },

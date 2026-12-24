@@ -4,7 +4,9 @@ import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useBooks } from '@/library/LibraryProvider'
 import { libraryQuotes, type BookQuote } from '@/library/quotes'
+import { QuoteShareSheet } from '@/library/QuoteShare'
 import { EmptyState } from '@/ui/EmptyState'
+import { IconButton } from '@/ui/IconButton'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { PressableScale } from '@/ui/PressableScale'
 import { SearchBar } from '@/ui/SearchBar'
@@ -24,6 +26,7 @@ export default function QuotesScreen() {
   const [query, setQuery] = useState('')
   const quotes = useMemo(() => libraryQuotes(books, query), [books, query])
   const searching = query.trim() !== ''
+  const [sharing, setSharing] = useState<BookQuote | null>(null)
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
@@ -51,35 +54,40 @@ export default function QuotesScreen() {
             <EmptyState icon="edit_note" title="Aún no tienes citas" body="Guarda los pasajes que quieras recordar desde la ficha de cada libro, en Citas." />
           )
         }
-        renderItem={({ item }) => <QuoteCard item={item} />}
+        renderItem={({ item }) => <QuoteCard item={item} onShare={() => setSharing(item)} />}
       />
+      {sharing ? <QuoteShareSheet book={sharing.book} quote={sharing.quote} onClose={() => setSharing(null)} /> : null}
       <PageNavigationBar active="profile" />
     </View>
   )
 }
 
-function QuoteCard({ item: { quote, book } }: { item: BookQuote }) {
+function QuoteCard({ item: { quote, book }, onShare }: { item: BookQuote; onShare: () => void }) {
   const router = useRouter()
   const theme = useTheme()
   return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityHint="Abre el detalle del libro"
-      onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
-      pressedScale={0.98}
-      rippleColor={theme.ripple}
-      style={[styles.card, { backgroundColor: theme.surfaceContainerLow }]}
-    >
-      <Text variant="titleLarge">{quote.text}</Text>
-      <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-        {[book.title, book.authors[0], quote.page === null ? null : `pág. ${quote.page}`].filter(Boolean).join(' · ')}
-      </Text>
-    </PressableScale>
+    <View style={[styles.card, { backgroundColor: theme.surfaceContainerLow }]}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityHint="Abre el detalle del libro"
+        onPress={() => router.push({ pathname: '/book/[id]', params: { id: book.id } })}
+        pressedScale={0.98}
+        rippleColor={theme.ripple}
+        style={styles.passage}
+      >
+        <Text variant="titleLarge">{quote.text}</Text>
+        <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+          {[book.title, book.authors[0], quote.page === null ? null : `pág. ${quote.page}`].filter(Boolean).join(' · ')}
+        </Text>
+      </PressableScale>
+      <IconButton icon="share" accessibilityLabel="Compartir la cita" onPress={onShare} />
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl, gap: spacing.md },
-  card: { gap: spacing.md, padding: spacing.gutter, borderRadius: radius.card, overflow: 'hidden' },
+  card: { flexDirection: 'row', alignItems: 'flex-end', paddingRight: spacing.xs, paddingBottom: spacing.xs, borderRadius: radius.card, overflow: 'hidden' },
+  passage: { flex: 1, gap: spacing.md, padding: spacing.gutter, paddingRight: 0, paddingBottom: spacing.lg },
 })
