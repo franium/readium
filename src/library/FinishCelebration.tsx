@@ -22,6 +22,7 @@ import { largeCoverUrl, type Book } from './book'
 import { finishLine } from './finish'
 import { useBooks, useLibrary, useSettings } from './LibraryProvider'
 import { dayKey } from './month'
+import { activeSession, FORGOTTEN_MINUTES, minutesOf, SESSION_KEY } from './session'
 
 const FinishContext = createContext<(id: string) => void>(() => {})
 
@@ -37,11 +38,24 @@ export function FinishProvider({ children }: { children: ReactNode }) {
   const [before, setBefore] = useState<Book | null>(null)
   /** The day this marked as read, for undo; null when it already was. */
   const [marked, setMarked] = useState<string | null>(null)
+  /** The sitting it ended, for undo. */
+  const [ended, setEnded] = useState<string | null>(null)
   const finish = useCallback(
     (id: string) => {
       haptic.confirm()
-      const previous = library.move(id, 'read')
-      if (!previous) return
+      const previous = library.get(id)
+      if (!previous || previous.shelf === 'read') return
+      const clock = settings.text(SESSION_KEY)
+      const session = activeSession(clock, library.get)
+      const timed = session?.bookId === id ? session : null
+      if (timed) {
+        const minutes = Math.max(1, minutesOf(timed, Date.now()))
+        // A clock left running says nothing of how long the end took.
+        if (previous.pageCount && minutes <= FORGOTTEN_MINUTES) library.recordSession(id, timed, previous.pageCount, minutes)
+        settings.clear(SESSION_KEY)
+      }
+      setEnded(timed ? clock : null)
+      library.move(id, 'read')
       setBefore(previous)
       const today = dayKey(Date.now())
       const already = settings.readDays().includes(today)
@@ -60,6 +74,7 @@ export function FinishProvider({ children }: { children: ReactNode }) {
           onUndo={() => {
             library.restore(before)
             if (marked) settings.setDayRead(marked, false)
+            if (ended) settings.setText(SESSION_KEY, ended)
             setBefore(null)
           }}
         />

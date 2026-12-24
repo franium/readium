@@ -12,6 +12,7 @@ import { SagaNewsCard } from '@/library/SagaNews'
 import { dayKey, monthLead, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
 import { forecastLine } from '@/library/pace'
 import { BookProgress, PageSheet } from '@/library/PageProgress'
+import { SessionTime, useReadingClock } from '@/library/ReadingClock'
 import { ReadingCalendar } from '@/library/ReadingCalendar'
 import { WeekStrip } from '@/library/WeekStrip'
 import { backupReminderDue } from '@/transfer/backup'
@@ -173,6 +174,7 @@ const WAITING_ROWS = 2
 
 /** The first books waiting on Por leer, as Biblioteca shows them. */
 function WaitingSection({ books }: { books: Book[] }) {
+  const router = useRouter()
   const { columns, coverWidth } = useGridColumns()
   return (
     <Section title="Por leer" action={<SeeAll shelf="want" />}>
@@ -181,6 +183,7 @@ function WaitingSection({ books }: { books: Book[] }) {
           <GridItem key={book.id} book={book} width={coverWidth} byline />
         ))}
       </View>
+      <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
     </Section>
   )
 }
@@ -284,6 +287,7 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
   const [editingPage, setEditingPage] = useState(false)
   const now = useNow()
   const forecast = mode === 'reading' ? forecastLine(book, now) : null
+  const { session } = useReadingClock(book)
 
   return (
     <Animated.View entering={enterUp()} style={[styles.feature, { backgroundColor: theme.primaryContainer }]}>
@@ -314,11 +318,12 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
               {forecast}
             </Text>
           ) : null}
+          {session ? <SessionTime session={session} color={theme.onPrimaryContainer} /> : null}
         </View>
       </PressableScale>
       {mode === 'reading' ? (
         <View style={styles.featureActions}>
-          <Button label="Anotar página" variant="tonal" onPress={() => setEditingPage(true)} style={styles.featureAction} />
+          <Button label={session ? 'Terminar sesión' : 'Anotar página'} variant="tonal" onPress={() => setEditingPage(true)} style={styles.featureAction} />
           <Button
             label="Lo terminé"
             onPress={() => finishBook(book.id)}
@@ -335,7 +340,7 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
           }}
         />
       )}
-      {editingPage ? <PageSheet book={book} onClose={() => setEditingPage(false)} /> : null}
+      {editingPage ? <PageSheet book={book} session={session} onClose={() => setEditingPage(false)} /> : null}
     </Animated.View>
   )
 }

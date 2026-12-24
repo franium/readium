@@ -35,13 +35,15 @@
 
 **Añadir libros en segundos.** Busca por título, autor o ISBN, escanea el código de barras con la cámara, comparte un libro desde Amazon, Goodreads o una librería directamente a Readium, o trae toda tu biblioteca de Goodreads.
 
-**Llevar tu lectura al día.** Estanterías para Leyendo, Por leer, Leídos y los que dejaste a medias. Apunta por dónde vas por página, por porcentaje en los ebooks o por tiempo en los audiolibros, y Readium te dice cuándo lo terminarás.
+**Llevar tu lectura al día.** Estanterías para Leyendo, Por leer, Leídos y los que dejaste a medias. Apunta por dónde vas por página, por porcentaje en los ebooks o por tiempo en los audiolibros, y Readium te dice cuándo lo terminarás. Cronometra tus sesiones y sabrás cuántas páginas lees por hora y cuánto te queda.
 
 **Mantener la racha.** Un recordatorio diario si lo quieres, tu racha de lectura, mensajes de ánimo y un objetivo anual, en Inicio y en un widget para la pantalla de inicio.
 
 **Seguir tus series.** Se reconocen solas y con su nombre en español. Readium te propone el siguiente tomo, te enseña los que te faltan y te avisa cuando sale uno nuevo.
 
-**Recordar lo que lees.** Puntuación con medias estrellas, notas privadas, tus citas favoritas, relecturas, todo tu historial y estadísticas año a año, con tu año en una imagen para compartir.
+**Decidir qué leer.** ¿No sabes por cuál seguir? Readium te propone uno de tus pendientes según el tema, la longitud o el formato que te apetezca.
+
+**Recordar lo que lees.** Puntuación con medias estrellas, notas privadas, tus citas favoritas, relecturas, todo tu historial y estadísticas año a año, con tu año o una cita en una imagen para compartir.
 
 **Cuidar tus ejemplares.** En papel, ebook o audiolibro, una lista de deseos con los que quieres conseguir, y a quién le prestaste cada libro, con un aviso si lleva demasiado tiempo fuera.
 
@@ -141,13 +143,15 @@ Para probar una build en el móvil, lanza a mano **Android release bundle** desd
 
 **Add books in seconds.** Search by title, author or ISBN, scan the barcode with the camera, share a book from Amazon, Goodreads or a bookshop straight to Readium, or bring your whole Goodreads library.
 
-**Keep track of your reading.** Shelves for Leyendo, Por leer, Leídos and the books you left unfinished. Note where you are by page, by percentage for ebooks or by time for audiobooks, and Readium tells you when you will finish.
+**Keep track of your reading.** Shelves for Leyendo, Por leer, Leídos and the books you left unfinished. Note where you are by page, by percentage for ebooks or by time for audiobooks, and Readium tells you when you will finish. Time your sessions to see how many pages you read an hour and how long is left.
 
 **Stay on a streak.** A daily reminder if you want one, a reading streak, encouraging messages and a yearly goal, all on Inicio and on a home screen widget.
 
 **Follow your series.** They are found on their own and named in Spanish. Readium suggests the next volume, shows the ones you are missing and lets you know when a new one comes out.
 
-**Remember what you read.** Half-star ratings, private notes, favourite quotes, re-reads, your full history and statistics year by year, with your year as a picture to share.
+**Decide what to read.** Not sure which one is next? Readium suggests one of your waiting books by topic, length or format.
+
+**Remember what you read.** Half-star ratings, private notes, favourite quotes, re-reads, your full history and statistics year by year, with your year or a quote as a picture to share.
 
 **Look after your own copies.** Paper, ebook or audiobook, a wish list of books you want to get, and who you lent each book to, with a reminder when it has been away too long.
 

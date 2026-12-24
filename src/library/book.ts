@@ -49,6 +49,8 @@ export type Book = BookInfo & {
   isbn: string | null
   /** Pages read on each day a page was noted, oldest first; absent until the first one. */
   pageLog?: PageNote[]
+  /** Sittings timed with the clock, oldest first; absent until the first one. */
+  sessions?: ReadingSession[]
   /** When the reader chose it as the next one to read, while it waits on Por leer. */
   nextUp?: number
   /** The copy the reader has: on paper, as an ebook or as an audiobook. */
@@ -72,6 +74,9 @@ export type Book = BookInfo & {
   /** The version of the lookup that last asked a catalogue for the series and topics. */
   catalogVersion?: number
 }
+
+/** A sitting timed by the reader: when it began, how long it took and the pages it went through. */
+export type ReadingSession = { at: number; minutes: number; from: number; to: number }
 
 export type PastRead = { startedAt: number | null; finishedAt: number; finishedYearOnly?: true }
 
@@ -336,7 +341,7 @@ const sameSeries = (a: NonNullable<Book['series']>, b: NonNullable<Book['series'
  * What to read instead of a waiting book: an earlier volume of its series also waiting, the book
  * itself, or nothing while an earlier volume is still being read.
  */
-function firstToRead(book: Book, books: readonly Book[]): Book | null {
+export function firstToRead(book: Book, books: readonly Book[]): Book | null {
   const { series } = book
   const position = series?.position ?? null
   if (!series || position === null) return book
@@ -486,7 +491,17 @@ export function setCurrentPage(book: Book, page: number, now: number): Book {
   return { ...book, currentPage: page, pageLog, updatedAt: now }
 }
 
-const isSameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
+/** Longest sitting accepted: a day. */
+export const SESSION_MAX_MINUTES = 24 * 60
+
+/** Records a timed sitting and the page it reached. `from` is null when nobody knows where it began: its pages do not count. */
+export function recordSession(book: Book, { at, from }: { at: number; from: number | null }, page: number, minutes: number, now: number): Book {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > SESSION_MAX_MINUTES) throw new RangeError(`Invalid minutes ${minutes}`)
+  const noted = page === book.currentPage ? book : setCurrentPage(book, page, now)
+  return { ...noted, sessions: [...(book.sessions ?? []), { at, minutes, from: from ?? page, to: page }], updatedAt: now }
+}
+
+export const isSameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString()
 
 /** The page at a share of the book. The page it is on stays when it already is that share: saving again must not move it. */
 export function pageAtPercent(book: Pick<Book, 'currentPage'>, percent: number, pageCount: number): number {

@@ -5,6 +5,7 @@ import {
   moveToShelf,
   newBook,
   rateBook,
+  recordSession,
   removeQuote,
   saveQuote,
   setCurrentPage,
@@ -215,6 +216,10 @@ export function createLibraryStore(
     setCurrentPage(id: string, page: number) {
       update(id, (book) => (book.currentPage === page ? book : setCurrentPage(book, page, clock())))
     },
+    /** Records a timed sitting and the page it reached. */
+    recordSession(id: string, session: { at: number; from: number | null }, page: number, minutes: number) {
+      update(id, (book) => recordSession(book, session, page, minutes, clock()))
+    },
     setNotes(id: string, notes: string) {
       update(id, (book) => ((book.notes ?? '') === notes.trim() ? book : setNotes(book, notes, clock())))
     },
@@ -310,10 +315,10 @@ export function createLibraryStore(
         if (!current) added += 1
         else if (book.updatedAt > current.updatedAt) updated += 1
         else continue
-        // Imports and older backups know nothing of series, topics, daily pages, quotes, format or loans: keep the ones here.
-        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog, quotes = current?.quotes } = book
+        // Imports and older backups know nothing of series, topics, daily pages, sittings, quotes, format or loans: keep the ones here.
+        const { series = current?.series, topics = current?.topics, pageLog = current?.pageLog, quotes = current?.quotes, sessions = current?.sessions } = book
         const { format = complete ? undefined : current?.format, lentTo = complete ? undefined : current?.lentTo } = book
-        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }), ...(quotes && { quotes }), ...(format && { format }), ...(lentTo && { lentTo }) }
+        const merged = { ...book, ...(series !== undefined && { series }), ...(topics && { topics }), ...(pageLog && { pageLog }), ...(quotes && { quotes }), ...(sessions && { sessions }), ...(format && { format }), ...(lentTo && { lentTo }) }
         next.set(book.id, merged)
         pendingRemovals.delete(book.id)
         changed.push(merged)

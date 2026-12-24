@@ -1,0 +1,70 @@
+import { formatDuration, isSameDay, progressUnit, type Book } from './book.ts'
+
+/** The sitting being timed, kept in the settings so that it goes on with the app closed. */
+export const SESSION_KEY = 'session:active'
+
+/** `from` is the page it began on, or null when nobody had noted one. */
+export type ActiveSession = { bookId: string; at: number; from: number | null }
+
+/** Longer than this, the reader most likely forgot to stop the clock. */
+export const FORGOTTEN_MINUTES = 3 * 60
+/** Less reading than this says nothing about the pace. */
+const MIN_PACE_MINUTES = 10
+
+/** An audiobook goes at its own pace, whatever the clock says. */
+export const canTime = (book: Book): boolean => book.shelf === 'reading' && progressUnit(book) !== 'time'
+
+export function newSession(book: Book, now: number): ActiveSession {
+  // Without a page noted, only a book begun today is sure to start at the first one.
+  const from = book.currentPage ?? (book.startedAt !== null && isSameDay(book.startedAt, now) ? 0 : null)
+  return { bookId: book.id, at: now, from }
+}
+
+/** The stored session, if its book is still in that same reading. */
+export function activeSession(text: string | null, find: (id: string) => Book | undefined): ActiveSession | null {
+  if (!text) return null
+  let session: Partial<ActiveSession> | null
+  try {
+    session = JSON.parse(text) as Partial<ActiveSession> | null
+  } catch {
+    return null
+  }
+  if (typeof session?.bookId !== 'string' || typeof session.at !== 'number') return null
+  const book = find(session.bookId)
+  if (!book || !canTime(book)) return null
+  const { startedAt } = book
+  if (startedAt !== null && startedAt > session.at && !isSameDay(startedAt, session.at)) return null
+  return { bookId: session.bookId, at: session.at, from: typeof session.from === 'number' ? session.from : null }
+}
+
+export const minutesOf = ({ at }: Pick<ActiveSession, 'at'>, now: number): number => Math.max(0, Math.floor((now - at) / 60_000))
+
+/** "Llevas 23 min leyendo." */
+export function sessionLine(session: Pick<ActiveSession, 'at'>, now: number): string {
+  const minutes = minutesOf(session, now)
+  return minutes === 0 ? 'Sesión en marcha. Buena lectura.' : `Llevas ${formatDuration(minutes)} leyendo.`
+}
+
+/** Pages an hour in the timed sittings of this reading, and the minutes left at that pace; null without enough to go by. */
+export function sessionPace(book: Book): { pagesPerHour: number; minutesLeft: number | null } | null {
+  const timed = (book.sessions ?? []).filter(
+    ({ at, from, to }) => to > from && (book.startedAt === null || at >= book.startedAt || isSameDay(at, book.startedAt)),
+  )
+  const minutes = timed.reduce((sum, s) => sum + s.minutes, 0)
+  if (minutes < MIN_PACE_MINUTES) return null
+  const pagesPerHour = (timed.reduce((sum, s) => sum + s.to - s.from, 0) * 60) / minutes
+  const left = book.pageCount && book.currentPage !== null ? book.pageCount - book.currentPage : 0
+  return { pagesPerHour, minutesLeft: left > 0 ? Math.ceil((left * 60) / pagesPerHour) : null }
+}
+
+/** "Lees 42 páginas por hora: te quedan unas 3 h 20 min." */
+export function paceLine(book: Book): string | null {
+  const pace = sessionPace(book)
+  if (!pace) return null
+  const pages = Math.max(1, Math.round(pace.pagesPerHour))
+  const lead = `Lees ${pages === 1 ? '1 página' : `${pages} páginas`} por hora`
+  if (pace.minutesLeft === null) return `${lead}.`
+  // To the nearest ten minutes: more would be pretending.
+  const left = pace.minutesLeft < 10 ? pace.minutesLeft : Math.round(pace.minutesLeft / 10) * 10
+  return `${lead}: te ${left === 1 ? 'queda' : 'quedan'} ${left < 60 ? 'unos' : 'unas'} ${formatDuration(left)}.`
+}

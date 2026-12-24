@@ -7,9 +7,10 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { Slider } from '@/ui/Slider'
 import { Text } from '@/ui/Text'
 import { radius, spacing, tabular, typescale, useTheme } from '@/ui/theme'
-import { DURATION_MAX, formatDuration, pageAtPercent, progressLine, progressUnit, readingProgress, type Book } from './book'
+import { DURATION_MAX, formatDuration, pageAtPercent, progressLine, progressUnit, readingProgress, SESSION_MAX_MINUTES, type Book } from './book'
 import { useLibrary, useSettings } from './LibraryProvider'
 import { dayKey } from './month'
+import { FORGOTTEN_MINUTES, minutesOf, SESSION_KEY, type ActiveSession } from './session'
 
 const percent = (page: number, pageCount: number) => Math.round((page / pageCount) * 100)
 
@@ -52,13 +53,13 @@ export function BookProgress({ book, color, trackColor, compact = false }: BookP
 /**
  * A quick sheet for where the reader is, in the book's own unit: the page, or the share of an ebook
  * (as the e-reader shows it). Typed, or dragged along the bar when the total is known.
- * Audiobooks have a sheet of their own, by time.
+ * Audiobooks have a sheet of their own, by time. With a `session`, it also ends the sitting being timed.
  */
-export function PageSheet({ book, onClose }: { book: Book; onClose: () => void }) {
-  return progressUnit(book) === 'time' ? <ListenedSheet book={book} onClose={onClose} /> : <PositionSheet book={book} onClose={onClose} />
+export function PageSheet({ book, session = null, onClose }: { book: Book; session?: ActiveSession | null; onClose: () => void }) {
+  return progressUnit(book) === 'time' ? <ListenedSheet book={book} onClose={onClose} /> : <PositionSheet book={book} session={session} onClose={onClose} />
 }
 
-function PositionSheet({ book, onClose }: { book: Book; onClose: () => void }) {
+function PositionSheet({ book, session, onClose }: { book: Book; session: ActiveSession | null; onClose: () => void }) {
   const theme = useTheme()
   const library = useLibrary()
   const settings = useSettings()
@@ -69,6 +70,12 @@ function PositionSheet({ book, onClose }: { book: Book; onClose: () => void }) {
     book.currentPage === null ? '' : String(byShare && pageCount ? percent(book.currentPage, pageCount) : book.currentPage),
   )
   const [missing, setMissing] = useState(false)
+  // As the clock stood when the sheet opened.
+  const [clocked] = useState(() => (session ? Math.max(1, minutesOf(session, Date.now())) : 0))
+  const forgotten = clocked > FORGOTTEN_MINUTES
+  const [minutesText, setMinutesText] = useState(session && !forgotten ? String(clocked) : '')
+  const [badMinutes, setBadMinutes] = useState(false)
+  const minutes = Number(minutesText)
   const typed = Number(text)
   const max = byShare ? 100 : pageCount
   const page = byShare && pageCount ? pageAtPercent(book, typed, pageCount) : typed
@@ -84,15 +91,25 @@ function PositionSheet({ book, onClose }: { book: Book; onClose: () => void }) {
       : null
 
   const submit = (leave: Leave) => {
+    const wrongMinutes = session !== null && (minutes < 1 || minutes > SESSION_MAX_MINUTES)
+    setBadMinutes(wrongMinutes)
     if (text === '') return setMissing(true)
-    if (tooFar) return
+    if (tooFar || wrongMinutes) return
     leave(() => {
-      library.setCurrentPage(book.id, page)
-      // Going forward is reading; going back only corrects the page.
-      if (page > (book.currentPage ?? 0)) settings.setDayRead(dayKey(Date.now()), true)
+      if (session) {
+        library.recordSession(book.id, session, page, minutes)
+        settings.clear(SESSION_KEY)
+      } else library.setCurrentPage(book.id, page)
+      // A sitting is reading, and so is going forward; going back only corrects the page.
+      if (session || page > (book.currentPage ?? 0)) settings.setDayRead(dayKey(Date.now()), true)
       haptic.confirm()
       onClose()
     })
+  }
+
+  const discard = () => {
+    settings.clear(SESSION_KEY)
+    onClose()
   }
 
   return (
@@ -169,8 +186,50 @@ function PositionSheet({ book, onClose }: { book: Book; onClose: () => void }) {
               {error}
             </Text>
           ) : null}
+          {session ? (
+            <>
+              {forgotten ? (
+                <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+                  {`La sesión lleva abierta ${formatDuration(clocked)}. Si se te olvidó pararla, pon cuánto leíste.`}
+                </Text>
+              ) : null}
+              <View style={styles.entry}>
+                <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
+                  Has leído
+                </Text>
+                <TextInput
+                  value={minutesText}
+                  onChangeText={(next) => {
+                    setMinutesText(digits(next))
+                    setBadMinutes(false)
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  selectTextOnFocus
+                  accessibilityLabel="Minutos leídos"
+                  selectionColor={`${theme.primary}55`}
+                  cursorColor={theme.primary}
+                  style={[
+                    styles.timeInput,
+                    typescale.titleLarge,
+                    tabular,
+                    { color: theme.onSurface, backgroundColor: theme.surface, borderColor: badMinutes ? theme.error : theme.primary },
+                  ]}
+                />
+                <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
+                  min
+                </Text>
+              </View>
+              {badMinutes ? (
+                <Text variant="bodyMedium" color={theme.error} accessibilityLiveRegion="polite">
+                  Escribe entre 1 y {SESSION_MAX_MINUTES} minutos.
+                </Text>
+              ) : null}
+            </>
+          ) : null}
           <View style={dialogActions}>
-            <Button label="Cancelar" variant="text" onPress={() => leave(onClose)} />
+            {session ? <Button label="Descartar" variant="text" onPress={() => leave(discard)} style={styles.discard} /> : null}
+            <Button label={session ? 'Seguir' : 'Cancelar'} variant="text" onPress={() => leave(onClose)} />
             <Button label="Guardar" onPress={() => submit(leave)} />
           </View>
         </>
@@ -283,6 +342,7 @@ function ListenedSheet({ book, onClose }: { book: Book; onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  discard: { marginRight: 'auto' },
   flex: { flex: 1 },
   progress: { paddingTop: spacing.sm, gap: spacing.sm },
   // Wraps instead of squeezing with large text.

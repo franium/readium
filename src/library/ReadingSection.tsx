@@ -16,6 +16,8 @@ import { useFinishBook } from './FinishCelebration'
 import { forecastLine } from './pace'
 import { PageSheet } from './PageProgress'
 import { useLibrary } from './LibraryProvider'
+import { SessionTime, useReadingClock } from './ReadingClock'
+import { paceLine } from './session'
 
 /**
  * The reading card: how far the book is, one primary action for the next step, and the dates
@@ -39,6 +41,7 @@ export function ReadingSection({
   const finishBook = useFinishBook()
   const [editingPage, setEditingPage] = useState(noting)
   const now = useNow()
+  const { session, start: startClock } = useReadingClock(saved)
 
   const startReading = () => {
     haptic.confirm()
@@ -148,7 +151,7 @@ export function ReadingSection({
   }
 
   const started = saved.startedAt === null ? null : formatReadingDate(saved.startedAt)
-  const forecast = forecastLine(saved, now)
+  const forecast = [forecastLine(saved, now), paceLine(saved)].filter(Boolean).join(' ')
   return (
     <View>
       <ReadingCard book={saved}>
@@ -157,10 +160,14 @@ export function ReadingSection({
             {forecast}
           </Text>
         ) : null}
+        {session ? <SessionTime session={session} color={theme.onPrimaryContainer} /> : null}
         <View style={styles.pair}>
-          <Button label="Anotar página" variant="tonal" onPress={() => setEditingPage(true)} style={styles.action} />
+          <Button label={session ? 'Terminar sesión' : 'Anotar página'} variant="tonal" onPress={() => setEditingPage(true)} style={styles.action} />
           <Button label="Lo terminé" onPress={() => finishBook(info.id)} style={styles.action} />
         </View>
+        {startClock ? (
+          <Button label="Empezar una sesión" accessibilityHint="Cuenta el tiempo que lees" variant="text" icon="timer" onPress={startClock} style={{ backgroundColor: theme.inset }} />
+        ) : null}
       </ReadingCard>
       {/* Less used than the two steps of the card, so they stay quiet under it. */}
       <View style={styles.quiet}>
@@ -175,6 +182,7 @@ export function ReadingSection({
       {editingPage ? (
         <PageSheet
           book={saved}
+          session={session}
           onClose={() => {
             setEditingPage(false)
             onNoted?.()

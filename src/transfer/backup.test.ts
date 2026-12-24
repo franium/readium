@@ -238,6 +238,7 @@ describe('everything the reader owns', () => {
     notes: 'Mis notas',
     pastReads: [{ startedAt: 1, finishedAt: 2, finishedYearOnly: true }],
     pageLog: [{ at: 2, from: 0, to: 120 }],
+    sessions: [{ at: 2, minutes: 40, from: 90, to: 120 }],
     droppedAt: 4,
     series: { name: 'Dune', position: 1, key: 'OL1L' },
     topics: ['scifi'],

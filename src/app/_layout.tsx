@@ -109,6 +109,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="goodreads-import" />
         <Stack.Screen name="hardcover" />
         <Stack.Screen name="mark-read" />
+        <Stack.Screen name="what-next" />
         <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
     </FinishProvider>
