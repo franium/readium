@@ -113,6 +113,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
+            bash .maestro/cold-starts.sh 40
             maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
 
       - name: Say what was on screen
