@@ -1,4 +1,4 @@
-import { authorsLine, homeSummary, pageCounter, progressUnit, readingProgress, type Book } from '../library/book.ts'
+import { authorsLine, homeSummary, pageCounter, readingProgress, type Book } from '../library/book.ts'
 import { dayKey, readingWeek } from '../library/month.ts'
 
 /** What the widget shows. Plain values, no nulls: they cross to another JavaScript runtime. */
@@ -23,8 +23,8 @@ export type WidgetData = {
   /** "12/30 en 2026" while the year of `goalYear` lasts, or empty without a goal. */
   goal: string
   goalYear: number
-  /** The button's words: the page, the share or the time, as the book is noted. */
-  noteLabel: string
+  /** Marks today as read; whoever draws the widget knows by `lastDay` whether it already is. Empty before the app is first opened. */
+  readUrl: string
 }
 
 export function widgetBook(books: readonly Book[], now: number): Book | null {
@@ -32,7 +32,7 @@ export function widgetBook(books: readonly Book[], now: number): Book | null {
   return reading[0] ?? next
 }
 
-const NOTE_LABEL = { pages: 'Anotar página', percent: 'Anotar %', time: 'Anotar tiempo' } as const
+const READ_URL = 'readium://read-today'
 
 export function widgetData(
   books: readonly Book[],
@@ -47,7 +47,7 @@ export function widgetData(
   const lastDay = readDays.filter((day) => day <= dayKey(now)).sort().at(-1) ?? ''
   const { streak } = readingWeek(readDays, now)
   if (!book) {
-    return { eyebrow: 'Readium', title: '¿Qué leemos ahora?', author: 'Busca tu próximo libro', pages: '', progress: -1, url: 'readium://search', noteUrl: '', streak, lastDay, goal, goalYear, noteLabel: '' }
+    return { eyebrow: 'Readium', title: '¿Qué leemos ahora?', author: 'Busca tu próximo libro', pages: '', progress: -1, url: 'readium://search', noteUrl: '', streak, lastDay, goal, goalYear, readUrl: READ_URL }
   }
   const reading = book.shelf === 'reading'
   const url = `readium://book/${encodeURIComponent(book.id)}`
@@ -63,6 +63,6 @@ export function widgetData(
     lastDay,
     goal,
     goalYear,
-    noteLabel: NOTE_LABEL[progressUnit(book)],
+    readUrl: READ_URL,
   }
 }

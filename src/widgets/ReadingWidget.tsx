@@ -22,6 +22,7 @@ function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12)
   const alive = data.streak > 0 && (data.lastDay === key(today) || data.lastDay === key(yesterday))
   const streak = alive ? (data.streak === 1 ? 'Racha de 1 día' : `Racha de ${data.streak} días`) : ''
+  const readToday = data.lastDay === key(today)
   // Last year's goal says nothing in January.
   const goal = data.goal && data.goalYear === today.getFullYear() ? data.goal : ''
   const top = [streak, goal].filter((part) => part).join(' · ')
@@ -51,14 +52,25 @@ function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
           <Text color={colors.muted} maxLines={1} style={{ fontSize: 12 }}>
             {data.pages || data.author}
           </Text>
-          {data.noteUrl ? <Spacer modifiers={[height(6)]} /> : null}
-          {data.noteUrl ? (
-            <Box modifiers={[background(colors.button), cornerRadius(16), openURL(data.noteUrl), padding(14, 6, 14, 6)]}>
-              <Text color={colors.onButton} maxLines={1} style={{ fontSize: 13, fontWeight: '500' }}>
-                {data.noteLabel || 'Anotar página'}
-              </Text>
-            </Box>
-          ) : null}
+          {data.noteUrl || data.readUrl ? <Spacer modifiers={[height(6)]} /> : null}
+          <Row verticalAlignment="center">
+            {data.noteUrl ? (
+              <Box modifiers={[background(colors.button), cornerRadius(16), openURL(data.noteUrl), padding(12, 7, 12, 7)]}>
+                <Text color={colors.onButton} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
+                  Anotar
+                </Text>
+              </Box>
+            ) : null}
+            {data.noteUrl && data.readUrl ? <Spacer modifiers={[width(6)]} /> : null}
+            {data.readUrl ? (
+              // Once marked it only opens Readium: a stray tap must not take the day back.
+              <Box modifiers={[background(readToday ? colors.track : colors.button), cornerRadius(16), openURL(readToday ? data.url : data.readUrl), padding(12, 7, 12, 7)]}>
+                <Text color={readToday ? colors.muted : colors.onButton} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
+                  {readToday ? 'Leído hoy' : 'He leído hoy'}
+                </Text>
+              </Box>
+            ) : null}
+          </Row>
         </Column>
       </Row>
     </Box>
@@ -79,7 +91,7 @@ const EMPTY: WidgetData = {
   lastDay: '',
   goal: '',
   goalYear: 0,
-  noteLabel: '',
+  readUrl: '',
 }
 
 export const readingWidget = createWidget('ReadingWidget', ReadingWidget, EMPTY)
