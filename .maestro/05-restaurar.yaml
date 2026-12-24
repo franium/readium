@@ -1,11 +1,7 @@
 appId: com.franium.readium
 name: Restaurar una copia
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: "Tu biblioteca empieza aquí"
-    timeout: 60000
+- runFlow: shared/new-phone.yaml
 - openLink: readium://backup
 - scrollUntilVisible:
     element: "Restaurar"

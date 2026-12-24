@@ -1,11 +1,7 @@
 # Un libro a mano: así ningún recorrido depende de los catálogos ni de la red.
 appId: com.franium.readium
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: "Tu biblioteca empieza aquí"
-    timeout: 60000
+- runFlow: new-phone.yaml
 - openLink: readium://edit-book
 - tapOn:
     id: "field-title"

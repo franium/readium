@@ -1,0 +1,13 @@
+appId: com.franium.readium
+---
+# Android goes on removing the old task for a moment after the data is cleared, and closes the app if it
+# is opened meanwhile. So it is cleared, then three seconds pass (nothing says this), then it is opened.
+- clearState
+- extendedWaitUntil:
+    visible: "una pausa, nada más"
+    timeout: 3000
+    optional: true
+- launchApp
+- extendedWaitUntil:
+    visible: "Tu biblioteca empieza aquí"
+    timeout: 60000
