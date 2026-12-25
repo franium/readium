@@ -12,7 +12,7 @@ export type Card = { id: string; kind: string; name: string; color?: string }
 /** `card` is null while the note belongs to none. */
 export type CardNote = { id: string; text: string; page: number | null; card: string | null }
 
-/** `kinds` only has those made by the reader; every book has the default ones. */
+/** `kinds` only has those made by the reader, with cards or without; every book has the default ones. */
 export type BookCards = { kinds: CardKind[]; cards: Card[]; notes: CardNote[] }
 
 export const NO_CARDS: BookCards = { kinds: [], cards: [], notes: [] }
@@ -44,12 +44,22 @@ export const CARD_COLORS: readonly { name: string; value: string }[] = [
 
 const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true })
 
+/** The book and the others of its series: they share their kinds. */
+function sharing(book: Book, books: readonly Book[]): Book[] {
+  const group = book.series ? seriesId(book.series.name) : null
+  return [book, ...(group === null ? [] : books.filter((b) => b.id !== book.id && b.series && seriesId(b.series.name) === group))]
+}
+
+/** The books of the series that have a kind, and whether any has cards of it. */
+export function kindUse(book: Book, books: readonly Book[], id: string): { books: Book[]; used: boolean } {
+  const having = sharing(book, books).filter((b) => b.cards?.kinds.some((kind) => kind.id === id))
+  return { books: having, used: having.some((b) => b.cards?.cards.some((card) => card.kind === id)) }
+}
+
 /** The kinds a new card of the book can have: its own, then those of the other books of its series. */
 export function kindsFor(book: Book, books: readonly Book[]): CardKind[] {
-  const group = book.series ? seriesId(book.series.name) : null
-  const siblings = group === null ? [] : books.filter((b) => b.id !== book.id && b.series && seriesId(b.series.name) === group)
   const kinds: CardKind[] = []
-  for (const kind of [...DEFAULT_KINDS, ...[book, ...siblings].flatMap((b) => b.cards?.kinds ?? [])]) {
+  for (const kind of [...DEFAULT_KINDS, ...sharing(book, books).flatMap((b) => b.cards?.kinds ?? [])]) {
     if (!kinds.some((k) => k.id === kind.id || normalizeKey(k.name) === normalizeKey(kind.name))) kinds.push(kind)
   }
   return kinds
@@ -133,14 +143,28 @@ export function cardNameProblem(cards: BookCards, name: string, id?: string): st
   return null
 }
 
-export function kindNameProblem(kinds: readonly CardKind[], name: string): string | null {
+export function kindNameProblem(kinds: readonly CardKind[], name: string, id?: string): string | null {
   if (name.trim() === '') return 'Escribe un nombre para el tipo.'
-  return kinds.some((kind) => normalizeKey(kind.name) === normalizeKey(name)) ? 'Ya tienes un tipo con ese nombre.' : null
+  return kinds.some((kind) => kind.id !== id && normalizeKey(kind.name) === normalizeKey(name)) ? 'Ya tienes un tipo con ese nombre.' : null
 }
 
-const isDefault = (id: string) => DEFAULT_KINDS.some((kind) => kind.id === id)
+export const isDefaultKind = (id: string) => DEFAULT_KINDS.some((kind) => kind.id === id)
 
-const usedKinds = (kinds: readonly CardKind[], cards: readonly Card[]) => kinds.filter(({ id }) => cards.some((card) => card.kind === id))
+/** Adds a kind, or changes the one with its id. */
+export function saveKind(cards: BookCards, kind: CardKind): BookCards {
+  const name = kind.name.trim().replace(/\s+/g, ' ')
+  if (isDefaultKind(kind.id) || name.length > KIND_NAME_MAX || kindNameProblem([...DEFAULT_KINDS, ...cards.kinds], name, kind.id)) {
+    throw new RangeError(`Invalid kind ${name}`)
+  }
+  const saved: CardKind = { id: kind.id, name, shape: kind.shape, ...(kind.tiles && { tiles: true as const }) }
+  const known = cards.kinds.some(({ id }) => id === kind.id)
+  return { ...cards, kinds: known ? cards.kinds.map((k) => (k.id === kind.id ? saved : k)) : [...cards.kinds, saved] }
+}
+
+/** Removes a kind; one with cards stays. */
+export function removeKind(cards: BookCards, id: string): BookCards {
+  return cards.cards.some((card) => card.kind === id) ? cards : { ...cards, kinds: cards.kinds.filter((kind) => kind.id !== id) }
+}
 
 /** Adds a card, or changes the one with its id. A new name reaches the notes that mention it. */
 export function saveCard(cards: BookCards, card: Card, kind: CardKind): BookCards {
@@ -149,7 +173,7 @@ export function saveCard(cards: BookCards, card: Card, kind: CardKind): BookCard
   const saved: Card = { id: card.id, kind: kind.id, name, ...(kind.tiles && card.color && { color: card.color }) }
   const before = cards.cards.find(({ id }) => id === card.id)
   const list = before ? cards.cards.map((c) => (c.id === card.id ? saved : c)) : [...cards.cards, saved]
-  const kinds = isDefault(kind.id) || cards.kinds.some(({ id }) => id === kind.id) ? cards.kinds : [...cards.kinds, kind]
+  const kinds = isDefaultKind(kind.id) || cards.kinds.some(({ id }) => id === kind.id) ? cards.kinds : [...cards.kinds, kind]
   const renamed = before && before.name !== name
   const notes = renamed
     ? cards.notes.map((note) => ({
@@ -159,13 +183,13 @@ export function saveCard(cards: BookCards, card: Card, kind: CardKind): BookCard
           .join(''),
       }))
     : cards.notes
-  return { kinds: usedKinds(kinds, list), cards: list, notes }
+  return { kinds, cards: list, notes }
 }
 
-/** Removes a card and its notes, and the kind it was the last one of. */
+/** Removes a card and its notes. */
 export function removeCard(cards: BookCards, id: string): BookCards {
   const list = cards.cards.filter((card) => card.id !== id)
-  return { kinds: usedKinds(cards.kinds, list), cards: list, notes: cards.notes.filter((note) => note.card !== id) }
+  return { ...cards, cards: list, notes: cards.notes.filter((note) => note.card !== id) }
 }
 
 /** Adds a note, or changes the one with its id. */

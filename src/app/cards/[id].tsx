@@ -1,20 +1,21 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { CardMapView } from '@/library/CardMapView'
 import { NoteList, NoteText } from '@/library/CardNotes'
-import { cardGroups, NO_CARDS, notesOf, type BookCards, type Card, type CardKind, type CardNote } from '@/library/cards'
-import { CardNoteSheet } from '@/library/CardSheets'
+import { isDefaultKind, kindOf, kindsFor, NO_CARDS, notesOf, type BookCards, type Card, type CardKind, type CardNote } from '@/library/cards'
+import { CardNoteSheet, CardSheet, KindSheet } from '@/library/CardSheets'
 import { CardFigure } from '@/library/CardShape'
-import { useBook } from '@/library/LibraryProvider'
+import { useBook, useBooks } from '@/library/LibraryProvider'
+import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { IconButton } from '@/ui/IconButton'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { tileColor } from '@/ui/palette'
 import { PressableScale } from '@/ui/PressableScale'
-import { Section } from '@/ui/Section'
+import { Section, sectionAction } from '@/ui/Section'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
@@ -32,13 +33,18 @@ export default function CardsScreen() {
     scrollY.set(event.contentOffset.y)
   })
   const [view, setView] = useState<CardsView>(asked === 'map' ? 'map' : 'list')
+  const books = useBooks()
+  /** The kind a card is being added to. */
+  const [adding, setAdding] = useState<CardKind | null>(null)
+  const [shaping, setShaping] = useState<CardKind | 'new' | null>(null)
   const [writing, setWriting] = useState<CardNote | 'new' | null>(null)
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'))
   const open = (card: string) => router.push({ pathname: '/card/[id]', params: { id, card } })
 
   const cards = book?.cards ?? NO_CARDS
   const loose = notesOf(cards, null)
-  const empty = cards.cards.length === 0 && loose.length === 0
+  // Those of the reader first. All are shown, empty or not: each is where its cards are added.
+  const kinds = book ? kindsFor(book, books).sort((a, b) => Number(isDefaultKind(a.id)) - Number(isDefaultKind(b.id))) : []
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
@@ -63,10 +69,6 @@ export default function CardsScreen() {
         <View style={styles.flex}>
           <EmptyState icon="menu_book" title="Libro no encontrado" body="Puede que lo hayas eliminado de tu biblioteca." />
         </View>
-      ) : empty ? (
-        <View style={styles.flex}>
-          <EmptyState icon="edit_note" title="Aún no tienes fichas" body="Apunta quién es quién, los lugares y las ideas del libro. Con el botón + empiezas." />
-        </View>
       ) : view === 'map' && cards.cards.length > 0 ? (
         <CardMapView book={book} onOpen={open} />
       ) : (
@@ -77,27 +79,40 @@ export default function CardsScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
-          {cardGroups(cards).map(({ kind, cards: inside }) =>
-            kind.tiles ? (
-              <Tiles key={kind.id} kind={kind} inside={inside} cards={cards} onOpen={open} />
+          {kinds.map((kind) => {
+            const inside = cards.cards.filter((card) => kindOf(cards, card).id === kind.id)
+            const actions = <KindActions kind={kind} onAdd={() => setAdding(kind)} onEdit={isDefaultKind(kind.id) ? undefined : () => setShaping(kind)} />
+            return kind.tiles && inside.length > 0 ? (
+              <Tiles key={kind.id} kind={kind} inside={inside} cards={cards} actions={actions} onOpen={open} />
             ) : (
-              <Section key={kind.id} title={kind.name}>
-                {inside.map((card) => (
-                  <CardRow key={card.id} card={card} kind={kind} cards={cards} onOpen={open} />
-                ))}
+              <Section key={kind.id} title={kind.name} trailing={actions}>
+                {inside.length > 0 ? inside.map((card) => <CardRow key={card.id} card={card} kind={kind} cards={cards} onOpen={open} />) : null}
               </Section>
-            ),
-          )}
+            )
+          })}
           {loose.length > 0 ? (
             <Section title="Notas sin ficha">
               <NoteList notes={loose} cards={cards.cards} onOpen={setWriting} />
             </Section>
           ) : null}
+          <Button label="Nuevo tipo" variant="outlined" icon="add" onPress={() => setShaping('new')} style={styles.newKind} />
         </Animated.ScrollView>
       )}
       {/* The map takes all the room there is. */}
       {view === 'map' && cards.cards.length > 0 ? null : <PageNavigationBar active="library" />}
+      {book && adding ? <CardSheet book={book} kind={adding} onClose={() => setAdding(null)} /> : null}
+      {book && shaping ? <KindSheet book={book} kind={shaping === 'new' ? undefined : shaping} onClose={() => setShaping(null)} /> : null}
       {book && writing ? <CardNoteSheet book={book} note={writing === 'new' ? undefined : writing} onClose={() => setWriting(null)} /> : null}
+    </View>
+  )
+}
+
+/** Beside the name of a kind: a new card of it and, for those of the reader, its settings. */
+function KindActions({ kind, onAdd, onEdit }: { kind: CardKind; onAdd: () => void; onEdit?: () => void }) {
+  return (
+    <View style={[styles.actions, sectionAction]}>
+      {onEdit ? <IconButton icon="edit" accessibilityLabel={`Cambiar el tipo ${kind.name}`} onPress={onEdit} /> : null}
+      <Button label="Añadir" variant="text" icon="add" accessibilityLabel={`Añadir una ficha a ${kind.name}`} onPress={onAdd} />
     </View>
   )
 }
@@ -118,13 +133,16 @@ function CardRow({ card, kind, cards, onOpen }: CardProps) {
   )
 }
 
-function Tiles({ kind, inside, cards, onOpen }: { kind: CardKind; inside: Card[]; cards: BookCards; onOpen: (card: string) => void }) {
+function Tiles({ kind, inside, cards, actions, onOpen }: { kind: CardKind; inside: Card[]; cards: BookCards; actions: ReactNode; onOpen: (card: string) => void }) {
   const theme = useTheme()
   return (
     <View style={styles.group}>
-      <Text variant="titleMedium" accessibilityRole="header">
-        {kind.name}
-      </Text>
+      <View style={styles.header}>
+        <Text variant="titleMedium" accessibilityRole="header" style={styles.flex}>
+          {kind.name}
+        </Text>
+        {actions}
+      </View>
       <View style={styles.tiles}>
         {inside.map((card) => {
           const first = notesOf(cards, card.id)[0]
@@ -160,7 +178,11 @@ function Tiles({ kind, inside, cards, onOpen }: { kind: CardKind; inside: Card[]
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: spacing.lg, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl },
-  group: { gap: spacing.md },
+  group: { gap: spacing.xs },
+  // As in a Section, so that the names and the buttons line up.
+  header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg },
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  newKind: { alignSelf: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Two to a row; an odd last one takes the whole row.
   tile: { flexGrow: 1, flexBasis: '45%', minHeight: 116, justifyContent: 'space-between', gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, overflow: 'hidden' },

@@ -3,8 +3,8 @@ import { describe, it } from 'node:test'
 import { bookMatch, filterBooks, newBook, type Book } from './book.ts'
 import { BOOK_SIZE, CARD_BOX, cardMap, HUB_BOX } from './card-map.ts'
 import {
-  cardGroups, cardLinks, cardNameProblem, completeMention, DEFAULT_KINDS, kindNameProblem, kindsFor, mentionParts, mentionsOf,
-  NO_CARDS, removeCard, saveCard, saveCardNote, typedMention, type BookCards, type CardKind,
+  cardGroups, cardLinks, cardNameProblem, completeMention, DEFAULT_KINDS, kindNameProblem, kindsFor, kindUse, mentionParts, mentionsOf,
+  NO_CARDS, removeCard, removeKind, saveCard, saveCardNote, saveKind, typedMention, type BookCards, type CardKind,
 } from './cards.ts'
 import { createLibraryStore } from './library-store.ts'
 
@@ -38,6 +38,22 @@ describe('kinds of card', () => {
   it('does not repeat a name', () => {
     assert.ok(kindNameProblem(DEFAULT_KINDS, 'personajes'))
     assert.equal(kindNameProblem(DEFAULT_KINDS, 'Casas'), null)
+    assert.equal(kindNameProblem([colours], 'colores', 'k1'), null)
+  })
+  it('makes one before any card, changes it, and removes it only while empty', () => {
+    const alone = saveKind(NO_CARDS, { ...colours, name: ' Colores ' })
+    assert.deepEqual(alone, { ...NO_CARDS, kinds: [colours] })
+    assert.equal(cardGroups(alone).length, 0)
+    assert.equal(saveKind(cards(), { ...colours, name: 'Castas' }).kinds[0]?.name, 'Castas')
+    assert.deepEqual(removeKind(alone, 'k1'), NO_CARDS)
+    assert.equal(removeKind(cards(), 'k1').kinds.length, 1)
+    for (const bad of [person, { ...colours, id: 'k2' }, { ...colours, name: ' ' }]) assert.throws(() => saveKind(cards(), bad), RangeError)
+  })
+  it('knows which books of the series have it, and if any uses it', () => {
+    const books = [book('a', 'Amanecer rojo', cards()), book('b', 'Amanecer rojo', saveKind(NO_CARDS, colours)), book('c', 'Dune', cards())]
+    const use = kindUse(books[1] as Book, books, 'k1')
+    assert.deepEqual([use.books.map(({ id }) => id), use.used], [['b', 'a'], true])
+    assert.equal(kindUse(book('d', null, saveKind(NO_CARDS, colours)), books, 'k1').used, false)
   })
 })
 
@@ -73,9 +89,9 @@ describe('changing cards', () => {
     assert.equal(cardNameProblem(cards(), 'darrow', 'd'), null)
     assert.throws(() => saveCard(cards(), { id: 'x', kind: 'person', name: 'EO' }, person), RangeError)
   })
-  it('removes a card with its notes, and the kind left empty', () => {
+  it('removes a card with its notes, and keeps the kind', () => {
     const all = removeCard(cards(), 'red')
-    assert.deepEqual([all.kinds, all.cards.length, all.notes.length], [[], 2, 3])
+    assert.deepEqual([all.kinds, all.cards.length, all.notes.length], [[colours], 2, 3])
     assert.equal(removeCard(cards(), 'd').notes.length, 2)
   })
   it('refuses a broken note', () => {
