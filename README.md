@@ -43,7 +43,7 @@
 
 **Decidir qué leer.** ¿No sabes por cuál seguir? Readium te propone uno de tus pendientes según el tema, la longitud o el formato que te apetezca.
 
-**Recordar lo que lees.** Puntuación con medias estrellas, notas privadas, tus citas favoritas, fichas de personajes, lugares e ideas que se unen en un mapa, relecturas, todo tu historial y estadísticas año a año, con tu año o una cita en una imagen para compartir.
+**Recordar lo que lees.** Puntuación con medias estrellas, tu reseña privada, tus citas favoritas, fichas de personajes, lugares e ideas que se unen en un mapa, relecturas, todo tu historial y estadísticas año a año, con tu año o una cita en una imagen para compartir.
 
 **Cuidar tus ejemplares.** En papel, ebook o audiolibro, una lista de deseos con los que quieres conseguir, y a quién le prestaste cada libro, con un aviso si lleva demasiado tiempo fuera.
 
@@ -151,7 +151,7 @@ Para probar una build en el móvil, lanza a mano **Android release bundle** desd
 
 **Decide what to read.** Not sure which one is next? Readium suggests one of your waiting books by topic, length or format.
 
-**Remember what you read.** Half-star ratings, private notes, favourite quotes, cards for characters, places and ideas joined in a map, re-reads, your full history and statistics year by year, with your year or a quote as a picture to share.
+**Remember what you read.** Half-star ratings, your private review, favourite quotes, cards for characters, places and ideas joined in a map, re-reads, your full history and statistics year by year, with your year or a quote as a picture to share.
 
 **Look after your own copies.** Paper, ebook or audiobook, a wish list of books you want to get, and who you lent each book to, with a reminder when it has been away too long.
 

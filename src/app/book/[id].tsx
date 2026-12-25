@@ -252,6 +252,12 @@ export default function BookScreen() {
             </Text>
             <RatingInput value={saved?.rating ?? null} onChange={setRating} size={36} />
           </View>
+          {/* With the stars: what the reader thinks of the book. What happens in it goes on the cards. */}
+          {saved ? (
+            <Section title="Tu reseña">
+              <Notes key={`notes-${saved.id}`} book={saved} />
+            </Section>
+          ) : null}
 
           {saved ? (
             <>
@@ -263,9 +269,6 @@ export default function BookScreen() {
               <SessionsSection book={saved} />
               <QuotesSection book={saved} />
               <CardsSection book={saved} />
-              <Section title="Notas privadas">
-                <Notes book={saved} />
-              </Section>
             </>
           ) : null}
 
@@ -346,9 +349,9 @@ function Notes({ book }: { book: Book }) {
       onBlur={save}
       multiline
       maxLength={NOTES_MAX_LENGTH}
-      placeholder="Lo que quieras recordar: ideas, impresiones, tu reseña. Solo las ves tú."
+      placeholder="Qué te está pareciendo. Solo la ves tú."
       placeholderTextColor={theme.onSurfaceVariant}
-      accessibilityLabel="Notas privadas"
+      accessibilityLabel="Tu reseña"
       selectionColor={theme.primary}
       cursorColor={theme.primary}
       textAlignVertical="top"

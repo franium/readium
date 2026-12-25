@@ -194,7 +194,7 @@ function EntryCard({ entry }: { entry: HistoryEntry }) {
         book.title,
         authorsLine(book.authors),
         finish,
-        book.notes ? 'con notas' : null,
+        book.notes ? 'con reseña' : null,
         book.rating !== null ? ratingText(book.rating) : null,
       ]
         .filter(Boolean)
