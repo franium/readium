@@ -25,34 +25,32 @@ export function CardsSection({ book }: { book: Book }) {
   return (
     <>
       <Section title="Fichas" trailing={<Button label="Nueva nota" variant="text" icon="add" onPress={() => setWriting(true)} style={sectionAction} />}>
-        {count > 0 || cards.notes.length > 0 ? (
-          <View style={styles.content}>
-            {count > 0 ? (
-              <View style={styles.row}>
-                {shown.map(({ card, kind }) => (
-                  <PressableScale
-                    key={card.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={card.name}
-                    accessibilityHint="Abre la ficha"
-                    onPress={() => router.push({ pathname: '/card/[id]', params: { id: book.id, card: card.id } })}
-                    rippleColor={theme.ripple}
-                    style={styles.card}
-                  >
-                    <CardFigure card={card} kind={kind} size={48} />
-                    <Text variant="labelMedium" numberOfLines={1}>
-                      {card.name}
-                    </Text>
-                  </PressableScale>
-                ))}
-              </View>
-            ) : null}
-            <View style={styles.buttons}>
-              <Button label={count > SHOWN ? `Ver las ${count}` : 'Ver todo'} variant="tonal" onPress={() => open()} style={styles.button} />
-              {count > 0 ? <Button label="Mapa" variant="tonal" onPress={() => open('map')} style={styles.button} /> : null}
+        <View style={styles.content}>
+          {count > 0 ? (
+            <View style={styles.row}>
+              {shown.map(({ card, kind }) => (
+                <PressableScale
+                  key={card.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={card.name}
+                  accessibilityHint="Abre la ficha"
+                  onPress={() => router.push({ pathname: '/card/[id]', params: { id: book.id, card: card.id } })}
+                  rippleColor={theme.ripple}
+                  style={styles.card}
+                >
+                  <CardFigure card={card} kind={kind} size={48} />
+                  <Text variant="labelMedium" numberOfLines={1}>
+                    {card.name}
+                  </Text>
+                </PressableScale>
+              ))}
             </View>
+          ) : null}
+          <View style={styles.buttons}>
+            <Button label={count > SHOWN ? `Ver las ${count}` : count > 0 ? 'Ver todo' : 'Organizar las fichas'} variant="tonal" onPress={() => open()} style={styles.button} />
+            {count > 0 ? <Button label="Mapa" variant="tonal" onPress={() => open('map')} style={styles.button} /> : null}
           </View>
-        ) : null}
+        </View>
       </Section>
       {writing ? <CardNoteSheet book={book} onClose={() => setWriting(false)} /> : null}
     </>

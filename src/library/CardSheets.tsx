@@ -7,9 +7,9 @@ import { haptic } from '@/ui/haptics'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { normalizeKey, type Book } from './book'
-import { CardFields, SheetFields, useCardDraft } from './CardForm'
-import { CARD_NOTE_MAX, completeMention, NO_CARDS, removeCard, removeCardNote, saveCard, saveCardNote, typedMention, type Card, type CardNote } from './cards'
-import { useLibrary } from './LibraryProvider'
+import { CardFields, KindFields, SheetFields, useCardDraft, useKindDraft } from './CardForm'
+import { CARD_NOTE_MAX, completeMention, kindsFor, kindUse, NO_CARDS, removeCard, removeCardNote, removeKind, saveCard, saveCardNote, saveKind, typedMention, type Card, type CardKind, type CardNote } from './cards'
+import { useBooks, useLibrary } from './LibraryProvider'
 import { radius, spacing, typescale, useTheme } from '@/ui/theme'
 
 const KEYBOARD_DELAY_MS = 100
@@ -49,9 +49,9 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
     leave(() => {
       library.editCards(book.id, (current) => {
         const made = adding ? draft.result() : null
-        const next = made ? saveCard(current, made.card, made.kind) : current
+        const next = made ? saveCard(current, made, draft.kind) : current
         if (empty) return next
-        return saveCardNote(next, { id: note?.id ?? `n${Date.now()}`, text, page: Number(page) || null, card: made?.card.id ?? about })
+        return saveCardNote(next, { id: note?.id ?? `n${Date.now()}`, text, page: Number(page) || null, card: made?.id ?? about })
       })
       haptic.confirm()
       onClose()
@@ -150,61 +150,137 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
             />
           </SheetFields>
           <Problem text={problem} />
-          <View style={dialogActions}>
-            {note ? <Button label="Eliminar" variant="text" onPress={() => leave(remove)} style={styles.remove} /> : null}
-            <Button label="Cancelar" variant="text" onPress={() => leave(onClose)} />
-            <Button label="Guardar" onPress={() => submit(leave)} />
-          </View>
+          <Actions leave={leave} onRemove={note ? remove : undefined} onClose={onClose} onSubmit={submit} />
         </>
       )}
     </DialogFrame>
   )
 }
 
-/** Changes a card: its name, kind and colour. */
-export function CardSheet({ book, card, onRemove, onClose }: { book: Book; card: Card; onRemove: () => void; onClose: () => void }) {
+type CardProps = {
+  book: Book
+  /** The card to change; without it, a new one of `kind`. */
+  card?: Card
+  kind?: CardKind
+  onRemove?: () => void
+  onClose: () => void
+}
+
+/** A card: its name, kind and colour. */
+export function CardSheet({ book, card, kind, onRemove, onClose }: CardProps) {
   const library = useLibrary()
   const showSnackbar = useSnackbar()
-  const draft = useCardDraft(book, card)
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
+  const draft = useCardDraft(book, card, kind?.id)
   const [problem, setProblem] = useState<string | null>(null)
 
   const submit = (leave: Leave) => {
     const wrong = draft.problem()
     if (wrong) return setProblem(wrong)
     leave(() => {
-      const { card: next, kind } = draft.result()
-      library.editCards(book.id, (current) => saveCard(current, next, kind))
+      library.editCards(book.id, (current) => saveCard(current, draft.result(), draft.kind))
       haptic.confirm()
       onClose()
     })
   }
 
   const remove = () => {
+    if (!card) return
     onClose()
-    onRemove()
+    onRemove?.()
     const before = library.editCards(book.id, (current) => removeCard(current, card.id))
     showSnackbar('Ficha y notas eliminadas', { label: 'Deshacer', onPress: () => library.editCards(book.id, () => before) })
   }
 
   return (
-    <DialogFrame placement="sheet" onDismiss={onClose}>
+    <DialogFrame
+      placement="sheet"
+      onDismiss={onClose}
+      onShow={() => {
+        if (!card) setTimeout(() => input.current?.focus(), KEYBOARD_DELAY_MS)
+      }}
+    >
       {(leave) => (
         <>
           <Text variant="headlineSmall" accessibilityRole="header">
-            Cambiar la ficha
+            {card ? 'Cambiar la ficha' : `Nueva ficha en ${draft.kind.name}`}
           </Text>
           <SheetFields>
-            <CardFields draft={draft} />
+            <CardFields draft={draft} kinds={card !== undefined} nameRef={input} />
           </SheetFields>
           <Problem text={problem} />
-          <View style={dialogActions}>
-            <Button label="Eliminar" variant="text" onPress={() => leave(remove)} style={styles.remove} />
-            <Button label="Cancelar" variant="text" onPress={() => leave(onClose)} />
-            <Button label="Guardar" onPress={() => submit(leave)} />
-          </View>
+          <Actions leave={leave} onRemove={card ? remove : undefined} onClose={onClose} onSubmit={submit} />
         </>
       )}
     </DialogFrame>
+  )
+}
+
+/** A kind of card, on its own: made here, it waits for its first card. The books of a series share it. */
+export function KindSheet({ book, kind, onClose }: { book: Book; kind?: CardKind; onClose: () => void }) {
+  const library = useLibrary()
+  const books = useBooks()
+  const showSnackbar = useSnackbar()
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
+  const draft = useKindDraft(kindsFor(book, books), kind)
+  const [problem, setProblem] = useState<string | null>(null)
+  const use = kind ? kindUse(book, books, kind.id) : null
+
+  const submit = (leave: Leave) => {
+    const wrong = draft.problem()
+    if (wrong) return setProblem(wrong)
+    leave(() => {
+      const next = draft.result()
+      for (const { id } of use?.books ?? [book]) library.editCards(id, (current) => saveKind(current, next))
+      haptic.confirm()
+      onClose()
+    })
+  }
+
+  const remove = () => {
+    if (!kind || !use) return
+    onClose()
+    const before = use.books.map(({ id }) => ({ id, cards: library.editCards(id, (current) => removeKind(current, kind.id)) }))
+    showSnackbar('Tipo eliminado', {
+      label: 'Deshacer',
+      onPress: () => {
+        for (const { id, cards } of before) library.editCards(id, () => cards)
+      },
+    })
+  }
+
+  return (
+    <DialogFrame
+      placement="sheet"
+      onDismiss={onClose}
+      onShow={() => {
+        if (!kind) setTimeout(() => input.current?.focus(), KEYBOARD_DELAY_MS)
+      }}
+    >
+      {(leave) => (
+        <>
+          <Text variant="headlineSmall" accessibilityRole="header">
+            {kind ? 'Cambiar el tipo' : 'Nuevo tipo'}
+          </Text>
+          <SheetFields>
+            <KindFields draft={draft} nameRef={input} />
+          </SheetFields>
+          <Problem text={problem} />
+          {/* A kind with cards cannot go: they would be left without one. */}
+          <Actions leave={leave} onRemove={use && !use.used ? remove : undefined} onClose={onClose} onSubmit={submit} />
+        </>
+      )}
+    </DialogFrame>
+  )
+}
+
+function Actions({ leave, onRemove, onClose, onSubmit }: { leave: Leave; onRemove?: () => void; onClose: () => void; onSubmit: (leave: Leave) => void }) {
+  return (
+    <View style={dialogActions}>
+      {onRemove ? <Button label="Eliminar" variant="text" onPress={() => leave(onRemove)} style={styles.remove} /> : null}
+      <Button label="Cancelar" variant="text" onPress={() => leave(onClose)} />
+      <Button label="Guardar" onPress={() => onSubmit(leave)} />
+    </View>
   )
 }
 
