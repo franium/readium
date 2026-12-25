@@ -4,7 +4,7 @@ import { useSettings } from '@/library/LibraryProvider'
 import { dayKey } from '@/library/month'
 import { useSnackbar } from '@/ui/Snackbar'
 
-/** The "He leído hoy" button of the widget: marks the day and shows it on Inicio. It never takes the mark back. */
+/** readium://read-today, the button of the widget before it marked days on its own: marks the day and shows it on Inicio. It never takes the mark back. */
 export default function ReadTodayScreen() {
   const settings = useSettings()
   const showSnackbar = useSnackbar()
