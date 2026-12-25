@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, type Book, type BookInfo, type Shelf } from '@/library/book'
 import { SeriesSection, TopicsSection } from '@/library/BookClassification'
 import { CollectionsSection } from '@/library/BookCollections'
+import { CardsSection } from '@/library/BookCards'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
 import { CopySection } from '@/library/BookCopy'
 import { FinishedWhen } from '@/library/FinishedWhen'
@@ -261,6 +262,7 @@ export default function BookScreen() {
               {saved.shelf !== 'want' || saved.lentTo ? <CopySection book={saved} /> : null}
               <SessionsSection book={saved} />
               <QuotesSection book={saved} />
+              <CardsSection book={saved} />
               <Section title="Notas privadas">
                 <Notes book={saved} />
               </Section>

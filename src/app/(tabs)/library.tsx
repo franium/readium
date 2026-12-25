@@ -381,13 +381,13 @@ function SelectionBar({ chosen }: { chosen: readonly string[] }) {
   )
 }
 
-const MATCH_WHERE = { notes: 'En tus notas', quote: 'En una cita', series: 'Serie', loan: 'Prestado a' } as const
+const MATCH_WHERE = { notes: 'En tus notas', quote: 'En una cita', card: 'En tus fichas', series: 'Serie', loan: 'Prestado a' } as const
 
 /** Where a search found the book, when it was not in its title or authors. */
 function MatchLine({ book, query }: { book: Book; query: string }) {
   const theme = useTheme()
   const match = bookMatch(book, query)
-  if (!match || filterBooks([{ ...book, notes: null, quotes: [], series: null, lentTo: undefined }], query).length > 0) return null
+  if (!match || filterBooks([{ ...book, notes: null, quotes: [], cards: undefined, series: null, lentTo: undefined }], query).length > 0) return null
   return (
     <Text variant="bodySmall" color={theme.primary} numberOfLines={2}>
       {MATCH_WHERE[match.where]}: {match.text}

@@ -1,3 +1,4 @@
+import type { BookCards } from './cards.ts'
 import type { Series } from './series.ts'
 import type { Topic } from './topics.ts'
 
@@ -65,6 +66,8 @@ export type Book = BookInfo & {
   listened?: number
   /** Passages the reader copied, in the order they were added; absent until the first one. */
   quotes?: Quote[]
+  /** People, places and ideas with their notes; absent until the first one. */
+  cards?: BookCards
   /** When the reader left it unfinished (Dejados). */
   droppedAt?: number
   /** Absent until known; null when the reader says it has none. */
@@ -673,7 +676,7 @@ const fold = (text: string) =>
     .toLowerCase()
 
 /** What a search finds in a book besides its title and authors: a line of the reader's own. */
-export type BookMatch = { where: 'notes' | 'quote' | 'series' | 'loan'; text: string }
+export type BookMatch = { where: 'notes' | 'quote' | 'card' | 'series' | 'loan'; text: string }
 
 const SNIPPET = 60
 
@@ -688,7 +691,7 @@ function around(text: string, needle: string): string {
   return `${start > 0 ? '…' : ''}${piece}${start + SNIPPET < flat.length ? '…' : ''}`
 }
 
-/** Where the query is in the reader's notes, quotes, series or loan, or null. */
+/** Where the query is in the reader's notes, quotes, cards, series or loan, or null. */
 export function bookMatch(book: Book, query: string): BookMatch | null {
   const needle = fold(query.trim())
   if (needle === '') return null
@@ -697,10 +700,12 @@ export function bookMatch(book: Book, query: string): BookMatch | null {
   if (book.lentTo && has(book.lentTo.name)) return { where: 'loan', text: book.lentTo.name }
   if (has(book.notes)) return { where: 'notes', text: around(book.notes ?? '', needle) }
   const quote = book.quotes?.find((q) => has(q.text))
-  return quote ? { where: 'quote', text: around(quote.text, needle) } : null
+  if (quote) return { where: 'quote', text: around(quote.text, needle) }
+  const found = book.cards?.cards.find((card) => has(card.name))?.name ?? book.cards?.notes.find((note) => has(note.text))?.text
+  return found === undefined ? null : { where: 'card', text: around(found, needle) }
 }
 
-/** Books whose title, authors, notes, quotes, series or loan contain the query, ignoring case and accents. */
+/** Books whose title, authors, notes, quotes, cards, series or loan contain the query, ignoring case and accents. */
 export function filterBooks(books: readonly Book[], query: string): Book[] {
   const needle = fold(query.trim())
   if (needle === '') return [...books]
