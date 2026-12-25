@@ -1,0 +1,14 @@
+Objective: loose notes about the characters, places and ideas of a book, kept on cards that join in a map.
+Branch: feat/fichas · Test runner: `pnpm test`, plus `pnpm typecheck` and `pnpm lint`.
+
+## Specs
+
+- S1 — A note belongs to a card or to none. Every book has Personajes, Lugares and Ideas; the reader adds kinds of their own (Colores in Amanecer rojo), each with a shape and, if wanted, a colour per card.
+- S2 — A kind made in one book is offered in the rest of its series. A kind goes away with its last card.
+- S3 — `@Nombre` in a note mentions another card of the book. Mentions are read from the text, not stored: renaming a card rewrites them.
+- S4 — The map is laid out by `card-map.ts` (no positions stored): kinds around the book, cards around their kind, dotted lines for mentions. It grows until nothing overlaps.
+- S5 — Cards live in the book record (`cards`), so they travel in backups and the library search finds them. Older backups do not erase them.
+
+## Left out
+
+- Creating a card from an unknown `@Nombre`; carrying cards over to the next book of a series.

@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { bookMatch, filterBooks, newBook, type Book } from './book.ts'
+import { BOOK_SIZE, CARD_BOX, cardMap, HUB_BOX } from './card-map.ts'
+import {
+  cardGroups, cardLinks, cardNameProblem, completeMention, DEFAULT_KINDS, kindNameProblem, kindsFor, mentionParts, mentionsOf,
+  NO_CARDS, removeCard, saveCard, saveCardNote, typedMention, type BookCards, type CardKind,
+} from './cards.ts'
+import { createLibraryStore } from './library-store.ts'
+
+const person = DEFAULT_KINDS[0] as CardKind
+const colours: CardKind = { id: 'k1', name: 'Colores', shape: 'clover', tiles: true }
+
+const cards = (): BookCards => {
+  let all = saveCard(NO_CARDS, { id: 'red', kind: 'k1', name: ' Rojo ', color: '#E5483A' }, colours)
+  all = saveCard(all, { id: 'd', kind: 'person', name: 'Darrow', color: '#E5483A' }, person)
+  all = saveCard(all, { id: 'e', kind: 'person', name: 'Eo' }, person)
+  all = saveCardNote(all, { id: 'n1', text: 'Es un @rojo. Minero', page: 3, card: 'd' })
+  all = saveCardNote(all, { id: 'n2', text: 'La mujer de @Darrow', page: null, card: 'e' })
+  return saveCardNote(all, { id: 'n3', text: 'Mató a su hermano', page: null, card: null })
+}
+const book = (id: string, series: string | null, own?: BookCards): Book => ({
+  ...newBook({ id, title: id, authors: [], coverUrl: null, publishedYear: null, pageCount: null, description: null }, 'reading', 1),
+  ...(series && { series: { name: series, position: null } }),
+  ...(own && { cards: own }),
+})
+
+describe('kinds of card', () => {
+  it('offers those of the series, and none of other books', () => {
+    const books = [book('a', 'Amanecer rojo', cards()), book('b', 'Amanecer Rojo'), book('c', 'Dune'), book('d', null)]
+    const names = (at: number) => kindsFor(books[at] as Book, books).map(({ name }) => name)
+    assert.deepEqual(names(1), ['Personajes', 'Lugares', 'Ideas', 'Colores'])
+    assert.deepEqual([names(2).length, names(3).length], [3, 3])
+  })
+  it('groups the cards, and leaves empty kinds out', () => {
+    assert.deepEqual(cardGroups(cards()).map((g) => [g.kind.name, g.cards.length]), [['Colores', 1], ['Personajes', 2]])
+  })
+  it('does not repeat a name', () => {
+    assert.ok(kindNameProblem(DEFAULT_KINDS, 'personajes'))
+    assert.equal(kindNameProblem(DEFAULT_KINDS, 'Casas'), null)
+  })
+})
+
+describe('mentions', () => {
+  it('finds whole names, the longest first, whatever the case', () => {
+    const list = [{ id: '1', kind: 'person', name: 'Ana' }, { id: '2', kind: 'person', name: 'Ana Ríos' }]
+    const ids = (text: string) => mentionParts(text, list).flatMap(({ card }) => card?.id ?? [])
+    assert.deepEqual(ids('@Ana Ríos y @ana, no @Anabel ni Ana'), ['2', '1'])
+    assert.equal(mentionParts('@Ana Ríos y @ana', list).map((p) => p.text).join(''), '@Ana Ríos y @ana')
+  })
+  it('joins cards once each pair', () => {
+    const all = saveCardNote(cards(), { id: 'n4', text: 'Quiere a @Eo y a @Darrow', page: null, card: 'd' })
+    assert.deepEqual(cardLinks(all).map((l) => [l.from, l.to, l.notes.length]), [['d', 'red', 1], ['e', 'd', 2]])
+    assert.deepEqual(mentionsOf(all, 'd').map(({ id }) => id), ['n2'])
+  })
+  it('completes the name being typed', () => {
+    assert.deepEqual([typedMention('Hijo de @Da'), typedMention('@'), typedMention('a@b'), typedMention('@Darrow ')], ['Da', '', null, null])
+    assert.equal(completeMention('Hijo de @Da', 'Darrow'), 'Hijo de @Darrow ')
+  })
+})
+
+describe('changing cards', () => {
+  it('keeps a colour only where the kind shows it', () => {
+    assert.deepEqual(cards().cards.map(({ name, color }) => [name, color]), [['Rojo', '#E5483A'], ['Darrow', undefined], ['Eo', undefined]])
+  })
+  it('takes a new name to the notes that mention it', () => {
+    const all = saveCard(cards(), { id: 'red', kind: 'k1', name: 'Rojos' }, colours)
+    assert.equal(all.notes[0]?.text, 'Es un @Rojos. Minero')
+  })
+  it('refuses a repeated or empty name', () => {
+    assert.ok(cardNameProblem(cards(), 'darrow'))
+    assert.ok(cardNameProblem(cards(), ' '))
+    assert.equal(cardNameProblem(cards(), 'darrow', 'd'), null)
+    assert.throws(() => saveCard(cards(), { id: 'x', kind: 'person', name: 'EO' }, person), RangeError)
+  })
+  it('removes a card with its notes, and the kind left empty', () => {
+    const all = removeCard(cards(), 'red')
+    assert.deepEqual([all.kinds, all.cards.length, all.notes.length], [[], 2, 3])
+    assert.equal(removeCard(cards(), 'd').notes.length, 2)
+  })
+  it('refuses a broken note', () => {
+    for (const bad of [{ text: ' ' }, { page: 0 }, { card: 'nobody' }]) {
+      assert.throws(() => saveCardNote(cards(), { id: 'x', text: 'a', page: null, card: null, ...bad }), RangeError)
+    }
+  })
+  it('is saved with the book, can be undone, and an older copy does not lose it', async () => {
+    const store = createLibraryStore({ loadAll: async () => [book('a', null)], save: async () => {}, saveMany: async () => {}, remove: async () => {} }, () => 5)
+    await store.load()
+    const before = store.editCards('a', cards)
+    assert.equal(store.get('a')?.cards?.cards.length, 3)
+    store.merge([{ ...book('a', null), updatedAt: 9 }], { complete: true })
+    assert.equal(store.get('a')?.cards?.cards.length, 3)
+    store.editCards('a', () => before)
+    assert.deepEqual(store.get('a')?.cards, NO_CARDS)
+  })
+  it('is found by the search', () => {
+    const books = [book('a', null, cards()), book('b', null)]
+    assert.deepEqual(filterBooks(books, 'mato a su').map(({ id }) => id), ['a'])
+    assert.deepEqual(bookMatch(books[0] as Book, 'darrow'), { where: 'card', text: 'Darrow' })
+  })
+})
+
+describe('the map', () => {
+  it('never puts one thing over another, from one card to a hundred', () => {
+    for (const counts of [[1], [2, 1], [4, 3, 2, 1], [20, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1], [40, 30, 20, 10]]) {
+      const kinds = counts.map((_, k): CardKind => ({ id: `k${k}`, name: `Tipo ${k}`, shape: 'circle' }))
+      const list = counts.flatMap((count, k) => Array.from({ length: count }, (_, i) => ({ id: `${k}-${i}`, kind: `k${k}`, name: `${k}-${i}` })))
+      const map = cardMap({ kinds, cards: list, notes: [] })
+      const boxes = [
+        { x: 0, y: 0, width: BOOK_SIZE, height: BOOK_SIZE },
+        ...map.hubs.map((h) => ({ ...h, ...HUB_BOX })),
+        ...map.cards.map((c) => ({ ...c, ...CARD_BOX })),
+      ]
+      assert.equal(map.cards.length, list.length)
+      for (const [i, a] of boxes.entries()) {
+        assert.ok(Math.abs(a.x) + a.width / 2 <= map.extent.x + 0.01 && Math.abs(a.y) + a.height / 2 <= map.extent.y + 0.01)
+        for (const b of boxes.slice(i + 1)) {
+          assert.ok(Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || Math.abs(a.y - b.y) >= (a.height + b.height) / 2, `${counts}`)
+        }
+      }
+    }
+  })
+  it('is only the book without cards', () => assert.deepEqual(cardMap(NO_CARDS).cards, []))
+})

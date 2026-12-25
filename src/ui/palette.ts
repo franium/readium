@@ -110,3 +110,14 @@ export const dark: ColorRoles = {
   ripple: 'rgba(228, 226, 221, 0.12)',
   rippleOnColor: 'rgba(0, 0, 0, 0.16)',
 }
+
+const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
+
+/** How much of a card's own colour its tile takes. */
+const TILE_TINT = 0.28
+
+/** A quiet surface with a hint of a colour, that still reads with `onSurface` on it. */
+export function tileColor(color: string, theme: ColorRoles): string {
+  const base = channels(theme.surfaceContainerLow)
+  return `#${channels(color).map((c, i) => Math.round(c * TILE_TINT + (base[i] ?? 0) * (1 - TILE_TINT)).toString(16).padStart(2, '0')).join('').toUpperCase()}`
+}

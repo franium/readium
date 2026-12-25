@@ -16,7 +16,7 @@ const LOBE_DEPTH = 0.07
 const TURN_MS = 30000
 
 /** M3 Expressive "cookie" shape: a circle with soft scalloped lobes, sampled as a polar curve. */
-const COOKIE_PATH = (() => {
+export const COOKIE_PATH = (() => {
   const points: string[] = []
   const steps = 180
   for (let i = 0; i <= steps; i++) {

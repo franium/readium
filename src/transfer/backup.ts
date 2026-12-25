@@ -1,4 +1,5 @@
 import { FORMATS, isValidGoal, isValidRating, SHELVES, type Book, type BookFormat, type Loan, type PageNote, type PastRead, type Quote, type ReadingSession, type Shelf } from '../library/book.ts'
+import { parseCards } from '../library/cards.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
 import { keepCover, keptCovers } from '../library/sharper-cover.ts'
 import { isSeries } from '../library/series.ts'
@@ -9,7 +10,7 @@ import { keepSeriesName, keptSeriesNames } from './translate-series.ts'
 const FORMAT = 'readium-backup'
 /**
  * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
- * series, topics, daily pages, timed sittings, quotes, format, loans, the next book, the wish list and audiobook time came later as optional fields, so the app versions that do not know them still
+ * series, topics, daily pages, timed sittings, quotes, cards, format, loans, the next book, the wish list and audiobook time came later as optional fields, so the app versions that do not know them still
  * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
@@ -135,6 +136,7 @@ function toBook(raw: unknown, index: number): Book {
   if (!(b.duration === undefined || isNumber(b.duration))) fail('duration')
   if (!(b.listened === undefined || isNumber(b.listened))) fail('listened')
   if (!(b.quotes === undefined || (Array.isArray(b.quotes) && b.quotes.every(isQuote)))) fail('quotes')
+  const cards = b.cards === undefined ? undefined : (parseCards(b.cards) ?? fail('cards'))
   const series = b.series as Book['series']
 
   // Rebuild the record so unknown fields never reach storage.
@@ -176,6 +178,7 @@ function toBook(raw: unknown, index: number): Book {
     ...(b.quotes !== undefined && {
       quotes: (b.quotes as Quote[]).map(({ id, text, page }) => ({ id, text, page })),
     }),
+    ...(cards !== undefined && { cards }),
     ...(b.droppedAt !== undefined && { droppedAt: b.droppedAt as number }),
     ...(series !== undefined && {
       series: series && { name: series.name, position: series.position, ...(series.key && { key: series.key }) },

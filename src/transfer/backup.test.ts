@@ -245,6 +245,11 @@ describe('everything the reader owns', () => {
     topics: ['scifi'],
     catalogVersion: 1,
     quotes: [{ id: 'q1', text: 'El miedo mata la mente.', page: 12 }],
+    cards: {
+      kinds: [{ id: 'k1', name: 'Colores', shape: 'clover', tiles: true }],
+      cards: [{ id: 'c1', kind: 'k1', name: 'Rojo', color: '#E5483A' }, { id: 'c2', kind: 'person', name: 'Darrow' }],
+      notes: [{ id: 'n1', text: 'Es un @Rojo', page: 12, card: 'c2' }, { id: 'n2', text: 'Suelta', page: null, card: null }],
+    },
     nextUp: 5,
     format: 'ebook',
     lentTo: { name: 'Elena', at: 6 },
@@ -254,6 +259,20 @@ describe('everything the reader owns', () => {
   }
   it('keeps every field of a book, an edited cover, notes and quotes included', () => {
     assert.deepEqual(parseBackup(serializeBackup([full], NOW)).books, [full])
+  })
+  it('rejects broken cards', () => {
+    const { cards } = full
+    for (const broken of [
+      'x',
+      { ...cards, kinds: [{ id: 'k1', name: 'Colores', shape: 'square' }] },
+      { ...cards, kinds: [] },
+      { ...cards, cards: [] },
+      { ...cards, cards: [{ id: 'c1', kind: 'k1', name: 'Rojo', color: 'red' }] },
+      { ...cards, notes: [{ id: 'n1', text: 3, page: null, card: null }] },
+    ]) {
+      const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [{ ...book, cards: broken }] })
+      assert.throws(() => parseBackup(text), BackupError, JSON.stringify(broken))
+    }
   })
   it('keeps goals, collections, profile, days read and the choices made by hand', () => {
     const personal = {

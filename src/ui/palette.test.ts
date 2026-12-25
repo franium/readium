@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { dark, light, type ColorRoles } from './palette.ts'
+import { CARD_COLORS } from '../library/cards.ts'
+import { dark, light, tileColor, type ColorRoles } from './palette.ts'
 
 function luminance(hex: string): number {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
@@ -50,6 +51,10 @@ describe('palette', () => {
           .filter(({ ratio }) => ratio < minimum)
           .map(({ pair, ratio }) => `${pair}: ${ratio.toFixed(2)} < ${minimum}`),
       )
+      assert.deepEqual(failures, [])
+    })
+    it(`reads on every tile in the ${name} theme`, () => {
+      const failures = CARD_COLORS.filter(({ value }) => contrast(theme.onSurface, tileColor(value, theme)) < 4.5)
       assert.deepEqual(failures, [])
     })
   }
