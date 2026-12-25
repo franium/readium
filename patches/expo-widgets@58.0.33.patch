@@ -1,0 +1,101 @@
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..1a17f3b12972bff9849d39dc257cf1b63a80c5a9 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
+@@ -25,7 +25,8 @@ internal class ExpoWidgetsPeekWidget(
+     val layout = WidgetsLayoutRegistry.layout(appContext, widgetName)
+       ?: return createErrorRoot("No layout found for $widgetName")
+     val props = WidgetsLayoutRegistry.props(appContext, widgetName)
+-    val environment = getWidgetEnvironment(appContext)
++    val environment = getWidgetEnvironment(appContext) +
++      mapOf("width" to size.width.value.toDouble(), "height" to size.height.value.toDouble())
+     val node = evaluateLayout(appContext, layout, props, environment)
+ 
+     return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetObject.kt b/android/src/main/java/expo/modules/widgets/WidgetObject.kt
+index 881ad3b1afaedcc3a6df829adfce51d3a1a35b7a..bbe714285cc64545596291e7443b5c7eb9d8b05d 100644
+--- a/android/src/main/java/expo/modules/widgets/WidgetObject.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetObject.kt
+@@ -22,6 +22,9 @@ internal class WidgetObject(
+     WidgetsUpdater.reload(context, name)
+   }
+ 
++  /** What the widget shows now, with whatever its own buttons changed while the app was closed. */
++  fun snapshot(): Map<String, Any?>? = WidgetsLayoutRegistry.props(context, name)
++
+   fun updateSnapshot(props: Map<String, Any?>) {
+     WidgetsStorage.set(context, "__expo_widgets_${name}_props", props)
+     reload()
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetsModule.kt b/android/src/main/java/expo/modules/widgets/WidgetsModule.kt
+index 05d6a9c3a3e0f2692ab8f38947441b5293120dad..66ef5802e275b402ae72c69a186fa2bf96fb0f62 100644
+--- a/android/src/main/java/expo/modules/widgets/WidgetsModule.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetsModule.kt
+@@ -57,6 +57,10 @@ class WidgetsModule : Module() {
+         widget.reload()
+       }
+ 
++      Function("snapshot") { widget: WidgetObject ->
++        widget.snapshot()
++      }
++
+       Function("updateSnapshot") { widget: WidgetObject, props: Map<String, Any?> ->
+         widget.updateSnapshot(props)
+       }
+diff --git a/build/Widgets.d.ts b/build/Widgets.d.ts
+index fb37d5dd61d34768907ac397d4a6ddfce675bccb..d264157a5ce296122ac9294ad126ece99c180dc9 100644
+--- a/build/Widgets.d.ts
++++ b/build/Widgets.d.ts
+@@ -22,6 +22,11 @@ export declare class Widget<PropsType extends object = object, ConfigurationType
+      * @param props The properties to display in the widget.
+      */
+     updateSnapshot(props: PropsType): void;
++    /**
++     * The props the widget shows now, changed or not by its own buttons.
++     * @platform android
++     */
++    snapshot(): Partial<PropsType> | null;
+     /**
+      * Returns the current timeline entries for the widget, including past and future entries.
+      * @platform ios
+diff --git a/build/Widgets.js b/build/Widgets.js
+index cc1efce0ce87337ac55d41a66659048c26698870..147c4bb9bdf1d288408fe9eb6726dd9645938531 100644
+--- a/build/Widgets.js
++++ b/build/Widgets.js
+@@ -26,6 +26,12 @@ import ExpoWidgetsModule from './ExpoWidgets';
+             })));
+     }
+     /**
++   * The props the widget shows now, changed or not by its own buttons.
++   * @platform android
++   */ snapshot() {
++        return this.nativeWidgetObject.snapshot();
++    }
++    /**
+    * Sets the widget's content to the given props immediately, without scheduling a timeline.
+    * @param props The properties to display in the widget.
+    */ updateSnapshot(props) {
+diff --git a/build/Widgets.types.d.ts b/build/Widgets.types.d.ts
+index 4c474bb2730376c8e182159c096a6031da4864de..9766c409a4342d905fe667f7f06bfb4aef3be711 100644
+--- a/build/Widgets.types.d.ts
++++ b/build/Widgets.types.d.ts
+@@ -36,6 +36,12 @@ export type ActivityFamily = 'small' | 'medium';
+  */
+ export type WidgetFamily = 'systemSmall' | 'systemMedium' | 'systemLarge' | 'systemExtraLarge' | 'accessoryCircular' | 'accessoryRectangular' | 'accessoryInline';
+ export type WidgetEnvironment<T extends object | undefined = undefined> = {
++    /**
++     * The size of the widget, in dp. Not there while a press is handled.
++     * @platform android
++     */
++    width?: number;
++    height?: number;
+     /**
+      * The date of this timeline entry.
+      * @platform iOS
+@@ -299,6 +305,7 @@ export declare class NativeWidgetObject extends SharedObject {
+     constructor(name: string, layout: string, initialProps?: Record<string, any>);
+     reload(): void;
+     updateSnapshot(props: Record<string, any>): void;
++    snapshot(): Record<string, any> | null;
+     updateTimeline(entries: ExpoTimelineEntry[]): void;
+     getTimeline(): Promise<ExpoTimelineEntry[]>;
+     setConfigurationParameterEnum(parameterName: string, options?: WidgetConfigurationEnum[]): void;

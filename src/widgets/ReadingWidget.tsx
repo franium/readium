@@ -1,85 +1,165 @@
 import { Box, Column, Image, LinearProgressIndicator, Row, Spacer, Text } from '@expo/ui/jetpack-compose'
-import { background, cornerRadius, fillMaxSize, fillMaxWidth, height, openURL, padding, size, width } from '@expo/ui/jetpack-compose/modifiers'
+import { background, clickable, cornerRadius, fillMaxSize, height, openURL, padding, size, width } from '@expo/ui/jetpack-compose/modifiers'
 import { createWidget, type WidgetEnvironment } from 'expo-widgets'
 import type { WidgetData } from './widget-data'
 
 /**
  * The home screen widget. It is drawn by another JavaScript runtime, with the app closed: nothing
  * outside the function can be used but the components above, so the colours are repeated from
- * src/ui/palette.ts. Keep them in sync.
+ * src/ui/palette.ts. Keep them in sync. A day pressed changes the widget's own data at once, and
+ * HomeWidget takes it to the settings when Readium runs.
  */
 function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
   'widget'
   const own =
     environment.colorScheme === 'dark'
-      ? { surface: '#1B1C19', text: '#E4E2DD', muted: '#C2C8C2', bar: '#B0CDBD', track: '#353531', button: '#233D31', onButton: '#B0CDBD', accent: '#FFB59C' }
-      : { surface: '#F4F0E7', text: '#292B27', muted: '#5A5A52', bar: '#0D271C', track: '#E0D9CA', button: '#EFE2CD', onButton: '#3B2A17', accent: '#A23E18' }
+      ? { surface: '#1B1C19', text: '#E4E2DD', muted: '#C2C8C2', bar: '#B0CDBD', track: '#353531', button: '#233D31', onButton: '#B0CDBD', accent: '#FFB59C', read: '#233D31', onRead: '#E4E2DD', today: '#B0CDBD', onToday: '#1B352A', ring: '#8C928C' }
+      : { surface: '#F4F0E7', text: '#292B27', muted: '#5A5A52', bar: '#0D271C', track: '#E0D9CA', button: '#EFE2CD', onButton: '#3B2A17', accent: '#A23E18', read: '#DCE6DC', onRead: '#14291F', today: '#0D271C', onToday: '#FBF9F4', ring: '#7A786E' }
 
   // White text on a deep tone of the cover, day and night (src/widgets/tint.ts).
   const [surface, muted, track, button, onButton] = (data.tint || '').split(',')
   const colors =
     surface && muted && track && button && onButton
-      ? { surface, text: '#FFFFFF', muted, bar: '#FFFFFF', track, button, onButton, accent: '#FFFFFF' }
+      ? { surface, text: '#FFFFFF', muted, bar: '#FFFFFF', track, button, onButton, accent: '#FFFFFF', read: button, onRead: onButton, today: '#FFFFFF', onToday: surface, ring: muted }
       : own
 
-  // The widget may be drawn days after the app was last open: a streak holds until the day after its last day.
-  const today = new Date()
-  const key = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12)
-  const alive = data.streak > 0 && (data.lastDay === key(today) || data.lastDay === key(yesterday))
-  const streak = alive ? (data.streak === 1 ? 'Racha de 1 día' : `Racha de ${data.streak} días`) : ''
-  const readToday = data.lastDay === key(today)
+  // The widget may be drawn days after the app was last open, so the week and the streak are worked out here.
+  const now = new Date()
+  // Noon, so a change of hour never moves the day.
+  const dayAt = (offset: number) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
+  const read = (data.days || '').split(',').filter((day) => day)
+  const today = dayAt(0)
+  const readToday = read.includes(today)
+  let streak = 0
+  for (let ago = readToday ? 0 : 1; ; ago += 1) {
+    const day = dayAt(-ago)
+    if (day < (data.since || '')) {
+      streak += data.before || 0
+      break
+    }
+    if (!read.includes(day)) break
+    streak += 1
+  }
+  // The target carries the day: pressed just after midnight, it still marks the one on show.
+  const toggle = (day: string) => {
+    const press = () => {
+      const on = !read.includes(day)
+      const others = (data.marks || '').split(',').filter((mark) => mark && !mark.startsWith(day))
+      return {
+        days: (on ? [...read, day].sort() : read.filter((other) => other !== day)).join(),
+        marks: [...others, `${day}:${on ? 1 : 0}`].join(),
+      }
+    }
+    return { ...clickable(press), target: day }
+  }
+
   // Last year's goal says nothing in January.
-  const goal = data.goal && data.goalYear === today.getFullYear() ? data.goal : ''
-  const top = [streak, goal].filter((part) => part).join(' · ')
+  const goal = data.goal && data.goalYear === now.getFullYear() ? data.goal : ''
+  const top = [streak === 0 ? '' : streak === 1 ? 'Racha de 1 día' : `Racha de ${streak} días`, goal].filter((part) => part).join(' · ')
+
+  // Rows and columns do not share out the space on their own here, so it is measured.
+  const inner = (environment.width || 320) - 32
+  const space = environment.height || 180
+  const roomy = space >= 226
+  const buttons = space >= 180
+  const tight = space < 126
+  const coverHeight = roomy ? 96 : buttons ? 64 : tight ? 40 : 54
+  const coverWidth = data.cover ? Math.round((coverHeight * 2) / 3) : 0
+  const gap = tight ? 6 : roomy ? 10 : 8
+  const pill = data.noteUrl && !buttons ? 74 : 0
+  const cell = Math.floor(inner / 7)
+  const circle = Math.min(roomy ? 30 : 26, cell - 4)
 
   return (
     <Box
-      contentAlignment="centerStart"
-      modifiers={[fillMaxSize(), background(colors.surface), cornerRadius(24), openURL(data.url), padding(16, 12, 16, 12)]}
+      contentAlignment="center"
+      modifiers={[fillMaxSize(), background(colors.surface), cornerRadius(24), openURL(data.url), padding(16, tight ? 8 : 10, 16, tight ? 8 : 10)]}
     >
-      <Row verticalAlignment="center" modifiers={[fillMaxWidth()]}>
-        {data.cover ? (
-          <Image source={{ uri: data.cover }} contentScale="crop" contentDescription={null} modifiers={[size(64, 96), cornerRadius(8)]} />
-        ) : null}
-        {data.cover ? <Spacer modifiers={[width(14)]} /> : null}
-        <Column modifiers={[fillMaxWidth()]}>
-          <Text color={streak ? colors.accent : colors.muted} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
-            {top || data.eyebrow}
-          </Text>
-          <Text color={colors.text} maxLines={2} style={{ fontSize: 16, fontWeight: 'bold' }}>
-            {data.title}
-          </Text>
-          {data.progress >= 0 ? <Spacer modifiers={[height(6)]} /> : null}
-          {data.progress >= 0 ? (
-            <LinearProgressIndicator progress={data.progress} color={colors.bar} trackColor={colors.track} modifiers={[fillMaxWidth(), height(4)]} />
+      <Column modifiers={[width(inner)]}>
+        <Row verticalAlignment="center">
+          {data.cover ? (
+            <Image source={{ uri: data.cover }} contentScale="crop" contentDescription={null} modifiers={[size(coverWidth, coverHeight), cornerRadius(tight ? 4 : 6)]} />
           ) : null}
-          <Spacer modifiers={[height(4)]} />
-          <Text color={colors.muted} maxLines={1} style={{ fontSize: 12 }}>
-            {data.pages || data.author}
-          </Text>
-          {data.noteUrl || data.readUrl ? <Spacer modifiers={[height(6)]} /> : null}
+          {data.cover ? <Spacer modifiers={[width(12)]} /> : null}
+          <Column modifiers={[width(inner - coverWidth - (data.cover ? 12 : 0) - pill)]}>
+            {tight ? null : (
+              <Text color={streak ? colors.accent : colors.muted} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
+                {top || data.eyebrow}
+              </Text>
+            )}
+            <Text color={colors.text} maxLines={roomy ? 2 : 1} style={{ fontSize: buttons ? 16 : 15, fontWeight: 'bold' }}>
+              {data.title}
+            </Text>
+            {data.progress >= 0 && buttons ? <Spacer modifiers={[height(4)]} /> : null}
+            {data.progress >= 0 && buttons ? (
+              <LinearProgressIndicator progress={data.progress} color={colors.bar} trackColor={colors.track} modifiers={[width(inner - coverWidth - (data.cover ? 12 : 0)), height(4)]} />
+            ) : null}
+            {data.progress >= 0 && buttons ? <Spacer modifiers={[height(3)]} /> : null}
+            <Text color={colors.muted} maxLines={1} style={{ fontSize: 12 }}>
+              {data.pages || data.author}
+            </Text>
+          </Column>
+          {pill ? <Spacer modifiers={[width(8)]} /> : null}
+          {pill ? (
+            <Box contentAlignment="center" modifiers={[size(pill - 8, 32), background(colors.button), cornerRadius(16), openURL(data.noteUrl)]}>
+              <Text color={colors.onButton} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
+                Anotar
+              </Text>
+            </Box>
+          ) : null}
+        </Row>
+        <Spacer modifiers={[height(gap)]} />
+        <Row>
+          {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((letter, index) => {
+            const offset = index - ((now.getDay() + 6) % 7)
+            const day = dayAt(offset)
+            const done = read.includes(day)
+            const name = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][index]
+            return (
+              <Column key={letter} horizontalAlignment="center" modifiers={offset > 0 ? [width(cell)] : [width(cell), toggle(day)]}>
+                <Text color={offset === 0 ? colors.text : colors.muted} maxLines={1} style={{ fontSize: 11, fontWeight: offset === 0 ? 'bold' : 'normal' }}>
+                  {letter}
+                </Text>
+                <Spacer modifiers={[height(2)]} />
+                <Box
+                  contentAlignment="center"
+                  modifiers={[size(circle, circle), background(done ? colors.read : offset === 0 ? colors.today : offset > 0 ? colors.track : colors.ring), cornerRadius(circle / 2)]}
+                >
+                  {done ? (
+                    <Image source={{ uri: 'widget_check' }} tint={colors.onRead} contentDescription={`${name}, leído`} modifiers={[size(16, 16)]} />
+                  ) : offset === 0 ? (
+                    <Image source={{ uri: 'widget_book' }} tint={colors.onToday} contentDescription={`${name}, hoy, sin marcar`} modifiers={[size(16, 16)]} />
+                  ) : offset < 0 ? (
+                    // There are no borders here: a circle inside another leaves the ring.
+                    <Box modifiers={[size(circle - 4, circle - 4), background(colors.surface), cornerRadius(circle / 2 - 2)]} />
+                  ) : null}
+                </Box>
+              </Column>
+            )
+          })}
+        </Row>
+        {buttons ? <Spacer modifiers={[height(gap)]} /> : null}
+        {buttons ? (
           <Row verticalAlignment="center">
+            <Box contentAlignment="center" modifiers={[size(data.noteUrl ? inner - 88 : inner, 32), background(readToday ? colors.read : colors.today), cornerRadius(16), toggle(today)]}>
+              <Text color={readToday ? colors.onRead : colors.onToday} maxLines={1} style={{ fontSize: 13, fontWeight: '500' }}>
+                {readToday ? 'Lectura de hoy registrada' : 'He leído hoy'}
+              </Text>
+            </Box>
+            {data.noteUrl ? <Spacer modifiers={[width(8)]} /> : null}
             {data.noteUrl ? (
-              <Box modifiers={[background(colors.button), cornerRadius(16), openURL(data.noteUrl), padding(12, 7, 12, 7)]}>
-                <Text color={colors.onButton} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
+              <Box contentAlignment="center" modifiers={[size(80, 32), background(colors.button), cornerRadius(16), openURL(data.noteUrl)]}>
+                <Text color={colors.onButton} maxLines={1} style={{ fontSize: 13, fontWeight: '500' }}>
                   Anotar
                 </Text>
               </Box>
             ) : null}
-            {data.noteUrl && data.readUrl ? <Spacer modifiers={[width(6)]} /> : null}
-            {data.readUrl ? (
-              // Once marked it only opens Readium: a stray tap must not take the day back.
-              <Box modifiers={[background(readToday ? colors.track : colors.button), cornerRadius(16), openURL(readToday ? data.url : data.readUrl), padding(12, 7, 12, 7)]}>
-                <Text color={readToday ? colors.text : colors.onButton} maxLines={1} style={{ fontSize: 12, fontWeight: '500' }}>
-                  {readToday ? 'Leído hoy' : 'He leído hoy'}
-                </Text>
-              </Box>
-            ) : null}
           </Row>
-        </Column>
-      </Row>
+        ) : null}
+      </Column>
     </Box>
   )
 }
@@ -95,11 +175,12 @@ const EMPTY: WidgetData = {
   tint: '',
   url: 'readium://',
   noteUrl: '',
-  streak: 0,
-  lastDay: '',
+  days: '',
+  since: '',
+  before: 0,
+  marks: '',
   goal: '',
   goalYear: 0,
-  readUrl: '',
 }
 
 export const readingWidget = createWidget('ReadingWidget', ReadingWidget, EMPTY)

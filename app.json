@@ -98,6 +98,7 @@
       "./plugins/without-gwp-asan",
       "./plugins/with-app-shortcuts",
       "./plugins/with-widget-refresh",
+      "./plugins/with-widget-icons",
       [
         "expo-widgets",
         {
@@ -106,7 +107,7 @@
             {
               "name": "ReadingWidget",
               "displayName": "Leyendo ahora",
-              "description": "Tu libro, la racha y un acceso para anotar la página.",
+              "description": "Tu libro, la racha y la semana, para marcar los días que lees.",
               "ios": null,
               "android": {
                 "minWidth": 220,
