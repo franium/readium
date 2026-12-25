@@ -381,7 +381,7 @@ function SelectionBar({ chosen }: { chosen: readonly string[] }) {
   )
 }
 
-const MATCH_WHERE = { notes: 'En tus notas', quote: 'En una cita', card: 'En tus fichas', series: 'Serie', loan: 'Prestado a' } as const
+const MATCH_WHERE = { notes: 'En tu reseña', quote: 'En una cita', card: 'En tus fichas', series: 'Serie', loan: 'Prestado a' } as const
 
 /** Where a search found the book, when it was not in its title or authors. */
 function MatchLine({ book, query }: { book: Book; query: string }) {
