@@ -13,6 +13,10 @@ on:
         description: Open the app from zero 20 times too (slow; for a new Expo or React Native)
         type: boolean
         default: false
+      widget:
+        description: Put the widget on the home screen and mark days on it too (for a new expo-widgets)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -79,7 +83,7 @@ jobs:
       fail-fast: false
       matrix:
         # Android's "Remove animations" is an accessibility setting: the app has to work with it too.
-        still: [true]
+        still: [false, true]
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -119,17 +123,8 @@ jobs:
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
             ${{ inputs.cold_starts && 'bash .maestro/cold-starts.sh 10' || 'true' }}
-            maestro test .maestro/06-leido-hoy.yaml .maestro/02-anotar-pagina.yaml --debug-output e2e-debug
-            python3 .maestro/widget.py
-
-      - name: Widget
-        if: always()
-        run: |
-          sudo apt-get install -y -qq imagemagick > /dev/null
-          for shot in $(ls widget-*.png); do
-            echo "SHOT $shot"
-            convert "$shot" -resize 500x -quality 60 jpg:- | base64 -w 4000 | sed 's/^/B64 /'
-          done
+            ${{ inputs.widget && 'maestro test .maestro/02-anotar-pagina.yaml && python3 .maestro/widget.py' || 'true' }}
+            maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
 
       - name: Say what was on screen
         if: failure()

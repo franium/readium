@@ -1,5 +1,5 @@
 appId: com.franium.readium
-name: He leído hoy, desde el widget
+name: He leído hoy, desde un enlace
 ---
 - runFlow: shared/add-book.yaml
 - openLink: readium://read-today
