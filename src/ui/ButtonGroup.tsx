@@ -1,6 +1,9 @@
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from 'react-native-reanimated'
+import { Appear } from './Appear'
 import { haptic } from './haptics'
+import { Icon, type IconName } from './Icon'
+import { popIn } from './motion'
 import { PressableScale } from './PressableScale'
 import { Text } from './Text'
 import { motion, radius, spacing, useTheme } from './theme'
@@ -11,6 +14,8 @@ export type ButtonGroupOption<T extends string> = {
   /** What a screen reader says, when the label alone does not tell. */
   accessibilityLabel?: string
   count?: number
+  /** Shown while it is the chosen one. */
+  icon?: IconName
   /** Another way to choose it: holding it, or tapping it once chosen. The label says what it does. */
   more?: { label: string; onPress: () => void }
 }
@@ -84,7 +89,12 @@ function Segment<T extends string>({
         rippleColor={theme.ripple}
         style={styles.pressable}
       >
-        <Text variant="labelLarge" color={fg} numberOfLines={1}>
+        {option.icon && selected ? (
+          <Appear entering={popIn}>
+            <Icon name={option.icon} size={18} filled color={fg} />
+          </Appear>
+        ) : null}
+        <Text variant="labelLarge" color={fg} numberOfLines={1} style={styles.label}>
           {option.label}
         </Text>
         {option.count !== undefined ? (
@@ -114,5 +124,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
   },
+  label: { flexShrink: 1 },
   count: { opacity: 0.8 },
 })

@@ -8,7 +8,7 @@ import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { normalizeKey, type Book } from './book'
 import { CardFields, KindFields, SheetFields, useCardDraft, useKindDraft } from './CardForm'
-import { CARD_NOTE_MAX, completeMention, kindsFor, kindUse, NO_CARDS, removeCard, removeCardNote, removeKind, saveCard, saveCardNote, saveKind, typedMention, type Card, type CardKind, type CardNote } from './cards'
+import { CARD_NOTE_MAX, completeMention, isDefaultKind, kindsFor, kindUse, NO_CARDS, removeCard, removeCardNote, removeKind, saveCard, saveCardNote, saveKind, typedMention, type Card, type CardKind, type CardNote } from './cards'
 import { useBooks, useLibrary } from './LibraryProvider'
 import { radius, spacing, typescale, useTheme } from '@/ui/theme'
 
@@ -261,8 +261,8 @@ export function KindSheet({ book, kind, onClose }: { book: Book; kind?: CardKind
             <KindFields draft={draft} nameRef={input} />
           </SheetFields>
           <Problem text={problem} />
-          {/* A kind with cards cannot go: they would be left without one. */}
-          <Actions leave={leave} onRemove={use && !use.used ? remove : undefined} onClose={onClose} onSubmit={submit} />
+          {/* A kind with cards cannot go: they would be left without one. Nor can those every book has. */}
+          <Actions leave={leave} onRemove={kind && use && !use.used && !isDefaultKind(kind.id) ? remove : undefined} onClose={onClose} onSubmit={submit} />
         </>
       )}
     </DialogFrame>

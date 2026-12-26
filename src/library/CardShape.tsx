@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { COOKIE_PATH } from '@/ui/Cookie'
+import { Icon, type IconName } from '@/ui/Icon'
 import { Text } from '@/ui/Text'
 import { useTheme } from '@/ui/theme'
 import type { Card, CardKind, CardShape as Shape } from './cards'
@@ -31,6 +32,21 @@ export function ShapeView({ shape, size, color }: { shape: Shape; size: number; 
 
 /** “La jerarquía” goes by its J. */
 const ARTICLE = /^(el|la|los|las)\s+/i
+
+const KIND_ICON: Record<string, IconName> = { person: 'person', place: 'location_on', idea: 'lightbulb' }
+
+/** A kind by its shape, with a drawing of what it holds. */
+export function KindFigure({ kind, size }: { kind: CardKind; size: number }) {
+  const theme = useTheme()
+  return (
+    <View importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
+      <ShapeView shape={kind.shape} size={size} color={theme.primaryContainer} />
+      <View style={[StyleSheet.absoluteFill, styles.center]}>
+        <Icon name={KIND_ICON[kind.id] ?? 'category'} size={size / 2} color={theme.onPrimaryContainer} />
+      </View>
+    </View>
+  )
+}
 
 /** A card as a small figure: its own colour, or its initial on the colour of its kind. */
 export function CardFigure({ card, kind, size, selected = false }: { card: Card; kind: CardKind; size: number; selected?: boolean }) {

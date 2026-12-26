@@ -5,6 +5,8 @@ import { radius, spacing, useTheme } from './theme'
 
 type Props = {
   title: string
+  /** How many things it holds, beside the title. */
+  count?: number
   /** On the title's row, at its right: a figure or a text button. */
   trailing?: ReactNode
   children?: ReactNode
@@ -13,7 +15,7 @@ type Props = {
 }
 
 /** A titled card that groups the content of a page. */
-export function Section({ title, trailing, children, highlighted = false }: Props) {
+export function Section({ title, count, trailing, children, highlighted = false }: Props) {
   const theme = useTheme()
   return (
     <View
@@ -25,9 +27,16 @@ export function Section({ title, trailing, children, highlighted = false }: Prop
       ]}
     >
       <View style={styles.header}>
-        <Text variant={highlighted ? 'titleLarge' : 'titleMedium'} accessibilityRole="header" color={highlighted ? theme.onPrimaryContainer : theme.onSurface}>
-          {title}
-        </Text>
+        <View style={styles.title}>
+          <Text variant={highlighted ? 'titleLarge' : 'titleMedium'} accessibilityRole="header" color={highlighted ? theme.onPrimaryContainer : theme.onSurface} style={styles.shrink}>
+            {title}
+          </Text>
+          {count === undefined ? null : (
+            <View style={[styles.count, { backgroundColor: theme.surfaceContainerHighest }]}>
+              <Text variant="labelMedium">{count}</Text>
+            </View>
+          )}
+        </View>
         {trailing}
       </View>
       {children}
@@ -39,7 +48,10 @@ export function Section({ title, trailing, children, highlighted = false }: Prop
 export const sectionAction = { marginRight: -spacing.md } as const
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.xl, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, gap: spacing.xs },
+  card: { borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, gap: spacing.xs },
+  title: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shrink: { flexShrink: 1 },
+  count: { minWidth: 24, height: 24, paddingHorizontal: spacing.sm, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   withContent: { paddingBottom: spacing.lg },
   highlighted: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.gutter },
   // Large system text sends the trailing part to its own line instead of squeezing it.

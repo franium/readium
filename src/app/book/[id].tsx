@@ -23,7 +23,7 @@ import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { useSharperCover } from '@/library/useSharperCover'
 import { seriesId, titleInSeries, volumeLabel } from '@/library/series'
-import { ratingLine } from '@/search/community-rating'
+import { averageText, ratingLine } from '@/search/community-rating'
 import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
 import { useMissingCover } from '@/search/useMissingCover'
@@ -32,7 +32,7 @@ import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
-import { Icon } from '@/ui/Icon'
+import { Icon, type IconName } from '@/ui/Icon'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
@@ -46,6 +46,7 @@ import { MAX_BAR_TEXT_SCALE, radius, SCROLLED_UNDER, spacing, typescale, useThem
 
 /** In the order a book goes through them. */
 const SHELF_STEPS: readonly Shelf[] = ['want', 'reading', 'read']
+const SHELF_ICON: Partial<Record<Shelf, IconName>> = { want: 'bookmark', reading: 'auto_stories', read: 'check_circle' }
 
 export default function BookScreen() {
   const { id, note } = useLocalSearchParams<{ id: string; note?: string }>()
@@ -198,21 +199,21 @@ export default function BookScreen() {
           <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.centerText}>
             {authorsLine(info.authors)}
           </Text>
-          {meta ? (
-            <Text variant="labelLarge" color={theme.onSurfaceVariant}>
-              {meta}
-            </Text>
-          ) : null}
-          {community ? (
-            <View
-              accessible
-              accessibilityLabel={`Valoración de otros lectores: ${ratingLine(community)}`}
-              style={styles.community}
-            >
-              <Icon name="star" size={18} filled color={theme.primary} />
-              <Text variant="labelLarge" color={theme.onSurfaceVariant}>
-                {ratingLine(community)}
-              </Text>
+          {meta || community ? (
+            <View style={styles.meta}>
+              {meta ? (
+                <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+                  {community ? `${meta} ·` : meta}
+                </Text>
+              ) : null}
+              {community ? (
+                <View accessible accessibilityLabel={`Valoración de otros lectores: ${ratingLine(community)}`} style={styles.community}>
+                  <Icon name="star" size={18} filled color={theme.primary} />
+                  <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+                    {averageText(community)}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
         </Appear>
@@ -232,6 +233,7 @@ export default function BookScreen() {
               options={SHELF_STEPS.map((value) => ({
                 value,
                 label: SHELF_LABEL[value],
+                icon: SHELF_ICON[value],
                 ...(value === 'read' && { more: { label: 'Elegir el año o dejarlo sin fecha', onPress: () => setAskingWhen(true) } }),
               }))}
             />
@@ -246,18 +248,22 @@ export default function BookScreen() {
             onNoted={note ? () => router.setParams({ note: undefined }) : undefined}
           />
 
-          <View style={styles.rating}>
-            <Text variant="titleSmall" color={theme.onSurfaceVariant}>
-              Tu puntuación
-            </Text>
-            <RatingInput value={saved?.rating ?? null} onChange={setRating} size={36} />
-          </View>
-          {/* With the stars: what the reader thinks of the book. What happens in it goes on the cards. */}
-          {saved ? (
-            <Section title="Tu reseña">
-              <Notes key={`notes-${saved.id}`} book={saved} />
-            </Section>
-          ) : null}
+          {saved ? <CardsSection book={saved} /> : null}
+
+          {/* What the reader thinks of the book, together. What happens in it goes on the cards. */}
+          <Section title="Tu puntuación">
+            <View style={styles.rating}>
+              <RatingInput value={saved?.rating ?? null} onChange={setRating} size={36} />
+            </View>
+            {saved ? (
+              <View style={styles.review}>
+                <Text variant="titleMedium" accessibilityRole="header">
+                  Tu reseña
+                </Text>
+                <Notes key={`notes-${saved.id}`} book={saved} />
+              </View>
+            ) : null}
+          </Section>
 
           {saved ? (
             <>
@@ -268,7 +274,6 @@ export default function BookScreen() {
               {saved.shelf !== 'want' || saved.lentTo ? <CopySection book={saved} /> : null}
               <SessionsSection book={saved} />
               <QuotesSection book={saved} />
-              <CardsSection book={saved} />
             </>
           ) : null}
 
@@ -355,7 +360,7 @@ function Notes({ book }: { book: Book }) {
       selectionColor={theme.primary}
       cursorColor={theme.primary}
       textAlignVertical="top"
-      style={[styles.notes, typescale.bodyLarge, { color: theme.onSurface, backgroundColor: theme.surfaceContainerLowest, borderColor: theme.outlineVariant }]}
+      style={[styles.notes, typescale.bodyLarge, { color: theme.onSurface, backgroundColor: theme.surfaceContainerLowest }]}
     />
   )
 }
@@ -395,7 +400,7 @@ function Description({ text }: { text: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingBottom: spacing.xxl },
-  notes: { minHeight: 112, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
+  notes: { minHeight: 112, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
   topBar: {
     position: 'absolute',
     top: 0,
@@ -411,7 +416,9 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   sections: { gap: spacing.lg, paddingHorizontal: spacing.gutter, paddingTop: spacing.xl },
   shelf: { gap: spacing.sm },
-  rating: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.sm },
+  rating: { alignItems: 'center' },
+  review: { gap: spacing.sm, paddingTop: spacing.md },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: spacing.xs },
   synopsis: { gap: spacing.sm, paddingHorizontal: spacing.xs, paddingTop: spacing.sm },
   remove: { alignItems: 'center', paddingTop: spacing.lg },
   community: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

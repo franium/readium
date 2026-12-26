@@ -1,21 +1,22 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { CardMapView } from '@/library/CardMapView'
 import { NoteList, NoteText } from '@/library/CardNotes'
 import { isDefaultKind, kindOf, kindsFor, NO_CARDS, notesOf, type BookCards, type Card, type CardKind, type CardNote } from '@/library/cards'
 import { CardNoteSheet, CardSheet, KindSheet } from '@/library/CardSheets'
-import { CardFigure } from '@/library/CardShape'
+import { CardFigure, KindFigure } from '@/library/CardShape'
 import { useBook, useBooks } from '@/library/LibraryProvider'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
+import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { tileColor } from '@/ui/palette'
 import { PressableScale } from '@/ui/PressableScale'
-import { Section, sectionAction } from '@/ui/Section'
+import { Section } from '@/ui/Section'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
@@ -50,7 +51,8 @@ export default function CardsScreen() {
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <TopBar
         prominent
-        title={view === 'map' ? 'Mapa' : 'Fichas'}
+        title="Fichas"
+        subtitle={book?.title}
         onBack={goBack}
         scrollY={scrollY}
         trailing={book ? <IconButton icon="add" variant="filled" accessibilityLabel="Nueva nota" onPress={() => setWriting('new')} /> : undefined}
@@ -81,25 +83,17 @@ export default function CardsScreen() {
         >
           {kinds.map((kind) => {
             const inside = cards.cards.filter((card) => kindOf(cards, card).id === kind.id)
-            const actions = <KindActions kind={kind} onAdd={() => setAdding(kind)} onEdit={isDefaultKind(kind.id) ? undefined : () => setShaping(kind)} />
-            return kind.tiles && inside.length > 0 ? (
-              <Tiles key={kind.id} kind={kind} inside={inside} cards={cards} actions={actions} onOpen={open} />
-            ) : (
-              <Section key={kind.id} title={kind.name} trailing={actions}>
-                {inside.length > 0 ? inside.map((card) => <CardRow key={card.id} card={card} kind={kind} cards={cards} onOpen={open} />) : null}
-              </Section>
-            )
+            return <KindGroup key={kind.id} kind={kind} inside={inside} cards={cards} onAdd={() => setAdding(kind)} onEdit={() => setShaping(kind)} onOpen={open} />
           })}
           {loose.length > 0 ? (
             <Section title="Notas sin ficha">
               <NoteList notes={loose} cards={cards.cards} onOpen={setWriting} />
             </Section>
           ) : null}
-          <Button label="Nuevo tipo" variant="outlined" icon="add" onPress={() => setShaping('new')} style={styles.newKind} />
+          <Button label="Nuevo tipo" variant="tonal" icon="add" onPress={() => setShaping('new')} style={styles.newKind} />
         </Animated.ScrollView>
       )}
-      {/* The map takes all the room there is. */}
-      {view === 'map' && cards.cards.length > 0 ? null : <PageNavigationBar active="library" />}
+      <PageNavigationBar active="library" />
       {book && adding ? <CardSheet book={book} kind={adding} onClose={() => setAdding(null)} /> : null}
       {book && shaping ? <KindSheet book={book} kind={shaping === 'new' ? undefined : shaping} onClose={() => setShaping(null)} /> : null}
       {book && writing ? <CardNoteSheet book={book} note={writing === 'new' ? undefined : writing} onClose={() => setWriting(null)} /> : null}
@@ -107,84 +101,108 @@ export default function CardsScreen() {
   )
 }
 
-/** Beside the name of a kind: a new card of it and, for those of the reader, its settings. */
-function KindActions({ kind, onAdd, onEdit }: { kind: CardKind; onAdd: () => void; onEdit?: () => void }) {
-  return (
-    <View style={[styles.actions, sectionAction]}>
-      {onEdit ? <IconButton icon="edit" accessibilityLabel={`Cambiar el tipo ${kind.name}`} onPress={onEdit} /> : null}
-      <Button label="Añadir" variant="text" icon="add" accessibilityLabel={`Añadir una ficha a ${kind.name}`} onPress={onAdd} />
+type KindGroupProps = { kind: CardKind; inside: Card[]; cards: BookCards; onAdd: () => void; onEdit: () => void; onOpen: (card: string) => void }
+
+/** A kind with its cards; without any, one short row that waits for the first. */
+function KindGroup({ kind, inside, cards, onAdd, onEdit, onOpen }: KindGroupProps) {
+  const theme = useTheme()
+  const actions = (
+    <View style={styles.actions}>
+      <IconButton icon="edit" accessibilityLabel={`Cambiar el tipo ${kind.name}`} onPress={onEdit} />
+      <Button label="Añadir" variant="tonal" size="small" icon="add" accessibilityLabel={`Añadir una ficha a ${kind.name}`} onPress={onAdd} style={styles.add} />
     </View>
   )
-}
-
-type CardProps = { card: Card; kind: CardKind; cards: BookCards; onOpen: (card: string) => void }
-
-function CardRow({ card, kind, cards, onOpen }: CardProps) {
-  const theme = useTheme()
-  const first = notesOf(cards, card.id)[0]
-  return (
-    <PressableScale accessibilityRole="button" accessibilityHint="Abre la ficha" onPress={() => onOpen(card.id)} pressedScale={0.98} rippleColor={theme.ripple} style={styles.row}>
-      <CardFigure card={card} kind={kind} size={44} />
-      <View style={styles.flex}>
-        <Text variant="titleMedium">{card.name}</Text>
-        {first ? <NoteText text={first.text} cards={cards.cards} variant="bodyMedium" color={theme.onSurfaceVariant} lines={2} /> : null}
-      </View>
-    </PressableScale>
-  )
-}
-
-function Tiles({ kind, inside, cards, actions, onOpen }: { kind: CardKind; inside: Card[]; cards: BookCards; actions: ReactNode; onOpen: (card: string) => void }) {
-  const theme = useTheme()
-  return (
-    <View style={styles.group}>
-      <View style={styles.header}>
+  if (inside.length === 0) {
+    return (
+      <View style={[styles.empty, { backgroundColor: theme.surfaceContainerLow }]}>
+        <KindFigure kind={kind} size={36} />
         <Text variant="titleMedium" accessibilityRole="header" style={styles.flex}>
           {kind.name}
         </Text>
         {actions}
       </View>
-      <View style={styles.tiles}>
-        {inside.map((card) => {
-          const first = notesOf(cards, card.id)[0]
-          return (
-            <PressableScale
-              key={card.id}
-              accessibilityRole="button"
-              accessibilityHint="Abre la ficha"
-              onPress={() => onOpen(card.id)}
-              rippleColor={theme.ripple}
-              style={[styles.tile, { backgroundColor: card.color ? tileColor(card.color, theme) : theme.surfaceContainerLow }]}
-            >
-              <CardFigure card={card} kind={kind} size={36} />
-              <View>
-                <Text variant="titleLarge" numberOfLines={2}>
-                  {card.name}
-                </Text>
-                {first ? (
-                  // On its own colour a mention would not always read: it stays as the text.
-                  <Text variant="bodyMedium" numberOfLines={2}>
-                    {first.text}
-                  </Text>
-                ) : null}
-              </View>
-            </PressableScale>
-          )
-        })}
+    )
+  }
+  return (
+    <Section title={kind.name} count={inside.length} trailing={actions}>
+      <View style={kind.tiles ? styles.tiles : styles.rows}>
+        {inside.map((card) =>
+          kind.tiles ? (
+            <CardTile key={card.id} card={card} kind={kind} cards={cards} onOpen={onOpen} />
+          ) : (
+            <CardRow key={card.id} card={card} kind={kind} cards={cards} onOpen={onOpen} />
+          ),
+        )}
       </View>
-    </View>
+    </Section>
+  )
+}
+
+type CardProps = { card: Card; kind: CardKind; cards: BookCards; onOpen: (card: string) => void }
+
+/** Characters of the first note that a card shows: about two lines. */
+const PREVIEW = 70
+
+function CardRow({ card, kind, cards, onOpen }: CardProps) {
+  const theme = useTheme()
+  const first = notesOf(cards, card.id)[0]
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityHint="Abre la ficha"
+      onPress={() => onOpen(card.id)}
+      pressedScale={0.98}
+      rippleColor={theme.ripple}
+      style={[styles.row, { backgroundColor: theme.surfaceContainerLowest }]}
+    >
+      <CardFigure card={card} kind={kind} size={44} />
+      <View style={styles.flex}>
+        <Text variant="titleMedium">{card.name}</Text>
+        {first ? <NoteText text={first.text} cards={cards.cards} variant="bodyMedium" color={theme.onSurfaceVariant} limit={PREVIEW} /> : null}
+      </View>
+      <Icon name="chevron_right" />
+    </PressableScale>
+  )
+}
+
+function CardTile({ card, kind, cards, onOpen }: CardProps) {
+  const theme = useTheme()
+  const first = notesOf(cards, card.id)[0]
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityHint="Abre la ficha"
+      onPress={() => onOpen(card.id)}
+      rippleColor={theme.ripple}
+      style={[styles.tile, { backgroundColor: card.color ? tileColor(card.color, theme) : theme.surfaceContainerLowest }]}
+    >
+      <CardFigure card={card} kind={kind} size={36} />
+      <View>
+        <Text variant="titleLarge" numberOfLines={2}>
+          {card.name}
+        </Text>
+        {first ? (
+          // On its own colour a chip would be one colour too many: a mention stays as the text.
+          <Text variant="bodyMedium" numberOfLines={2}>
+            {first.text}
+          </Text>
+        ) : null}
+      </View>
+    </PressableScale>
   )
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { gap: spacing.lg, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl },
-  group: { gap: spacing.xs },
-  // As in a Section, so that the names and the buttons line up.
-  header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg },
+  content: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl },
   actions: { flexDirection: 'row', alignItems: 'center' },
-  newKind: { alignSelf: 'center' },
+  add: { paddingHorizontal: spacing.md },
+  // As tall as the header of a full one, so that a kind does not jump with its first card.
+  empty: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, borderRadius: radius.card },
+  newKind: { alignSelf: 'center', marginTop: spacing.xs },
+  rows: { gap: spacing.sm },
+  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Two to a row; an odd last one takes the whole row.
-  tile: { flexGrow: 1, flexBasis: '45%', minHeight: 116, justifyContent: 'space-between', gap: spacing.md, padding: spacing.lg, borderRadius: radius.card, overflow: 'hidden' },
-  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, overflow: 'hidden' },
+  tile: { flexGrow: 1, flexBasis: '45%', minHeight: 116, justifyContent: 'space-between', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
 })
