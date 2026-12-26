@@ -21,9 +21,9 @@ const DURATION_MS = 4000
 /** Undo needs time to read the message, decide and reach the button. */
 const ACTION_DURATION_MS = 10000
 const BOTTOM_GAP = spacing.lg
-/** Clears an 80dp bottom bar: the tabs (also on the pages of a book, a series or a collection), the scanner's hint or the confirm button of a selection. */
+/** Clears an 80dp bottom bar: the tabs (also on the pages of a series or a collection), the save bar of a card, the scanner's hint or the confirm button of a selection. */
 const RAISED_BOTTOM_GAP = 80 + spacing.sm
-const RAISED_ROUTES = ['(tabs)', 'book', 'scan', 'mark-read', 'series', 'collection', 'collections', 'quotes', 'what-next', 'cards', 'card']
+const RAISED_ROUTES = ['(tabs)', 'scan', 'mark-read', 'series', 'collection', 'collections', 'quotes', 'what-next', 'card']
 
 /** M3 snackbar: inverse surface, one optional action, auto-dismiss. */
 export function SnackbarProvider({ children }: { children: ReactNode }) {

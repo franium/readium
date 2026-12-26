@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardMapView } from '@/library/CardMapView'
 import { NoteList, NoteText } from '@/library/CardNotes'
 import { isDefaultKind, kindOf, kindsFor, NO_CARDS, notesOf, type BookCards, type Card, type CardKind, type CardNote } from '@/library/cards'
@@ -13,7 +14,6 @@ import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
-import { PageNavigationBar } from '@/ui/NavigationBar'
 import { tileColor } from '@/ui/palette'
 import { PressableScale } from '@/ui/PressableScale'
 import { Section } from '@/ui/Section'
@@ -28,6 +28,7 @@ export default function CardsScreen() {
   const { id, view: asked, card: start } = useLocalSearchParams<{ id: string; view?: string; card?: string }>()
   const router = useRouter()
   const theme = useTheme()
+  const insets = useSafeAreaInsets()
   const book = useBook(id)
   const scrollY = useSharedValue(0)
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -79,7 +80,7 @@ export default function CardsScreen() {
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
         >
           {kinds.map((kind) => {
             const inside = cards.cards.filter((card) => kindOf(cards, card).id === kind.id)
@@ -93,7 +94,6 @@ export default function CardsScreen() {
           <Button label="Nuevo tipo" variant="tonal" icon="add" onPress={() => setShaping('new')} style={styles.newKind} />
         </Animated.ScrollView>
       )}
-      <PageNavigationBar active="library" />
       {book && adding ? <CardSheet book={book} kind={adding} onClose={() => setAdding(null)} /> : null}
       {book && shaping ? <KindSheet book={book} kind={shaping === 'new' ? undefined : shaping} onClose={() => setShaping(null)} /> : null}
       {book && writing ? <CardNoteSheet book={book} note={writing === 'new' ? undefined : writing} onClose={() => setWriting(null)} /> : null}
@@ -194,7 +194,7 @@ function CardTile({ card, kind, cards, onOpen }: CardProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  content: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm },
   actions: { flexDirection: 'row', alignItems: 'center' },
   add: { paddingHorizontal: spacing.md },
   // As tall as the header of a full one, so that a kind does not jump with its first card.

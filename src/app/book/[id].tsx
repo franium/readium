@@ -36,7 +36,6 @@ import { Icon, type IconName } from '@/ui/Icon'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
-import { PageNavigationBar } from '@/ui/NavigationBar'
 import { PressableScale } from '@/ui/PressableScale'
 import { RatingInput } from '@/ui/RatingInput'
 import { Section } from '@/ui/Section'
@@ -115,7 +114,6 @@ export default function BookScreen() {
           <EmptyState icon="menu_book" title="Libro no encontrado" body="Puede que lo hayas eliminado de tu biblioteca." />
         </View>
         {topBar()}
-        <PageNavigationBar active="library" />
       </View>
     )
   }
@@ -175,7 +173,7 @@ export default function BookScreen() {
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
       >
         <BookHero info={info} scrollY={scrollY} />
         <Appear entering={enterUp(120)} style={styles.heroText}>
@@ -317,7 +315,6 @@ export default function BookScreen() {
         ) : null,
         title,
       )}
-      <PageNavigationBar active="library" />
       {askingWhen ? <FinishedWhen onChoose={finishedIn} onDismiss={() => setAskingWhen(false)} /> : null}
     </View>
   )
@@ -399,7 +396,6 @@ function Description({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingBottom: spacing.xxl },
   notes: { minHeight: 112, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
   topBar: {
     position: 'absolute',

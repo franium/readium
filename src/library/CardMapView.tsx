@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg'
 import { Button } from '@/ui/Button'
 import { IconButton } from '@/ui/IconButton'
@@ -30,6 +31,7 @@ const LABELLED_LINKS = 6
 /** The cards around their book, joined to their kind and to those their notes mention. Drag it, or pinch it. */
 export function CardMapView({ book, start, onOpen }: { book: Book; /** The card to open on. */ start?: string; onOpen: (card: string) => void }) {
   const theme = useTheme()
+  const insets = useSafeAreaInsets()
   const reduceMotion = useReducedMotion()
   const cards = book.cards ?? NO_CARDS
   const map = useMemo(() => cardMap(cards), [cards])
@@ -93,7 +95,7 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
   const quote = chosen ? (notesOf(cards, chosen.card.id)[0] ?? links.find(({ to }) => to === selected)?.notes[0]) : undefined
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.surfaceContainerLow }]} onLayout={(event) => setFrame(event.nativeEvent.layout)}>
+    <View style={[styles.root, { backgroundColor: theme.surfaceContainerLow, marginBottom: insets.bottom + spacing.lg }]} onLayout={(event) => setFrame(event.nativeEvent.layout)}>
       <Animated.View pointerEvents="none" style={[styles.paper, paper]}>
         <Svg width="100%" height="100%">
           <Defs>
@@ -218,7 +220,7 @@ const REASON_HEIGHT = 22
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  root: { flex: 1, overflow: 'hidden', borderRadius: radius.card, marginHorizontal: spacing.lg, marginBottom: spacing.lg },
+  root: { flex: 1, overflow: 'hidden', borderRadius: radius.card, marginHorizontal: spacing.lg },
   paper: { position: 'absolute', top: -GRID, right: -GRID, bottom: -GRID, left: -GRID },
   window: { flex: 1 },
   canvas: { position: 'absolute' },
