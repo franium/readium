@@ -12,7 +12,7 @@ function ReadingWidget(data: WidgetData, environment: WidgetEnvironment) {
   'widget'
   const own =
     environment.colorScheme === 'dark'
-      ? { surface: '#1B1C19', text: '#E4E2DD', muted: '#C2C8C2', bar: '#B0CDBD', track: '#353531', button: '#233D31', onButton: '#B0CDBD', accent: '#FFB59C' }
+      ? { surface: '#1B1C19', text: '#E4E2DD', muted: '#C2C8C2', bar: '#B0CDBD', track: '#353531', button: '#233D31', onButton: '#B0CDBD', accent: '#E8906C' }
       : { surface: '#F4F0E7', text: '#292B27', muted: '#5A5A52', bar: '#0D271C', track: '#E0D9CA', button: '#EFE2CD', onButton: '#3B2A17', accent: '#A23E18' }
 
   // White text on a deep tone of the cover, day and night (src/widgets/tint.ts).
