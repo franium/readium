@@ -22,8 +22,8 @@ export function useGridColumns(): { columns: number; coverWidth: number } {
 type GridItemProps = {
   book: Book
   width: number
-  /** Title, in up to two lines, and author under the cover. */
-  byline?: boolean
+  /** Title, in up to two lines, and author under the cover; or the title alone. */
+  byline?: boolean | 'title'
   onLongPress?: () => void
   /** Set while several books are being chosen: the cover ticks itself instead of opening the book. */
   checked?: boolean
@@ -38,7 +38,7 @@ export function GridItem({ book, width, byline = false, onLongPress, checked, on
     <PressableScale
       accessibilityRole={choosing ? 'checkbox' : 'button'}
       accessibilityState={choosing ? { checked } : undefined}
-      accessibilityLabel={[book.title, byline ? authorsLine(book.authors) : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[book.title, byline === true ? authorsLine(book.authors) : null].filter(Boolean).join(', ')}
       onPress={choosing ? onToggle : () => open(book)}
       onLongPress={onLongPress}
       style={[styles.item, { width }]}
@@ -57,9 +57,11 @@ export function GridItem({ book, width, byline = false, onLongPress, checked, on
           <Text variant="labelLarge" numberOfLines={2}>
             {titleInSeries(book.title, book.series)}
           </Text>
-          <Text variant="bodySmall" color={theme.onSurfaceVariant} numberOfLines={1}>
-            {authorsLine(book.authors)}
-          </Text>
+          {byline === true ? (
+            <Text variant="bodySmall" color={theme.onSurfaceVariant} numberOfLines={1}>
+              {authorsLine(book.authors)}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </PressableScale>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { moveToShelf, newBook, setCurrentPage, setStartedAt, type Book, type Shelf } from './book.ts'
-import { dayKey, monthLead, monthSummary, readingMonth, readingWeek, streakCheer } from './month.ts'
+import { dayKey, monthFigures, monthSummary, readingMonth, readingWeek, streakCheer } from './month.ts'
 
 const at = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime()
 const book = (id: string, shelf: Shelf, extra: Partial<Book> = {}): Book => ({
@@ -51,7 +51,6 @@ describe('monthSummary', () => {
     const summary = monthSummary([book('a', 'read', { finishedAt: at(2026, 12, 15), startedAt: at(2026, 12, 10), pastReads })], now)
     assert.equal(summary.finished, 2)
     assert.equal(summary.pages, 200)
-    assert.equal(summary.started, 2)
   })
   it('leaves out readings dated only by year', () => {
     const january = at(2026, 1, 20)
@@ -64,20 +63,6 @@ describe('monthSummary', () => {
       january,
     )
     assert.equal(summary.finished, 0)
-  })
-  it('counts the books started and the ones of the month before, across the year', () => {
-    const january = at(2027, 1, 5)
-    const summary = monthSummary(
-      [
-        book('a', 'reading', { startedAt: at(2027, 1, 2) }),
-        book('b', 'dropped', { startedAt: at(2027, 1, 3) }),
-        book('c', 'read', { startedAt: at(2026, 12, 1), finishedAt: at(2026, 12, 30) }),
-      ],
-      january,
-    )
-    assert.equal(summary.started, 2)
-    assert.equal(summary.finished, 0)
-    assert.deepEqual([summary.previousMonth, summary.previous], ['diciembre', 1])
   })
   it('adds the pages of books still being read: those noted this month, or all of one started in it', () => {
     const noted = setCurrentPage(
@@ -95,17 +80,11 @@ describe('monthSummary', () => {
   })
 })
 
-describe('monthLead', () => {
-  const lead = (finished: number, started: number, pages: number) => monthLead({ finished, started, pages }).replaceAll('\u00a0', ' ')
-  it('leads to the page count when there are pages', () => {
-    assert.equal(lead(0, 1, 202), 'Has empezado 1 libro este mes y sumas')
-    assert.equal(lead(4, 0, 894), 'Has terminado 4 libros este mes y sumas')
-    assert.equal(lead(4, 3, 894), 'Has terminado 4 libros y empezado 3 este mes, y sumas')
-    assert.equal(lead(0, 0, 20), 'Este mes sumas')
-  })
-  it('is a whole sentence without pages', () => {
-    assert.equal(lead(0, 2, 0), 'Has empezado 2 libros este mes.')
-    assert.equal(lead(0, 0, 0), 'Todavía no has terminado ningún libro este mes.')
+describe('monthFigures', () => {
+  it('counts the finished books, those being read and the pages', () => {
+    assert.deepEqual(monthFigures({ finished: 1, pages: 484 }, 2), { books: '1\u00a0terminado · 2\u00a0activos', pages: '484 págs.' })
+    assert.deepEqual(monthFigures({ finished: 3, pages: 12894 }, 1), { books: '3\u00a0terminados · 1\u00a0activo', pages: '12.894 págs.' })
+    assert.deepEqual(monthFigures({ finished: 0, pages: 0 }, 0), { books: '0\u00a0terminados · 0\u00a0activos', pages: '0 págs.' })
   })
 })
 

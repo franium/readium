@@ -18,7 +18,7 @@ type Props = {
   onOpenMonth?: () => void
 }
 
-/** The week, a circle a day: tap one to mark it as read, hold one to see the month. Today stands out until it is marked; days to come wait, filled in softly. */
+/** The week, a circle a day: tap one to mark it as read, hold one to see the month. Today wears the primary colour, filled once it is marked; days to come wait, filled in softly. */
 export function WeekStrip({ days, onToggle, onOpenMonth }: Props) {
   const theme = useTheme()
   const today = days.find((day) => day.when === 'today')
@@ -47,25 +47,25 @@ export function WeekStrip({ days, onToggle, onOpenMonth }: Props) {
               pressedScale={0.9}
               style={styles.day}
             >
-              <Text variant="labelMedium" color={isToday ? theme.onSurface : theme.onSurfaceVariant} emphasized={isToday}>
+              <Text variant="labelMedium" color={isToday ? theme.primary : theme.onSurfaceVariant} emphasized={isToday}>
                 {LETTERS[index]}
               </Text>
               <View
                 style={[
                   styles.circle,
-                  day.read
-                    ? { backgroundColor: theme.primaryContainer, borderColor: theme.primaryContainer }
-                    : isToday
-                      ? { backgroundColor: theme.primary, borderColor: theme.primary }
+                  isToday
+                    ? { backgroundColor: day.read ? theme.primary : undefined, borderColor: theme.primary }
+                    : day.read
+                      ? { backgroundColor: theme.primaryContainer, borderColor: theme.primaryContainer }
                       : future
                         ? { backgroundColor: theme.surfaceContainerHigh, borderColor: theme.surfaceContainerHigh }
                         : { borderColor: theme.outline },
                 ]}
               >
                 {day.read ? (
-                  <Icon name="check" size={18} color={theme.onPrimaryContainer} />
+                  <Icon name="check" size={18} color={isToday ? theme.onPrimary : theme.onPrimaryContainer} />
                 ) : isToday ? (
-                  <Icon name="menu_book" size={18} color={theme.onPrimary} />
+                  <Icon name="menu_book" size={18} color={theme.primary} />
                 ) : null}
               </View>
             </PressableScale>

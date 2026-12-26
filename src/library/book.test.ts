@@ -211,28 +211,29 @@ describe('homeSummary, the waiting list', () => {
 
 describe('homeGreeting', () => {
   const at = (hour: number) => new Date(2026, 11, 17, hour).getTime()
-  const line = (books: Book[], hour = 16) => homeGreeting(homeSummary(books, at(hour)), at(hour))
+  const greeting = (books: Book[], hour = 16) => homeGreeting(homeSummary(books, at(hour)), at(hour))
+  const line = (books: Book[]) => greeting(books).line
 
   it('greets by the time of day', () => {
-    const hello = (hour: number) => line([], hour).split('.')[0]
+    const hello = (hour: number) => greeting([], hour).hello
     assert.deepEqual([5, 6, 13, 14, 20, 21].map(hello), [
-      'Buenas noches',
-      'Buenos días',
-      'Buenos días',
-      'Buenas tardes',
-      'Buenas tardes',
-      'Buenas noches',
+      'Buenas noches.',
+      'Buenos días.',
+      'Buenos días.',
+      'Buenas tardes.',
+      'Buenas tardes.',
+      'Buenas noches.',
     ])
   })
 
   it('tells how many pages are left', () => {
     const reading = (currentPage: number | null, pageCount: number | null = 211) =>
       line([book('La carretera', 'reading', { currentPage, pageCount })])
-    assert.equal(reading(150), 'Buenas tardes.\nTe quedan 61 páginas.')
-    assert.equal(reading(210), 'Buenas tardes.\nTe queda 1 página.')
-    assert.equal(reading(211), 'Buenas tardes.\nHas llegado a la última página.')
-    assert.equal(reading(null), 'Buenas tardes.\nTu lectura te espera.')
-    assert.equal(reading(40, null), 'Buenas tardes.\nTu lectura te espera.')
+    assert.equal(reading(150), 'Te quedan 61 páginas de tu lectura actual.')
+    assert.equal(reading(210), 'Te queda 1 página de tu lectura actual.')
+    assert.equal(reading(211), 'Has llegado a la última página de tu lectura actual.')
+    assert.equal(reading(null), 'Tu lectura te espera.')
+    assert.equal(reading(40, null), 'Tu lectura te espera.')
   })
 
   it('names the book when several are being read', () => {
@@ -240,12 +241,12 @@ describe('homeGreeting', () => {
       book('Dune', 'reading', { startedAt: 2, currentPage: 100, pageCount: 600 }),
       book('Emma', 'reading', { startedAt: 1 }),
     ]
-    assert.equal(line(books), 'Buenas tardes.\nTe quedan 500 páginas de Dune.')
+    assert.equal(line(books), 'Te quedan 500 páginas de Dune.')
   })
 
   it('invites to start a book when none is being read', () => {
-    assert.equal(line([book('w', 'want')]), 'Buenas tardes.\n¿Empezamos un libro?')
-    assert.equal(line([book('r', 'read')]), 'Buenas tardes.\n¿Qué leemos ahora?')
+    assert.equal(line([book('w', 'want')]), '¿Empezamos un libro?')
+    assert.equal(line([book('r', 'read')]), '¿Qué leemos ahora?')
   })
 })
 

@@ -6,7 +6,7 @@ import { searchClient } from '@/search/useBookSearch'
 import { IconButton } from '@/ui/IconButton'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
-import { spacing, useTheme } from '@/ui/theme'
+import { radius, spacing, useTheme } from '@/ui/theme'
 import { findDuplicate, type Book, type BookInfo } from './book'
 import { BookRow } from './BookRow'
 import { useSettings } from './LibraryProvider'
@@ -24,9 +24,9 @@ const answerKey = ({ key, position }: SeriesProgress) => `series:next:${key}:${p
 
 /**
  * The books that follow the sagas read lately: from the library, or else looked up once and
- * remembered on the phone.
+ * remembered on the phone. `children` gets null when there is none.
  */
-export function NextInSeries({ books, now, children }: { books: Book[]; now: number; children: (rows: ReactNode) => ReactNode }) {
+export function NextInSeries({ books, now, children }: { books: Book[]; now: number; children: (rows: ReactNode | null) => ReactNode }) {
   const theme = useTheme()
   const settings = useSettings()
   const showSnackbar = useSnackbar()
@@ -75,42 +75,45 @@ export function NextInSeries({ books, now, children }: { books: Book[]; now: num
     for (const { book, saved } of suggestions) if (!saved) searchClient.remember(book)
   })
 
-  if (suggestions.length === 0) return null
+  if (suggestions.length === 0) return children(null)
   return children(
     <View style={styles.rows}>
       {suggestions.map(({ series, book }) => (
-        <BookRow
-          key={series.id}
-          book={book}
-          meta={
-            <Text variant="labelLarge" color={theme.primary} numberOfLines={2}>
-              {`Sigue a ${series.after}`}
-            </Text>
-          }
-          trailing={
-            <IconButton
-              icon="close"
-              accessibilityLabel={`No sugerir ${book.title}`}
-              onPress={() => {
-                settings.setText(hiddenKey(series), '1')
-                refresh((n) => n + 1)
-                showSnackbar('No te lo volveremos a sugerir', {
-                  label: 'Deshacer',
-                  onPress: () => {
-                    settings.clear(hiddenKey(series))
-                    refresh((n) => n + 1)
-                  },
-                })
-              }}
-            />
-          }
-        />
+        <View key={series.id} style={[styles.card, { backgroundColor: theme.surfaceContainerLow }]}>
+          <BookRow
+            book={book}
+            titleLines={3}
+            meta={
+              <Text variant="labelLarge" color={theme.primary} numberOfLines={2}>
+                {`Sigue a ${series.after}`}
+              </Text>
+            }
+            trailing={
+              <IconButton
+                icon="close"
+                accessibilityLabel={`No sugerir ${book.title}`}
+                onPress={() => {
+                  settings.setText(hiddenKey(series), '1')
+                  refresh((n) => n + 1)
+                  showSnackbar('No te lo volveremos a sugerir', {
+                    label: 'Deshacer',
+                    onPress: () => {
+                      settings.clear(hiddenKey(series))
+                      refresh((n) => n + 1)
+                    },
+                  })
+                }}
+              />
+            }
+          />
+        </View>
       ))}
     </View>,
   )
 }
 
 const styles = StyleSheet.create({
-  // The rows bring their own side padding.
-  rows: { marginHorizontal: -spacing.gutter },
+  rows: { gap: spacing.sm },
+  // The rows bring their own padding.
+  card: { borderRadius: radius.card, paddingVertical: spacing.xs, overflow: 'hidden' },
 })

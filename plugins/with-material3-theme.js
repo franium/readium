@@ -28,7 +28,7 @@ const COLORS = {
 const CLOCK_COLORS = {
   ...COLORS,
   colorPrimaryContainer: ['clock_primary_container', '#DCE6DC', '#233D31'],
-  colorOnPrimaryContainer: ['clock_on_primary_container', '#14291F', '#E4E2DD'],
+  colorOnPrimaryContainer: ['clock_on_primary_container', '#14291F', '#D5EADD'],
   colorSurface: ['clock_surface', '#FBF9F4', '#131411'],
   colorOnBackground: ['clock_on_background', '#292B27', '#E4E2DD'],
   colorSurfaceContainerHighest: ['clock_dial', '#E0D9CA', '#353531'],

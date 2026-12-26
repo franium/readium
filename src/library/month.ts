@@ -1,5 +1,4 @@
 import { type Book, type PageNote, type PastRead } from './book.ts'
-import { bookCount } from './group.ts'
 
 export type MonthSummary = {
   /** "diciembre" */
@@ -8,10 +7,6 @@ export type MonthSummary = {
   finished: number
   /** Pages read this month, as far as they are known: of those readings, and of the books still open. */
   pages: number
-  started: number
-  previousMonth: string
-  /** Readings finished the month before. */
-  previous: number
 }
 
 const MONTH_NAME = new Intl.DateTimeFormat('es-ES', { month: 'long' })
@@ -51,7 +46,6 @@ export function monthSummary(books: readonly Book[], now: number): MonthSummary 
   const today = new Date(now)
   const start = new Date(today.getFullYear(), today.getMonth(), 1).getTime()
   const end = new Date(today.getFullYear(), today.getMonth() + 1, 1).getTime()
-  const previousStart = new Date(today.getFullYear(), today.getMonth() - 1, 1).getTime()
 
   const finishes = books.flatMap((book) =>
     readings(book).flatMap((r) => (r.finishedAt !== null && !r.finishedYearOnly ? [{ book, date: r.finishedAt }] : [])),
@@ -63,22 +57,18 @@ export function monthSummary(books: readonly Book[], now: number): MonthSummary 
     pages:
       finished.reduce((sum, { book, date }) => sum + Math.max(0, (book.pageCount ?? 0) - notedBefore(book, date, start)), 0) +
       books.reduce((sum, book) => sum + openPages(book, start, end), 0),
-    started: books.flatMap(readings).filter((r) => r.startedAt !== null && r.startedAt >= start && r.startedAt < end).length,
-    previousMonth: MONTH_NAME.format(previousStart),
-    previous: finishes.filter(({ date }) => date >= previousStart && date < start).length,
   }
 }
 
-/** The month in a sentence, up to its page count; whoever shows it adds "894 páginas leídas." when there are pages. */
-export function monthLead({ finished, started, pages }: Pick<MonthSummary, 'finished' | 'started' | 'pages'>): string {
-  if (finished === 0 && started === 0) return pages > 0 ? 'Este mes sumas' : 'Todavía no has terminado ningún libro este mes.'
-  const both = finished > 0 && started > 0
-  const done = both
-    ? `Has terminado ${bookCount(finished)} y empezado ${started} este mes`
-    : finished > 0
-      ? `Has terminado ${bookCount(finished)} este mes`
-      : `Has empezado ${bookCount(started)} este mes`
-  return pages > 0 ? `${done}${both ? ',' : ''} y sumas` : `${done}.`
+const NUMBER = new Intl.NumberFormat('es-ES', { useGrouping: true })
+
+/** The month in two figures: "1 terminado · 2 activos" and "484 págs.". `active` are the books being read now. */
+export function monthFigures({ finished, pages }: Pick<MonthSummary, 'finished' | 'pages'>, active: number): { books: string; pages: string } {
+  return {
+    // A narrow phone breaks the line between the figures, never inside one.
+    books: `${finished}\u00a0${finished === 1 ? 'terminado' : 'terminados'} · ${active}\u00a0${active === 1 ? 'activo' : 'activos'}`,
+    pages: `${NUMBER.format(pages)} ${pages === 1 ? 'pág.' : 'págs.'}`,
+  }
 }
 
 export type ReadingWeek = {

@@ -11,6 +11,8 @@ type Props = {
   onPress: () => void
   variant?: Variant
   icon?: IconName
+  /** After the label: an arrow, for a button that leads to another page. */
+  trailingIcon?: IconName
   /** `small` is 40dp tall, with the touch target still at 48. */
   size?: 'small' | 'medium' | 'large'
   style?: StyleProp<ViewStyle>
@@ -21,7 +23,7 @@ type Props = {
 }
 
 /** M3 Expressive button: full-pill shape, 48dp minimum target, squares while pressed. */
-export function Button({ label, onPress, variant = 'filled', icon, size = 'medium', style, accessibilityLabel, accessibilityHint, disabled }: Props) {
+export function Button({ label, onPress, variant = 'filled', icon, trailingIcon, size = 'medium', style, accessibilityLabel, accessibilityHint, disabled }: Props) {
   const theme = useTheme()
   const palette = {
     filled: { bg: theme.primary, fg: theme.onPrimary, border: 'transparent', ripple: theme.rippleOnColor },
@@ -59,6 +61,7 @@ export function Button({ label, onPress, variant = 'filled', icon, size = 'mediu
         <Text variant={large ? 'titleMedium' : 'labelLarge'} color={palette.fg} style={styles.label}>
           {label}
         </Text>
+        {trailingIcon ? <Icon name={trailingIcon} size={large ? 24 : 20} color={palette.fg} /> : null}
       </View>
     </PressableScale>
   )

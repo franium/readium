@@ -387,17 +387,17 @@ export function homeSummary(books: readonly Book[], now: number): HomeSummary {
   }
 }
 
-/** What opens Inicio, in two lines: a greeting for the hour, and where the reader is. */
-export function homeGreeting({ reading, next }: Pick<HomeSummary, 'reading' | 'next'>, now: number): string {
+/** What opens Inicio: a greeting for the hour, and a line on where the reader is. */
+export function homeGreeting({ reading, next }: Pick<HomeSummary, 'reading' | 'next'>, now: number): { hello: string; line: string } {
   const hour = new Date(now).getHours()
-  const hello = hour >= 6 && hour < 14 ? 'Buenos días' : hour >= 14 && hour < 21 ? 'Buenas tardes' : 'Buenas noches'
+  const hello = hour >= 6 && hour < 14 ? 'Buenos días.' : hour >= 14 && hour < 21 ? 'Buenas tardes.' : 'Buenas noches.'
   const current = reading[0]
-  if (!current) return `${hello}.\n${next ? '¿Empezamos un libro?' : '¿Qué leemos ahora?'}`
-  if (current.currentPage === null || !current.pageCount) return `${hello}.\nTu lectura te espera.`
+  if (!current) return { hello, line: next ? '¿Empezamos un libro?' : '¿Qué leemos ahora?' }
+  if (current.currentPage === null || !current.pageCount) return { hello, line: 'Tu lectura te espera.' }
   const left = current.pageCount - current.currentPage
-  const of = reading.length > 1 ? ` de ${current.title}` : ''
-  if (left <= 0) return `${hello}.\nHas llegado a la última página${of}.`
-  return `${hello}.\n${left === 1 ? 'Te queda 1 página' : `Te quedan ${left} páginas`}${of}.`
+  const of = reading.length > 1 ? `de ${current.title}` : 'de tu lectura actual'
+  if (left <= 0) return { hello, line: `Has llegado a la última página ${of}.` }
+  return { hello, line: `${left === 1 ? 'Te queda 1 página' : `Te quedan ${left} páginas`} ${of}.` }
 }
 
 /** Text for comparing: no case, accents or punctuation. */

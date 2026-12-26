@@ -1,16 +1,17 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, type Book, type Shelf } from '@/library/book'
+import { GridItem, useGridColumns } from '@/library/BookGrid'
 import { useFinishBook } from '@/library/FinishCelebration'
 import { GoalDialog } from '@/library/GoalDialog'
 import { useBackupTimes, useBooks, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
 import { NextInSeries } from '@/library/NextInSeries'
 import { SagaNewsCard } from '@/library/SagaNews'
-import { dayKey, monthLead, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
+import { dayKey, monthFigures, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
 import { forecastLine } from '@/library/pace'
-import { BookProgress, PageSheet } from '@/library/PageProgress'
+import { LeadingProgress, PageSheet, SharePill } from '@/library/PageProgress'
 import { SessionTime, useReadingClock } from '@/library/ReadingClock'
 import { ReadingCalendar } from '@/library/ReadingCalendar'
 import { WeekStrip } from '@/library/WeekStrip'
@@ -20,6 +21,7 @@ import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
 import { useOpenBook } from '@/ui/cover-flight'
 import { EmptyState } from '@/ui/EmptyState'
+import { Icon } from '@/ui/Icon'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
@@ -38,6 +40,7 @@ function plural(count: number, one: string, many: string): string {
 
 export default function HomeScreen() {
   const router = useRouter()
+  const theme = useTheme()
   const books = useBooks()
   const now = useNow()
   const summary = useMemo(() => homeSummary(books, now), [books, now])
@@ -68,13 +71,24 @@ export default function HomeScreen() {
 
   const current = summary.reading[0]
   const year = new Date(now).getFullYear()
+  const { hello, line } = homeGreeting(summary, now)
+  const whatNext =
+    summary.wantCount > 0 ? (
+      <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
+    ) : null
 
   return (
     <Screen title={<Wordmark />} trailing={search}>
       <HomeScroll>
-        <Text variant="headlineSmall">
-          {homeGreeting(summary, now)}
-        </Text>
+        <View>
+          <Text variant="headlineMedium" accessibilityRole="header">
+            {hello}
+          </Text>
+          {/* In the face with tabular figures. */}
+          <Text variant="figure" color={theme.onSurfaceVariant}>
+            {line}
+          </Text>
+        </View>
 
         {/* A single book carries its title inside the card. */}
         {current && summary.reading.length === 1 ? (
@@ -93,18 +107,23 @@ export default function HomeScreen() {
         ) : null}
 
         <Appear entering={enterUp(80)}>
-          <MonthCard summary={month} now={now} />
+          <MonthCard summary={month} active={summary.reading.length} now={now} />
         </Appear>
 
         <SagaNewsCard now={now} />
 
         <NextInSeries books={books} now={now}>
-          {(rows) => <Section title="Sigue la serie">{rows}</Section>}
+          {(rows) =>
+            rows ? (
+              <Section title="Sigue la serie">
+                {rows}
+                {whatNext}
+              </Section>
+            ) : (
+              whatNext
+            )
+          }
         </NextInSeries>
-
-        {summary.wantCount > 0 ? (
-          <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
-        ) : null}
 
         <Appear entering={enterUp(120)}>
           <YearCard
@@ -117,7 +136,7 @@ export default function HomeScreen() {
           />
         </Appear>
 
-        {summary.lastRead.length > 0 ? <BookRowSection title="Últimos leídos" shelf="read" books={summary.lastRead} /> : null}
+        {summary.lastRead.length > 0 ? <LastRead books={summary.lastRead} /> : null}
 
         {/* Last: a housekeeping nudge must not push the reading summary down. */}
         <BackupReminder count={books.length} now={now} />
@@ -173,20 +192,19 @@ function SeeAll({ shelf }: { shelf: Shelf }) {
   )
 }
 
-/** A shelf's covers in a row that runs off the edge, with the whole shelf one tap away. */
-function BookRowSection({ title, shelf, books }: { title: string; shelf: Shelf; books: Book[] }) {
+/** Two rows of covers on a phone. */
+const LAST_READ_ROWS = 2
+
+/** The latest finished books, three to a row on a phone, with the whole shelf one tap away. */
+function LastRead({ books }: { books: Book[] }) {
+  const { columns, coverWidth } = useGridColumns()
   return (
-    <Section title={title} action={<SeeAll shelf={shelf} />}>
-      <FlatList
-        keyboardShouldPersistTaps="handled"
-        horizontal
-        data={books}
-        keyExtractor={(item) => item.id}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.carousel}
-        style={styles.bleed}
-        renderItem={({ item }) => <BookRowItem book={item} />}
-      />
+    <Section title="Últimos leídos" action={<SeeAll shelf="read" />}>
+      <View style={styles.grid}>
+        {books.slice(0, columns * LAST_READ_ROWS).map((book) => (
+          <GridItem key={book.id} book={book} width={coverWidth} byline="title" />
+        ))}
+      </View>
     </Section>
   )
 }
@@ -248,21 +266,7 @@ function CarouselCard({
   return <Animated.View style={[{ width }, styles.carouselCard, focus]}>{children}</Animated.View>
 }
 
-function BookRowItem({ book }: { book: Book }) {
-  const { coverRef, open } = useOpenBook()
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={book.title}
-      onPress={() => open(book)}
-      style={styles.carouselItem}
-    >
-      <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} fallbackUri={book.coverUrl} title={book.title} width={104} />
-    </PressableScale>
-  )
-}
-
-const FEATURE_COVER_WIDTH = 80
+const FEATURE_COVER_WIDTH = 104
 
 /** The one hero moment of Inicio: the book in your hands, or the one waiting next. */
 function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'next'; eyebrow?: string }) {
@@ -288,10 +292,15 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
       >
         <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} title={book.title} width={FEATURE_COVER_WIDTH} />
         <View style={styles.featureText}>
-          {eyebrow ? (
-            <Text variant="labelLarge" color={theme.onPrimaryContainer} style={styles.muted}>
-              {eyebrow}
-            </Text>
+          {mode === 'reading' ? (
+            <View style={styles.eyebrow}>
+              {eyebrow ? (
+                <Text variant="labelLarge" color={theme.onPrimaryContainer}>
+                  {eyebrow}
+                </Text>
+              ) : null}
+              <SharePill book={book} />
+            </View>
           ) : null}
           <Text variant="titleLarge" emphasized color={theme.onPrimaryContainer} numberOfLines={4}>
             {book.title}
@@ -299,7 +308,7 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
           <Text variant="bodyMedium" color={theme.onPrimaryContainer} numberOfLines={2} style={styles.muted}>
             {authorsLine(book.authors)}
           </Text>
-          {mode === 'reading' ? <BookProgress book={book} color={theme.onPrimaryContainer} trackColor={theme.inset} /> : null}
+          {mode === 'reading' ? <LeadingProgress book={book} color={theme.onPrimaryContainer} trackColor={theme.inset} /> : null}
           {forecast ? (
             <Text variant="bodySmall" color={theme.onPrimaryContainer} style={styles.muted}>
               {forecast}
@@ -354,13 +363,12 @@ function BackupReminder({ count, now }: { count: number; now: number }) {
   )
 }
 
-const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
-
-/** The week's streak and the month in a sentence. */
-function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
+/** The week and its streak, and the month in two figures. */
+function MonthCard({ summary, active, now }: { summary: MonthSummary; /** Books being read now. */ active: number; now: number }) {
   const [readDays, setDayRead] = useReadDays()
   const theme = useTheme()
-  const { month, pages, previousMonth, previous } = summary
+  const { month } = summary
+  const figures = monthFigures(summary, active)
   const { days, streak } = readingWeek(readDays, now)
   const [monthOpen, setMonthOpen] = useState(false)
   const toggleDay = (date: number, read: boolean) => setDayRead(dayKey(date), read)
@@ -374,14 +382,15 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
             Tu {month}
           </Text>
           {streak > 0 ? (
-            <Text variant="labelLarge" color={theme.accent}>
-              Racha de {plural(streak, 'día', 'días')}
-            </Text>
+            <View style={styles.streak}>
+              <Icon name="local_fire_department" size={20} color={theme.accent} />
+              <Text variant="labelLarge" color={theme.accent}>
+                Racha de {plural(streak, 'día', 'días')}
+              </Text>
+            </View>
           ) : null}
         </View>
-        <View style={styles.monthAction}>
-          <IconButton icon="calendar_month" accessibilityLabel="Ver el mes" onPress={() => setMonthOpen(true)} />
-        </View>
+        <IconButton icon="calendar_month" variant="tonal" accessibilityLabel="Ver el mes" onPress={() => setMonthOpen(true)} />
       </View>
       <WeekStrip days={days} onToggle={toggleDay} onOpenMonth={() => setMonthOpen(true)} />
       {monthOpen ? <ReadingCalendar readDays={readDays} now={now} onToggle={toggleDay} onDismiss={() => setMonthOpen(false)} /> : null}
@@ -392,19 +401,15 @@ function MonthCard({ summary, now }: { summary: MonthSummary; now: number }) {
           </Text>
         </Appear>
       ) : null}
-      <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
-        {monthLead(summary)}
-        {pages > 0 ? (
-          <>
-            {' '}
-            <Text variant="bodyLarge" emphasized color={theme.onSurface}>
-              {NUMBER_FORMAT.format(pages)}
-            </Text>
-            {pages === 1 ? ' página leída.' : ' páginas leídas.'}
-          </>
-        ) : null}
-        {previous > 0 ? ` En ${previousMonth} leíste ${previous}.` : null}
-      </Text>
+      <View style={[styles.figures, { borderTopColor: theme.outlineVariant }]}>
+        <Text variant="figure" style={styles.flex}>
+          {figures.books}
+        </Text>
+        <View style={[styles.divider, { backgroundColor: theme.outlineVariant }]} />
+        <Text variant="figure" accessibilityLabel={`${figures.pages.replace('págs.', 'páginas').replace('pág.', 'página')} este mes`}>
+          {figures.pages}
+        </Text>
+      </View>
     </View>
   )
 }
@@ -449,7 +454,7 @@ function YearCard({
           Tu {year}
         </Text>
         {goal !== null ? (
-          <IconButton icon="flag" accessibilityLabel={`Cambiar la meta de ${year}`} onPress={() => setEditing(true)} />
+          <IconButton icon="flag" variant="tonal" accessibilityLabel={`Cambiar la meta de ${year}`} onPress={() => setEditing(true)} />
         ) : null}
       </View>
       {goal !== null && status ? (
@@ -463,18 +468,24 @@ function YearCard({
             </Text>
           </View>
           <ProgressBar value={status.ratio} label={`Meta de ${year}: ${read} de ${goal}`} height={12} growIn />
-          <Text variant="labelLarge" color={theme.primary}>
-            {PACE_TEXT[status.pace](status.by)}
-          </Text>
+          <View style={styles.pace}>
+            <View style={[styles.pacePill, { backgroundColor: theme.secondaryContainer }]}>
+              <Text variant="labelLarge" color={theme.onSecondaryContainer}>
+                {PACE_TEXT[status.pace](status.by)}
+              </Text>
+            </View>
+            {average !== null ? (
+              <View style={styles.average} accessible accessibilityLabel={`Tu media es de ${decimal(average)} sobre 5`}>
+                <Text variant="figure">{decimal(average)}</Text>
+                <Icon name="star" size={18} filled color={theme.accent} />
+              </View>
+            ) : null}
+          </View>
         </View>
       ) : null}
-      {goal === null || average !== null || want === 0 ? (
+      {goal === null || want === 0 ? (
         <Text variant="bodyLarge" color={theme.onSurfaceVariant}>
-          {goal !== null ? (
-            average !== null ? (
-              <>Tu media es de {strong(`${decimal(average)} sobre 5`)}. </>
-            ) : null
-          ) : read === 0 ? (
+          {goal !== null ? null : read === 0 ? (
             <>Aún no has terminado ningún libro este año. </>
           ) : (
             <>
@@ -514,7 +525,7 @@ function YearCard({
         <Button
           label={`Ver tu ${year} en resumen`}
           variant="text"
-          icon="auto_stories"
+          trailingIcon="arrow_forward"
           onPress={() => router.push({ pathname: '/year/[year]', params: { year: String(year) } })}
           style={[styles.alignStart, styles.textAction]}
         />
@@ -542,24 +553,27 @@ const styles = StyleSheet.create({
   feature: { flexGrow: 1, justifyContent: 'space-between', borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.gutter },
   featureMain: { flexDirection: 'row', gap: spacing.lg },
   featureText: { flex: 1, gap: spacing.xs },
+  eyebrow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   muted: { opacity: 0.8 },
   featureActions: { flexDirection: 'row', gap: spacing.sm },
   featureAction: { flex: 1, paddingHorizontal: spacing.sm },
   month: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.lg },
-  // The calendar keeps the top right corner; title and streak share the rest, the streak wrapping below when short of room.
-  monthTop: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
-  monthHeader: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.md },
-  // The 48dp target reaches into the card's margin, so the glyph sits at the corner without pushing the title down.
-  monthAction: { marginTop: -spacing.sm, marginRight: -spacing.md, marginBottom: -spacing.md },
+  monthTop: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
+  monthHeader: { flex: 1 },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  figures: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, borderTopWidth: 1, paddingTop: spacing.lg },
+  divider: { width: 1, alignSelf: 'stretch' },
   year: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.sm },
-  yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginVertical: -spacing.sm },
+  yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },
+  pace: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingTop: spacing.xs },
+  pacePill: { flexShrink: 1, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: 6 },
+  average: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   goalFigure: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   reminder: { borderRadius: radius.card, padding: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
   reminderActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
   bleed: { marginHorizontal: -spacing.gutter },
-  carousel: { paddingHorizontal: spacing.gutter, gap: spacing.md },
-  carouselItem: { width: 104 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg },
   readingCarousel: { paddingHorizontal: spacing.gutter, gap: spacing.md },
   carouselCard: { height: '100%' },
 })

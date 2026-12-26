@@ -82,7 +82,7 @@ export const dark: ColorRoles = {
   primary: '#B0CDBD',
   onPrimary: '#1B352A',
   primaryContainer: '#233D31',
-  onPrimaryContainer: '#E4E2DD',
+  onPrimaryContainer: '#D5EADD',
   secondaryContainer: '#40331F',
   onSecondaryContainer: '#EBD9BC',
   tonal: '#2A2A27',

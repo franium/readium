@@ -22,15 +22,51 @@ type BookProgressProps = {
   compact?: boolean
 }
 
+/** How far along the book is, from 0 to 1; null when its length is not known. */
+const shareOf = (book: Book) => readingProgress(book) ?? (book.pageCount || (progressUnit(book) === 'time' && book.duration) ? 0 : null)
+const shareText = (share: number) => `${Math.round(share * 100)} %`
+
+/** The share of the book already read, in a sand pill; nothing when its length is not known. */
+export function SharePill({ book }: { book: Book }) {
+  const theme = useTheme()
+  const share = shareOf(book)
+  if (share === null) return null
+  return (
+    <View style={[styles.pill, { backgroundColor: theme.secondaryContainer }]}>
+      <Text variant="figure" color={theme.onSecondaryContainer}>
+        {shareText(share)}
+      </Text>
+    </View>
+  )
+}
+
+/** The thick bar of the leading card and the page under it, for where `SharePill` already tells the share. */
+export function LeadingProgress({ book, color, trackColor }: Omit<BookProgressProps, 'compact'>) {
+  const line = progressLine(book)
+  const share = shareOf(book)
+  if (line === null) return null
+  return (
+    <View style={styles.leading}>
+      {share !== null ? <ProgressBar value={share} label={progressUnit(book) === 'percent' ? line : `${line}, ${shareText(share)}`} trackColor={trackColor} height={12} stop={false} /> : null}
+      {/* An ebook's line is the share itself. */}
+      {progressUnit(book) === 'percent' ? null : (
+        <Text variant="bodyMedium" color={color}>
+          {line}
+        </Text>
+      )}
+    </View>
+  )
+}
+
 /** The page a book is on, its share of the book and the bar; nothing when neither is known. */
 export function BookProgress({ book, color, trackColor, compact = false }: BookProgressProps) {
   const line = progressLine(book, compact)
   if (line === null) return null
   const spoken = progressLine(book) ?? line
   const unit = progressUnit(book)
-  const progress = readingProgress(book) ?? (book.pageCount || (unit === 'time' && book.duration) ? 0 : null)
+  const progress = shareOf(book)
   // An ebook's line already is the share.
-  const share = progress === null || unit === 'percent' ? null : `${Math.round(progress * 100)} %`
+  const share = progress === null || unit === 'percent' ? null : shareText(progress)
   return (
     <View style={styles.progress}>
       <View style={styles.page}>
@@ -346,6 +382,8 @@ function ListenedSheet({ book, onClose }: { book: Book; onClose: () => void }) {
 const styles = StyleSheet.create({
   discard: { marginRight: 'auto' },
   flex: { flex: 1 },
+  pill: { borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: 2 },
+  leading: { gap: spacing.xs, paddingTop: spacing.sm },
   progress: { paddingTop: spacing.sm, gap: spacing.sm },
   // Wraps instead of squeezing with large text.
   page: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },

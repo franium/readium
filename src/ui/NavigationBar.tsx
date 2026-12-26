@@ -113,12 +113,12 @@ function Tab({ label, icon, focused, onPress }: { label: string; icon: IconName;
       style={styles.tab}
     >
       <View style={styles.iconSlot}>
-        <Animated.View style={[styles.indicator, { backgroundColor: theme.secondaryContainer }, indicator]} />
+        <Animated.View style={[styles.indicator, { backgroundColor: theme.primaryContainer }, indicator]} />
         <Icon
           name={icon}
           size={24}
           filled={focused}
-          color={focused ? theme.onSecondaryContainer : theme.onSurfaceVariant}
+          color={focused ? theme.onPrimaryContainer : theme.onSurfaceVariant}
         />
       </View>
       <Text

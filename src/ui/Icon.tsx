@@ -73,6 +73,7 @@ export type IconName =
   | 'lightbulb'
   | 'remove'
   | 'center_focus_strong'
+  | 'local_fire_department'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {
