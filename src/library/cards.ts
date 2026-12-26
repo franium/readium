@@ -9,7 +9,7 @@ export type CardShape = (typeof CARD_SHAPES)[number]
 /** A kind of card. `tiles` shows its cards as large tiles in a colour of their own. */
 export type CardKind = { id: string; name: string; shape: CardShape; tiles?: true }
 export type Card = { id: string; kind: string; name: string; color?: string }
-/** `card` is null while the note belongs to none. */
+/** `card` is null while the note belongs to none. `page` is kept but, for now, neither asked for nor shown. */
 export type CardNote = { id: string; text: string; page: number | null; card: string | null }
 
 /** `kinds` only has those made by the reader, with cards or without; every book has the default ones. */
