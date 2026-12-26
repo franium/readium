@@ -12,7 +12,7 @@ export type Card = { id: string; kind: string; name: string; color?: string }
 /** `card` is null while the note belongs to none. `page` is kept but, for now, neither asked for nor shown. */
 export type CardNote = { id: string; text: string; page: number | null; card: string | null }
 
-/** `kinds` only has those made by the reader, with cards or without; every book has the default ones. */
+/** `kinds` has those made by the reader, with cards or without, and the default ones they changed; every book has the default ones. */
 export type BookCards = { kinds: CardKind[]; cards: Card[]; notes: CardNote[] }
 
 export const NO_CARDS: BookCards = { kinds: [], cards: [], notes: [] }
@@ -50,28 +50,32 @@ function sharing(book: Book, books: readonly Book[]): Book[] {
   return [book, ...(group === null ? [] : books.filter((b) => b.id !== book.id && b.series && seriesId(b.series.name) === group))]
 }
 
-/** The books of the series that have a kind, and whether any has cards of it. */
+/** The books of the series that have a kind (all of them, a default one), and whether any has cards of it. */
 export function kindUse(book: Book, books: readonly Book[], id: string): { books: Book[]; used: boolean } {
-  const having = sharing(book, books).filter((b) => b.cards?.kinds.some((kind) => kind.id === id))
+  const having = sharing(book, books).filter((b) => isDefaultKind(id) || b.cards?.kinds.some((kind) => kind.id === id))
   return { books: having, used: having.some((b) => b.cards?.cards.some((card) => card.kind === id)) }
 }
+
+/** The default kinds, as the reader left them. */
+const defaultKinds = (own: readonly CardKind[]) => DEFAULT_KINDS.map((kind) => own.find(({ id }) => id === kind.id) ?? kind)
 
 /** The kinds a new card of the book can have: its own, then those of the other books of its series. */
 export function kindsFor(book: Book, books: readonly Book[]): CardKind[] {
   const kinds: CardKind[] = []
-  for (const kind of [...DEFAULT_KINDS, ...sharing(book, books).flatMap((b) => b.cards?.kinds ?? [])]) {
+  const own = sharing(book, books).flatMap((b) => b.cards?.kinds ?? [])
+  for (const kind of [...defaultKinds(own), ...own]) {
     if (!kinds.some((k) => k.id === kind.id || normalizeKey(k.name) === normalizeKey(kind.name))) kinds.push(kind)
   }
   return kinds
 }
 
 export function kindOf(cards: BookCards, card: Card): CardKind {
-  return [...DEFAULT_KINDS, ...cards.kinds].find(({ id }) => id === card.kind) ?? (DEFAULT_KINDS[0] as CardKind)
+  return [...cards.kinds, ...DEFAULT_KINDS].find(({ id }) => id === card.kind) ?? (DEFAULT_KINDS[0] as CardKind)
 }
 
 /** The cards by kind, those of the reader first; kinds without cards are left out. */
 export function cardGroups(cards: BookCards): { kind: CardKind; cards: Card[] }[] {
-  return [...cards.kinds, ...DEFAULT_KINDS]
+  return [...cards.kinds.filter(({ id }) => !isDefaultKind(id)), ...defaultKinds(cards.kinds)]
     .map((kind) => ({ kind, cards: cards.cards.filter((card) => kindOf(cards, card).id === kind.id) }))
     .filter((group) => group.cards.length > 0)
 }
@@ -105,6 +109,33 @@ export function mentionParts(text: string, cards: readonly Card[]): { text: stri
   }
   if (plain !== '') parts.push({ text: plain })
   return parts
+}
+
+/** A piece of a note that does not break: a word, or a mention with its chip. `space` when a gap follows it. */
+export type NoteToken = { text: string; card?: Card; space: boolean } | 'line'
+
+/** A note as pieces to lay out one after another, cut near `limit` characters. */
+export function noteTokens(text: string, cards: readonly Card[], limit = Infinity): NoteToken[] {
+  const tokens: NoteToken[] = []
+  let used = 0
+  for (const part of mentionParts(text, cards)) {
+    for (const piece of part.card ? [part.text] : part.text.split(/(\s+)/)) {
+      if (piece === '') continue
+      const last = tokens.at(-1)
+      if (!part.card && piece.trim() === '') {
+        if (piece.includes('\n')) tokens.push('line')
+        else if (last && last !== 'line') last.space = true
+        continue
+      }
+      if (used + piece.length > limit && used > 0) {
+        tokens.push({ text: '…', space: false })
+        return tokens
+      }
+      used += piece.length + 1
+      tokens.push({ text: piece, ...(part.card && { card: part.card }), space: false })
+    }
+  }
+  return tokens
 }
 
 /** A pair of cards joined by the notes of one that mention the other. */
@@ -153,7 +184,7 @@ export const isDefaultKind = (id: string) => DEFAULT_KINDS.some((kind) => kind.i
 /** Adds a kind, or changes the one with its id. */
 export function saveKind(cards: BookCards, kind: CardKind): BookCards {
   const name = kind.name.trim().replace(/\s+/g, ' ')
-  if (isDefaultKind(kind.id) || name.length > KIND_NAME_MAX || kindNameProblem([...DEFAULT_KINDS, ...cards.kinds], name, kind.id)) {
+  if (name.length > KIND_NAME_MAX || kindNameProblem([...defaultKinds(cards.kinds), ...cards.kinds], name, kind.id)) {
     throw new RangeError(`Invalid kind ${name}`)
   }
   const saved: CardKind = { id: kind.id, name, shape: kind.shape, ...(kind.tiles && { tiles: true as const }) }

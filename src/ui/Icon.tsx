@@ -65,6 +65,11 @@ export type IconName =
   | 'pause'
   | 'play_arrow'
   | 'keyboard_arrow_down'
+  | 'hub'
+  | 'location_on'
+  | 'lightbulb'
+  | 'remove'
+  | 'center_focus_strong'
 
 /** Official Material Symbols fill1 paths (viewBox 0 -960 960 960). */
 const FILLED_PATHS: Partial<Record<IconName, string>> = {

@@ -2,23 +2,47 @@ import { StyleSheet, View } from 'react-native'
 import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
 import { fontFamily, radius, spacing, useTheme, type TypeRole } from '@/ui/theme'
-import { mentionParts, type Card, type CardNote } from './cards'
+import { noteTokens, type Card, type CardNote } from './cards'
 
-/** A note with the cards it mentions in the leading colour. */
-export function NoteText({ text, cards, variant = 'bodyLarge', color, lines }: { text: string; cards: readonly Card[]; variant?: TypeRole; color?: string; lines?: number }) {
+type NoteTextProps = {
+  text: string
+  cards: readonly Card[]
+  variant?: TypeRole
+  color?: string
+  /** Cuts a long note near this many characters. */
+  limit?: number
+}
+
+/** A note with each card it mentions on a sand chip. Text cannot hold a rounded chip, so its words are laid out one by one. */
+export function NoteText({ text, cards, variant = 'bodyLarge', color, limit }: NoteTextProps) {
   const theme = useTheme()
+  const tokens = noteTokens(text, cards, limit)
+  if (!tokens.some((token) => token !== 'line' && token.card)) {
+    const short = limit !== undefined && text.length > limit
+    return (
+      <Text variant={variant} color={color}>
+        {short ? tokens.map((token) => (token === 'line' ? '\n' : token.text + (token.space ? ' ' : ''))).join('') : text}
+      </Text>
+    )
+  }
   return (
-    <Text variant={variant} color={color} numberOfLines={lines}>
-      {mentionParts(text, cards).map((part, index) =>
-        part.card ? (
-          <Text key={index} variant={variant} color={theme.primary} style={styles.mention}>
-            {part.text}
-          </Text>
+    <View accessible accessibilityLabel={text} style={styles.words}>
+      {tokens.map((token, index) =>
+        token === 'line' ? (
+          <View key={index} style={styles.line} />
+        ) : token.card ? (
+          <View key={index} style={[styles.mention, { backgroundColor: theme.secondaryContainer }, token.space && styles.space]}>
+            <Text variant={variant} color={theme.onSecondaryContainer} style={styles.name}>
+              {token.text}
+            </Text>
+          </View>
         ) : (
-          part.text
+          <Text key={index} variant={variant} color={color} style={token.space && styles.space}>
+            {token.text}
+          </Text>
         ),
       )}
-    </Text>
+    </View>
   )
 }
 
@@ -45,7 +69,11 @@ export function NoteList({ notes, cards, onOpen }: { notes: readonly CardNote[];
 }
 
 const styles = StyleSheet.create({
-  mention: { fontFamily: fontFamily.semiBold },
+  words: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 2 },
+  line: { width: '100%' },
+  space: { marginRight: spacing.xs },
+  mention: { borderRadius: radius.full, paddingHorizontal: spacing.sm },
+  name: { fontFamily: fontFamily.semiBold },
   list: { gap: 2 },
   note: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.xs, overflow: 'hidden' },
   first: { borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },

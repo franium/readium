@@ -168,17 +168,16 @@ export function ReadingSection({
         {startClock ? (
           <Button label="Empezar una sesión" accessibilityHint="Cuenta el tiempo que lees" variant="text" icon="timer" onPress={startClock} style={{ backgroundColor: theme.inset }} />
         ) : null}
+        {/* Less used than the steps above, so they stay quiet at the foot. */}
+        <View style={styles.foot}>
+          <FootLink
+            label={started ? `Empezado el ${started}` : 'Añadir fecha de inicio'}
+            hint="Abre el calendario para cambiar la fecha"
+            onPress={() => edit('start')}
+          />
+          <FootLink label="Dejar de leerlo" onPress={leave} />
+        </View>
       </ReadingCard>
-      {/* Less used than the two steps of the card, so they stay quiet under it. */}
-      <View style={styles.quiet}>
-        <Button
-          label={started ? `Empezado el ${started}` : 'Añadir fecha de inicio'}
-          accessibilityHint="Abre el calendario para cambiar la fecha"
-          variant="text"
-          onPress={() => edit('start')}
-        />
-        <Button label="Dejar de leerlo" variant="text" onPress={leave} />
-      </View>
       {editingPage ? (
         <PageSheet
           book={saved}
@@ -210,10 +209,21 @@ function ReadingCard({ book, children }: { book: Book | undefined; children: Rea
       }
     >
       {counter && book?.pageCount ? (
-        <ProgressBar value={readingProgress(book) ?? 0} label={counter} trackColor={theme.inset} stop={false} style={styles.progress} />
+        <ProgressBar value={readingProgress(book) ?? 0} label={counter} trackColor={theme.inset} stop={false} height={16} style={styles.progress} />
       ) : null}
       <View style={styles.group}>{children}</View>
     </Section>
+  )
+}
+
+function FootLink({ label, hint, onPress }: { label: string; hint?: string; onPress: () => void }) {
+  const theme = useTheme()
+  return (
+    <PressableScale accessibilityRole="button" accessibilityHint={hint} onPress={onPress} haptic rippleColor={theme.ripple} style={styles.footLink}>
+      <Text variant="labelMedium" color={theme.primary}>
+        {label}
+      </Text>
+    </PressableScale>
   )
 }
 
@@ -273,7 +283,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tileText: { flex: 1 },
-  quiet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: spacing.xs },
+  // The last links have their own room: the card's padding would leave them too far from its edge.
+  foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginHorizontal: -spacing.sm, marginBottom: -spacing.md },
+  footLink: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radius.md, overflow: 'hidden' },
   progress: { marginBottom: spacing.sm },
   history: { paddingBottom: spacing.xs },
 })

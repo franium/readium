@@ -1,66 +1,90 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from '@/ui/Button'
+import { Icon } from '@/ui/Icon'
+import { IconButton } from '@/ui/IconButton'
 import { PressableScale } from '@/ui/PressableScale'
-import { Section, sectionAction } from '@/ui/Section'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import type { Book } from './book'
-import { cardGroups, NO_CARDS } from './cards'
+import { cardGroups, cardLinks, NO_CARDS } from './cards'
 import { CardNoteSheet } from './CardSheets'
-import { CardFigure } from './CardShape'
+import { CardFigure, ShapeView } from './CardShape'
 
-const SHOWN = 5
+const SHOWN = 4
+const FIGURE = 40
 
-/** Who and what the reader noted down of a book: a look at the cards, and the way to them. */
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+/** The way to the cards of a book and their map: how many there are, how they join, and a note in one tap. */
 export function CardsSection({ book }: { book: Book }) {
   const router = useRouter()
   const theme = useTheme()
   const [writing, setWriting] = useState(false)
   const cards = book.cards ?? NO_CARDS
-  const shown = cardGroups(cards).flatMap(({ kind, cards: inside }) => inside.map((card) => ({ card, kind }))).slice(0, SHOWN)
   const count = cards.cards.length
+  const links = useMemo(() => cardLinks(cards).length, [cards])
+  const shown = cardGroups(cards).flatMap(({ kind, cards: inside }) => inside.map((card) => ({ card, kind }))).slice(0, SHOWN)
+  const summary =
+    count > 0
+      ? [plural(count, 'ficha', 'fichas'), links > 0 ? plural(links, 'conexión', 'conexiones') : null].filter(Boolean).join(' · ')
+      : 'Quién es quién, lugares e ideas'
   const open = (view?: 'map') => router.push({ pathname: '/cards/[id]', params: { id: book.id, ...(view && { view }) } })
   return (
-    <>
-      <Section title="Fichas" trailing={<Button label="Nueva nota" variant="text" icon="add" onPress={() => setWriting(true)} style={sectionAction} />}>
-        <View style={styles.content}>
-          {count > 0 ? (
-            <View style={styles.row}>
-              {shown.map(({ card, kind }) => (
-                <PressableScale
-                  key={card.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={card.name}
-                  accessibilityHint="Abre la ficha"
-                  onPress={() => router.push({ pathname: '/card/[id]', params: { id: book.id, card: card.id } })}
-                  rippleColor={theme.ripple}
-                  style={styles.card}
-                >
-                  <CardFigure card={card} kind={kind} size={48} />
-                  <Text variant="labelMedium" numberOfLines={1}>
-                    {card.name}
-                  </Text>
-                </PressableScale>
-              ))}
-            </View>
-          ) : null}
-          <View style={styles.buttons}>
-            <Button label={count > SHOWN ? `Ver las ${count}` : count > 0 ? 'Ver todo' : 'Organizar las fichas'} variant="tonal" onPress={() => open()} style={styles.button} />
-            {count > 0 ? <Button label="Mapa" variant="tonal" onPress={() => open('map')} style={styles.button} /> : null}
+    <View style={[styles.root, { backgroundColor: theme.surfaceContainerLow }]}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`Fichas y mapa mental. ${summary}`}
+        onPress={() => open()}
+        pressedScale={0.98}
+        rippleColor={theme.ripple}
+        style={styles.link}
+      >
+        <View style={styles.badge}>
+          <View style={StyleSheet.absoluteFill}>
+            <ShapeView shape="cookie" size={BADGE} color={theme.primaryContainer} />
           </View>
+          <Icon name="hub" color={theme.onPrimaryContainer} />
         </View>
-      </Section>
+        <View style={styles.flex}>
+          <Text variant="titleMedium">Fichas y mapa mental</Text>
+          <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+            {summary}
+          </Text>
+        </View>
+        <Icon name="chevron_right" />
+      </PressableScale>
+      <View style={styles.row}>
+        {count > 0 ? (
+          <View importantForAccessibility="no-hide-descendants" style={styles.figures}>
+            {shown.map(({ card, kind }, index) => (
+              <View key={card.id} style={index > 0 && styles.next}>
+                <CardFigure card={card} kind={kind} size={FIGURE} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {count > 0 ? <Button label="Mapa" variant="tonal" onPress={() => open('map')} /> : null}
+        {count > 0 ? (
+          <IconButton icon="add" variant="tonal" accessibilityLabel="Nueva nota" onPress={() => setWriting(true)} />
+        ) : (
+          <Button label="Nueva nota" variant="tonal" icon="add" onPress={() => setWriting(true)} style={styles.flex} />
+        )}
+      </View>
       {writing ? <CardNoteSheet book={book} onClose={() => setWriting(false)} /> : null}
-    </>
+    </View>
   )
 }
 
+const BADGE = 48
+
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg },
-  row: { flexDirection: 'row' },
-  card: { width: `${100 / SHOWN}%`, alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs, borderRadius: radius.md, overflow: 'hidden' },
-  buttons: { flexDirection: 'row', gap: spacing.sm },
-  button: { flex: 1 },
+  flex: { flex: 1 },
+  root: { borderRadius: radius.card, padding: spacing.sm, paddingBottom: spacing.lg, gap: spacing.xs },
+  link: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radius.lg, overflow: 'hidden' },
+  badge: { width: BADGE, height: BADGE, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
+  figures: { flexGrow: 1, flexDirection: 'row' },
+  next: { marginLeft: spacing.xs },
 })
