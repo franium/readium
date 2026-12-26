@@ -19,7 +19,7 @@ type NoteProps = {
   book: Book
   /** The note to change; without it, a new one. */
   note?: CardNote
-  /** The card a new note starts on. */
+  /** The card a new note is written from: it is about that one, and there is nothing to choose. */
   card?: string
   onClose: () => void
 }
@@ -37,6 +37,8 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
   const [adding, setAdding] = useState(!note && cards.cards.length === 0)
   const [problem, setProblem] = useState<string | null>(null)
   const draft = useCardDraft(book)
+
+  const from = note ? undefined : cards.cards.find(({ id }) => id === card)
 
   const typed = typedMention(text)
   const suggestions = typed === null ? [] : cards.cards.filter(({ name }) => normalizeKey(name).startsWith(normalizeKey(typed))).slice(0, SUGGESTIONS)
@@ -79,7 +81,7 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
       {(leave) => (
         <>
           <Text variant="headlineSmall" accessibilityRole="header">
-            {note ? 'Cambiar la nota' : 'Nota rápida'}
+            {note ? 'Cambiar la nota' : from ? `Nota sobre ${from.name}` : 'Nota rápida'}
           </Text>
           <SheetFields>
             <TextInput
@@ -104,40 +106,44 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
                 ))}
               </View>
             ) : null}
-            <Text variant="titleSmall">¿De quién o de qué es?</Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Ficha de la nota" style={styles.chips}>
-              <FilterChip
-                label="Ficha nueva"
-                icon="add"
-                selected={adding}
-                onPress={() => {
-                  setAdding(true)
-                  setProblem(null)
-                }}
-              />
-              <FilterChip
-                label="Sin ficha"
-                selected={!adding && about === null}
-                onPress={() => {
-                  setAdding(false)
-                  setAbout(null)
-                  setProblem(null)
-                }}
-              />
-              {cards.cards.map(({ id, name }) => (
-                <FilterChip
-                  key={id}
-                  label={name}
-                  selected={!adding && about === id}
-                  onPress={() => {
-                    setAdding(false)
-                    setAbout(id)
-                    setProblem(null)
-                  }}
-                />
-              ))}
-            </View>
-            {adding ? <CardFields draft={draft} /> : null}
+            {from ? null : (
+              <>
+                <Text variant="titleSmall">¿De quién o de qué es?</Text>
+                <View accessibilityRole="radiogroup" accessibilityLabel="Ficha de la nota" style={styles.chips}>
+                  <FilterChip
+                    label="Ficha nueva"
+                    icon="add"
+                    selected={adding}
+                    onPress={() => {
+                      setAdding(true)
+                      setProblem(null)
+                    }}
+                  />
+                  <FilterChip
+                    label="Sin ficha"
+                    selected={!adding && about === null}
+                    onPress={() => {
+                      setAdding(false)
+                      setAbout(null)
+                      setProblem(null)
+                    }}
+                  />
+                  {cards.cards.map(({ id, name }) => (
+                    <FilterChip
+                      key={id}
+                      label={name}
+                      selected={!adding && about === id}
+                      onPress={() => {
+                        setAdding(false)
+                        setAbout(id)
+                        setProblem(null)
+                      }}
+                    />
+                  ))}
+                </View>
+                {adding ? <CardFields draft={draft} /> : null}
+              </>
+            )}
             <TextInput
               {...common}
               value={page}
