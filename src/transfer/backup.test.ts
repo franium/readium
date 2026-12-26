@@ -247,7 +247,7 @@ describe('everything the reader owns', () => {
     quotes: [{ id: 'q1', text: 'El miedo mata la mente.', page: 12 }],
     cards: {
       kinds: [{ id: 'k1', name: 'Colores', shape: 'clover', tiles: true }],
-      cards: [{ id: 'c1', kind: 'k1', name: 'Rojo', color: '#E5483A' }, { id: 'c2', kind: 'person', name: 'Darrow' }],
+      cards: [{ id: 'c1', kind: 'k1', name: 'Rojo', color: '#E5483A' }, { id: 'c2', kind: 'person', name: 'Darrow', first: { unit: 'page', number: 9 } }],
       notes: [{ id: 'n1', text: 'Es un @Rojo', page: 12, card: 'c2' }, { id: 'n2', text: 'Suelta', page: null, card: null }],
     },
     nextUp: 5,
@@ -268,6 +268,7 @@ describe('everything the reader owns', () => {
       { ...cards, kinds: [] },
       { ...cards, cards: [] },
       { ...cards, cards: [{ id: 'c1', kind: 'k1', name: 'Rojo', color: 'red' }] },
+      { ...cards, cards: [{ id: 'c2', kind: 'person', name: 'Darrow', first: { unit: 'line', number: 9 } }], notes: [] },
       { ...cards, notes: [{ id: 'n1', text: 3, page: null, card: null }] },
     ]) {
       const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [{ ...book, cards: broken }] })

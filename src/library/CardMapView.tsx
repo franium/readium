@@ -28,13 +28,13 @@ const GRID = 20
 const LABELLED_LINKS = 6
 
 /** The cards around their book, joined to their kind and to those their notes mention. Drag it, or pinch it. */
-export function CardMapView({ book, onOpen }: { book: Book; onOpen: (card: string) => void }) {
+export function CardMapView({ book, start, onOpen }: { book: Book; /** The card to open on. */ start?: string; onOpen: (card: string) => void }) {
   const theme = useTheme()
   const reduceMotion = useReducedMotion()
   const cards = book.cards ?? NO_CARDS
   const map = useMemo(() => cardMap(cards), [cards])
   const links = useMemo(() => cardLinks(cards), [cards])
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(start ?? null)
   const [frame, setFrame] = useState({ width: 0, height: 0 })
 
   const fit = Math.min(MAX_OPEN_SCALE, Math.max(MIN_OPEN_SCALE, Math.min(frame.width / 2 / map.extent.x, (frame.height - PANEL_ROOM) / 2 / map.extent.y)))

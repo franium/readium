@@ -8,7 +8,9 @@ export type CardShape = (typeof CARD_SHAPES)[number]
 
 /** A kind of card. `tiles` shows its cards as large tiles in a colour of their own. */
 export type CardKind = { id: string; name: string; shape: CardShape; tiles?: true }
-export type Card = { id: string; kind: string; name: string; color?: string }
+/** Where the book first speaks of something. */
+export type FirstMention = { unit: 'page' | 'chapter'; number: number }
+export type Card = { id: string; kind: string; name: string; color?: string; first?: FirstMention }
 /** `card` is null while the note belongs to none. `page` is kept but, for now, neither asked for nor shown. */
 export type CardNote = { id: string; text: string; page: number | null; card: string | null }
 
@@ -71,6 +73,14 @@ export function kindsFor(book: Book, books: readonly Book[]): CardKind[] {
 
 export function kindOf(cards: BookCards, card: Card): CardKind {
   return [...cards.kinds, ...DEFAULT_KINDS].find(({ id }) => id === card.kind) ?? (DEFAULT_KINDS[0] as CardKind)
+}
+
+const ONE: Record<string, string> = { person: 'Personaje', place: 'Lugar', idea: 'Idea' }
+
+/** The kind of a single card: “Personaje”. A name the reader gave stays as it is. */
+export function kindLabel(kind: CardKind): string {
+  const untouched = DEFAULT_KINDS.some(({ id, name }) => id === kind.id && name === kind.name)
+  return (untouched ? ONE[kind.id] : undefined) ?? kind.name
 }
 
 /** The cards by kind, those of the reader first; kinds without cards are left out. */
@@ -161,6 +171,16 @@ export function mentionsOf({ cards, notes }: BookCards, id: string): CardNote[] 
   return notes.filter((note) => note.card !== id && mentionParts(note.text, cards).some(({ card }) => card?.id === id))
 }
 
+/** The cards joined to one, by its own notes (`mentioned`) or only by theirs. */
+export function connectionsOf(cards: BookCards, id: string): { card: Card; mentioned: boolean }[] {
+  const mentions = (from: string, to: string) => notesOf(cards, from).some((note) => mentionParts(note.text, cards.cards).some(({ card }) => card?.id === to))
+  return cards.cards.flatMap((card) => {
+    if (card.id === id) return []
+    const mentioned = mentions(id, card.id)
+    return mentioned || mentions(card.id, id) ? [{ card, mentioned }] : []
+  })
+}
+
 /** What is being typed after the last `@`, or null. */
 export const typedMention = (text: string): string | null => /(?:^|[^\p{L}\p{N}])@([\p{L}\p{N}]*)$/u.exec(text)?.[1] ?? null
 
@@ -201,8 +221,9 @@ export function removeKind(cards: BookCards, id: string): BookCards {
 export function saveCard(cards: BookCards, card: Card, kind: CardKind): BookCards {
   const name = card.name.trim().replace(/\s+/g, ' ')
   if (name.length > CARD_NAME_MAX || cardNameProblem(cards, name, card.id)) throw new RangeError(`Invalid card name ${name}`)
-  const saved: Card = { id: card.id, kind: kind.id, name, ...(kind.tiles && card.color && { color: card.color }) }
   const before = cards.cards.find(({ id }) => id === card.id)
+  const first = card.first ?? before?.first
+  const saved: Card = { id: card.id, kind: kind.id, name, ...(kind.tiles && card.color && { color: card.color }), ...(first && { first }) }
   const list = before ? cards.cards.map((c) => (c.id === card.id ? saved : c)) : [...cards.cards, saved]
   const kinds = isDefaultKind(kind.id) || cards.kinds.some(({ id }) => id === kind.id) ? cards.kinds : [...cards.kinds, kind]
   const renamed = before && before.name !== name
@@ -234,6 +255,53 @@ export function saveCardNote(cards: BookCards, note: CardNote): BookCards {
   return { ...cards, notes: known ? cards.notes.map((n) => (n.id === note.id ? saved : n)) : [...cards.notes, saved] }
 }
 
+/** The notes of a card as one text, a paragraph each. */
+export const cardText = (cards: BookCards, card: string) => notesOf(cards, card).map(({ text }) => text).join('\n')
+
+const paragraphs = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean)
+
+export const textProblem = (text: string): string | null =>
+  paragraphs(text).some((line) => line.length > CARD_NOTE_MAX) ? `Cada párrafo puede tener hasta ${CARD_NOTE_MAX} caracteres.` : null
+
+/**
+ * Changes the notes of a card from one text, a note for each paragraph. `known` are the notes the text was made from:
+ * one added meanwhile somewhere else stays.
+ */
+export function saveCardText(cards: BookCards, card: string, text: string, known: readonly string[]): BookCards {
+  if (textProblem(text)) throw new RangeError('A paragraph is too long')
+  const old = cards.notes.filter((note) => note.card === card && known.includes(note.id))
+  const lines = paragraphs(text)
+  // A paragraph that did not change is the same note; one that did takes the place of a note that is gone.
+  const kept = lines.map((line) => {
+    const at = old.findIndex((note) => note.text === line)
+    return at < 0 ? undefined : old.splice(at, 1)[0]
+  })
+  const stamp = Date.now()
+  const notes = lines.map((line, index): CardNote => {
+    const note = kept[index] ?? old.shift()
+    return { id: note?.id ?? `n${stamp}-${index}`, text: line, page: note?.page ?? null, card }
+  })
+  const start = cards.notes.findIndex((note) => note.card === card && known.includes(note.id))
+  const others = cards.notes.filter((note) => !(note.card === card && known.includes(note.id)))
+  const before = start < 0 ? others.length : start
+  return { ...cards, notes: [...others.slice(0, before), ...notes, ...others.slice(before)] }
+}
+
+/** Sets where the book first speaks of a card; null forgets it. */
+export function setFirstMention(cards: BookCards, id: string, first: FirstMention | null): BookCards {
+  if (first && (!Number.isInteger(first.number) || first.number < 1)) throw new RangeError(`Invalid ${first.unit} ${first.number}`)
+  return {
+    ...cards,
+    cards: cards.cards.map((card) => {
+      if (card.id !== id) return card
+      const { first: _, ...rest } = card
+      return first ? { ...rest, first } : rest
+    }),
+  }
+}
+
+export const firstMentionText = ({ unit, number }: FirstMention) => `${unit === 'page' ? 'pág.' : 'cap.'} ${number}`
+
 export function removeCardNote(cards: BookCards, id: string): BookCards {
   return { ...cards, notes: cards.notes.filter((note) => note.id !== id) }
 }
@@ -255,7 +323,13 @@ export function parseCards(raw: unknown): BookCards | null {
     if (!isRecord(c) || !isName(c.id) || !isName(c.name) || !isName(c.kind)) return null
     if (!(c.color === undefined || (typeof c.color === 'string' && /^#[0-9A-F]{6}$/i.test(c.color)))) return null
     if (![...DEFAULT_KINDS, ...kinds].some(({ id }) => id === c.kind)) return null
-    cards.push({ id: c.id, kind: c.kind, name: c.name, ...(c.color !== undefined && { color: c.color }) })
+    const first = c.first
+    if (!(first === undefined || (isRecord(first) && (first.unit === 'page' || first.unit === 'chapter') && Number.isInteger(first.number) && (first.number as number) > 0))) return null
+    cards.push({
+      id: c.id, kind: c.kind, name: c.name,
+      ...(c.color !== undefined && { color: c.color }),
+      ...(first !== undefined && { first: { unit: first.unit as FirstMention['unit'], number: first.number as number } }),
+    })
   }
   const notes: CardNote[] = []
   for (const n of raw.notes as unknown[]) {

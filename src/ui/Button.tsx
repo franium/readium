@@ -17,10 +17,11 @@ type Props = {
   /** What a screen reader says, when the label alone does not tell. */
   accessibilityLabel?: string
   accessibilityHint?: string
+  disabled?: boolean
 }
 
 /** M3 Expressive button: full-pill shape, 48dp minimum target, squares while pressed. */
-export function Button({ label, onPress, variant = 'filled', icon, size = 'medium', style, accessibilityLabel, accessibilityHint }: Props) {
+export function Button({ label, onPress, variant = 'filled', icon, size = 'medium', style, accessibilityLabel, accessibilityHint, disabled }: Props) {
   const theme = useTheme()
   const palette = {
     filled: { bg: theme.primary, fg: theme.onPrimary, border: 'transparent', ripple: theme.rippleOnColor },
@@ -35,6 +36,8 @@ export function Button({ label, onPress, variant = 'filled', icon, size = 'mediu
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       hitSlop={size === 'small' ? { top: 4, bottom: 4 } : undefined}
       haptic
@@ -47,6 +50,7 @@ export function Button({ label, onPress, variant = 'filled', icon, size = 'mediu
         large && styles.large,
         { backgroundColor: palette.bg, borderColor: palette.border },
         variant === 'text' && styles.textVariant,
+        disabled && styles.disabled,
         style,
       ]}
     >
@@ -69,6 +73,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  disabled: { opacity: 0.38 },
   small: { minHeight: 40 },
   large: { minHeight: 56, paddingHorizontal: 28 },
   textVariant: { paddingHorizontal: spacing.md },
