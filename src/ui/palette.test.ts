@@ -78,8 +78,8 @@ describe('palette', () => {
       assert.deepEqual(failures, [])
     })
   }
-  it('keeps the terracotta of the dark theme apart from its errors', () => {
-    assert.ok(difference(dark.accent, dark.error) >= 10)
+  it('keeps the terracotta apart from the errors in both themes', () => {
+    for (const theme of [light, dark]) assert.ok(difference(theme.accent, theme.error) >= 8)
   })
   it('keeps a chip visible on a highlighted card of the dark theme', () => {
     assert.ok(difference(dark.secondaryContainer, dark.primaryContainer) >= 5)

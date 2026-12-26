@@ -71,7 +71,7 @@ export const light: ColorRoles = {
   inverseSurface: '#2F332E',
   inverseOnSurface: '#F1EEE5',
   inversePrimary: '#A8C6AE',
-  error: '#A3211B',
+  error: '#9F1239',
   scrim: 'rgba(0, 0, 0, 0.32)',
   ripple: 'rgba(41, 43, 39, 0.10)',
   rippleOnColor: 'rgba(255, 255, 255, 0.24)',
