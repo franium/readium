@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { BookInfo } from '../library/book.ts'
-import { createRatingClient, fromGoogle, fromHardcover, fromHardcoverSearch, fromOpenLibrary, normalizeTitle, pickRating, ratingLine } from './community-rating.ts'
+import { createRatingClient, fromGoogle, fromHardcover, fromHardcoverSearch, fromOpenLibrary, normalizeTitle, pickRating, ratingLine, shortRating } from './community-rating.ts'
 
 const book = (id: string, isbn: string | null = null): BookInfo => ({
   id,
@@ -50,6 +50,13 @@ describe('pickRating', () => {
 describe('ratingLine', () => {
   it('formats in Spanish', () => {
     assert.equal(ratingLine({ average: 4.18, count: 1067, source: 'Open Library' }), '4,2 · 1.067 valoraciones en Open Library')
+  })
+})
+
+describe('shortRating', () => {
+  it('gives the average with its votes', () => {
+    assert.equal(shortRating({ average: 4.31, count: 7202, source: 'Hardcover' }), '4,3 (7.202)')
+    assert.equal(shortRating({ average: 4, count: 12, source: 'Google Books' }), '4,0 (12)')
   })
 })
 

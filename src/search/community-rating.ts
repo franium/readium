@@ -136,10 +136,15 @@ export function pickRating(ratings: readonly (CommunityRating | null)[]): Commun
 /** "4,2" */
 export const averageText = (rating: CommunityRating) => rating.average.toFixed(1).replace('.', ',')
 
+/** "1.067" */
+const countText = (rating: CommunityRating) => String(rating.count).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+
+/** "4,2 (1.067)" */
+export const shortRating = (rating: CommunityRating) => `${averageText(rating)} (${countText(rating)})`
+
 /** "4,2 · 1.067 valoraciones en Open Library" */
 export function ratingLine(rating: CommunityRating): string {
-  const count = String(rating.count).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return `${averageText(rating)} · ${count} ${rating.count === 1 ? 'valoración' : 'valoraciones'} en ${rating.source}`
+  return `${averageText(rating)} · ${countText(rating)} ${rating.count === 1 ? 'valoración' : 'valoraciones'} en ${rating.source}`
 }
 
 /**

@@ -23,7 +23,7 @@ import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
 import { ReadingSection } from '@/library/ReadingSection'
 import { useSharperCover } from '@/library/useSharperCover'
 import { seriesId, titleInSeries, volumeLabel } from '@/library/series'
-import { averageText, ratingLine } from '@/search/community-rating'
+import { ratingLine, shortRating } from '@/search/community-rating'
 import { searchClient } from '@/search/useBookSearch'
 import { useCommunityRating } from '@/search/useCommunityRating'
 import { useMissingCover } from '@/search/useMissingCover'
@@ -208,7 +208,7 @@ export default function BookScreen() {
                 <View accessible accessibilityLabel={`Valoración de otros lectores: ${ratingLine(community)}`} style={styles.community}>
                   <Icon name="star" size={18} filled color={theme.primary} />
                   <Text variant="labelLarge" color={theme.onSurfaceVariant}>
-                    {averageText(community)}
+                    {shortRating(community)}
                   </Text>
                 </View>
               ) : null}
