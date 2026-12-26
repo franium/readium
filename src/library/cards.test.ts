@@ -3,8 +3,8 @@ import { describe, it } from 'node:test'
 import { bookMatch, filterBooks, newBook, type Book } from './book.ts'
 import { BOOK_SIZE, CARD_BOX, cardMap, curveBetween, HUB_BOX, linkCurve } from './card-map.ts'
 import {
-  cardGroups, cardLinks, cardNameProblem, completeMention, DEFAULT_KINDS, kindNameProblem, kindsFor, kindUse, mentionParts, mentionsOf, noteTokens,
-  NO_CARDS, removeCard, removeKind, saveCard, saveCardNote, saveKind, typedMention, type BookCards, type CardKind,
+  cardGroups, cardLinks, cardNameProblem, cardText, completeMention, connectionsOf, DEFAULT_KINDS, kindLabel, kindNameProblem, kindsFor, kindUse, mentionParts, mentionsOf, notesOf, noteTokens,
+  NO_CARDS, removeCard, removeKind, saveCard, saveCardNote, saveCardText, saveKind, setFirstMention, typedMention, type BookCards, type CardKind,
 } from './cards.ts'
 import { createLibraryStore } from './library-store.ts'
 
@@ -110,6 +110,29 @@ describe('changing cards', () => {
     const all = removeCard(cards(), 'red')
     assert.deepEqual([all.kinds, all.cards.length, all.notes.length], [[colours], 2, 3])
     assert.equal(removeCard(cards(), 'd').notes.length, 2)
+  })
+  it('changes the notes of a card from one text', () => {
+    let all = saveCardNote(cards(), { id: 'n4', text: 'Muy terco', page: null, card: 'd' })
+    assert.equal(cardText(all, 'd'), 'Es un @rojo. Minero\nMuy terco')
+    all = saveCardText(all, 'd', 'Muy terco\n\n Es un @Rojo \nNuevo', ['n1', 'n4'])
+    assert.deepEqual(notesOf(all, 'd').map(({ id, text, page }) => [id.startsWith('n1') && id !== 'n1' ? 'new' : id, text, page]), [['n4', 'Muy terco', null], ['n1', 'Es un @Rojo', 3], ['new', 'Nuevo', null]])
+    assert.equal(all.notes.length, 5)
+    // One written elsewhere since then is not lost, and an empty text only takes what it knew.
+    assert.deepEqual(notesOf(saveCardText(all, 'd', '', ['n1']), 'd').length, 2)
+    assert.throws(() => saveCardText(all, 'd', 'a'.repeat(1001), []), RangeError)
+  })
+  it('says how a card is joined to others', () => {
+    assert.deepEqual(connectionsOf(cards(), 'd').map(({ card, mentioned }) => [card.id, mentioned]), [['red', true], ['e', false]])
+  })
+  it('keeps where the book first speaks of a card, also when it changes name', () => {
+    const all = setFirstMention(cards(), 'd', { unit: 'page', number: 142 })
+    const renamed = saveCard(all, { id: 'd', kind: 'person', name: 'Darrow de Lykos' }, person)
+    assert.deepEqual(renamed.cards.find(({ id }) => id === 'd')?.first, { unit: 'page', number: 142 })
+    assert.equal(setFirstMention(all, 'd', null).cards.find(({ id }) => id === 'd')?.first, undefined)
+    assert.throws(() => setFirstMention(all, 'd', { unit: 'chapter', number: 0 }), RangeError)
+  })
+  it('names the kind of one card', () => {
+    assert.deepEqual([kindLabel(person), kindLabel({ ...person, name: 'Gente' }), kindLabel(colours)], ['Personaje', 'Gente', 'Colores'])
   })
   it('refuses a broken note', () => {
     for (const bad of [{ text: ' ' }, { page: 0 }, { card: 'nobody' }]) {

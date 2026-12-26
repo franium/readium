@@ -4,11 +4,13 @@ import { Button } from '@/ui/Button'
 import { DialogFrame, dialogActions, type Leave } from '@/ui/Dialog'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
+import { PressableScale } from '@/ui/PressableScale'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { normalizeKey, type Book } from './book'
-import { CardFields, KindFields, SheetFields, useCardDraft, useKindDraft } from './CardForm'
-import { CARD_NOTE_MAX, completeMention, isDefaultKind, kindsFor, kindUse, NO_CARDS, removeCard, removeCardNote, removeKind, saveCard, saveCardNote, saveKind, typedMention, type Card, type CardKind, type CardNote } from './cards'
+import { CardFields, KindFields, SheetFields, useCardDraft, useKindDraft, useSheetInput } from './CardForm'
+import { CARD_NOTE_MAX, completeMention, isDefaultKind, kindLabel, kindOf, kindsFor, kindUse, NO_CARDS, removeCardNote, removeKind, saveCard, saveCardNote, saveKind, typedMention, type BookCards, type Card, type CardKind, type CardNote, type FirstMention } from './cards'
+import { CardFigure } from './CardShape'
 import { useBooks, useLibrary } from './LibraryProvider'
 import { radius, spacing, typescale, useTheme } from '@/ui/theme'
 
@@ -19,25 +21,21 @@ type NoteProps = {
   book: Book
   /** The note to change; without it, a new one. */
   note?: CardNote
-  /** The card a new note is written from: it is about that one, and there is nothing to choose. */
-  card?: string
   onClose: () => void
 }
 
 /** A loose note, and what it is about: a card, a new one, or none yet. */
-export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
+export function CardNoteSheet({ book, note, onClose }: NoteProps) {
   const theme = useTheme()
   const library = useLibrary()
   const showSnackbar = useSnackbar()
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const cards = book.cards ?? NO_CARDS
   const [text, setText] = useState(note?.text ?? '')
-  const [about, setAbout] = useState<string | null>(note ? note.card : (card ?? null))
+  const [about, setAbout] = useState<string | null>(note?.card ?? null)
   const [adding, setAdding] = useState(!note && cards.cards.length === 0)
   const [problem, setProblem] = useState<string | null>(null)
   const draft = useCardDraft(book)
-
-  const from = note ? undefined : cards.cards.find(({ id }) => id === card)
 
   const typed = typedMention(text)
   const suggestions = typed === null ? [] : cards.cards.filter(({ name }) => normalizeKey(name).startsWith(normalizeKey(typed))).slice(0, SUGGESTIONS)
@@ -80,7 +78,7 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
       {(leave) => (
         <>
           <Text variant="headlineSmall" accessibilityRole="header">
-            {note ? 'Cambiar la nota' : from ? `Nota sobre ${from.name}` : 'Nota rápida'}
+            {note ? 'Cambiar la nota' : 'Nota rápida'}
           </Text>
           <SheetFields>
             <TextInput
@@ -105,44 +103,40 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
                 ))}
               </View>
             ) : null}
-            {from ? null : (
-              <>
-                <Text variant="titleSmall">¿De quién o de qué es?</Text>
-                <View accessibilityRole="radiogroup" accessibilityLabel="Ficha de la nota" style={styles.chips}>
-                  <FilterChip
-                    label="Ficha nueva"
-                    icon="add"
-                    selected={adding}
-                    onPress={() => {
-                      setAdding(true)
-                      setProblem(null)
-                    }}
-                  />
-                  <FilterChip
-                    label="Sin ficha"
-                    selected={!adding && about === null}
-                    onPress={() => {
-                      setAdding(false)
-                      setAbout(null)
-                      setProblem(null)
-                    }}
-                  />
-                  {cards.cards.map(({ id, name }) => (
-                    <FilterChip
-                      key={id}
-                      label={name}
-                      selected={!adding && about === id}
-                      onPress={() => {
-                        setAdding(false)
-                        setAbout(id)
-                        setProblem(null)
-                      }}
-                    />
-                  ))}
-                </View>
-                {adding ? <CardFields draft={draft} /> : null}
-              </>
-            )}
+            <Text variant="titleSmall">¿De quién o de qué es?</Text>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Ficha de la nota" style={styles.chips}>
+              <FilterChip
+                label="Ficha nueva"
+                icon="add"
+                selected={adding}
+                onPress={() => {
+                  setAdding(true)
+                  setProblem(null)
+                }}
+              />
+              <FilterChip
+                label="Sin ficha"
+                selected={!adding && about === null}
+                onPress={() => {
+                  setAdding(false)
+                  setAbout(null)
+                  setProblem(null)
+                }}
+              />
+              {cards.cards.map(({ id, name }) => (
+                <FilterChip
+                  key={id}
+                  label={name}
+                  selected={!adding && about === id}
+                  onPress={() => {
+                    setAdding(false)
+                    setAbout(id)
+                    setProblem(null)
+                  }}
+                />
+              ))}
+            </View>
+            {adding ? <CardFields draft={draft} /> : null}
           </SheetFields>
           <Problem text={problem} />
           <Actions leave={leave} onRemove={note ? remove : undefined} onClose={onClose} onSubmit={submit} />
@@ -164,7 +158,6 @@ type CardProps = {
 /** A card: its name, kind and colour. */
 export function CardSheet({ book, card, kind, onRemove, onClose }: CardProps) {
   const library = useLibrary()
-  const showSnackbar = useSnackbar()
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const draft = useCardDraft(book, card, kind?.id)
   const [problem, setProblem] = useState<string | null>(null)
@@ -180,11 +173,8 @@ export function CardSheet({ book, card, kind, onRemove, onClose }: CardProps) {
   }
 
   const remove = () => {
-    if (!card) return
     onClose()
     onRemove?.()
-    const before = library.editCards(book.id, (current) => removeCard(current, card.id))
-    showSnackbar('Ficha y notas eliminadas', { label: 'Deshacer', onPress: () => library.editCards(book.id, () => before) })
   }
 
   return (
@@ -204,7 +194,7 @@ export function CardSheet({ book, card, kind, onRemove, onClose }: CardProps) {
             <CardFields draft={draft} kinds={card !== undefined} nameRef={input} />
           </SheetFields>
           <Problem text={problem} />
-          <Actions leave={leave} onRemove={card ? remove : undefined} onClose={onClose} onSubmit={submit} />
+          <Actions leave={leave} onRemove={onRemove ? remove : undefined} onClose={onClose} onSubmit={submit} />
         </>
       )}
     </DialogFrame>
@@ -279,6 +269,125 @@ function Actions({ leave, onRemove, onClose, onSubmit }: { leave: Leave; onRemov
   )
 }
 
+/** Where the book first speaks of a card: a page or a chapter. */
+export function FirstMentionSheet({ first, pages, onChange, onClose }: { first: FirstMention | null; pages: number | null; onChange: (first: FirstMention | null) => void; onClose: () => void }) {
+  const field = useSheetInput()
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
+  const [unit, setUnit] = useState<FirstMention['unit']>(first?.unit ?? 'page')
+  const [text, setText] = useState(first ? String(first.number) : '')
+  const [problem, setProblem] = useState<string | null>(null)
+  const label = unit === 'page' ? 'Página' : 'Capítulo'
+
+  const submit = (leave: Leave) => {
+    const number = Number(text)
+    if (number < 1) return setProblem(unit === 'page' ? 'Escribe la página.' : 'Escribe el capítulo.')
+    if (unit === 'page' && pages && number > pages) return setProblem(`El libro tiene ${pages} páginas.`)
+    leave(() => {
+      onChange({ unit, number })
+      onClose()
+    })
+  }
+
+  return (
+    <DialogFrame placement="sheet" onDismiss={onClose} onShow={() => setTimeout(() => input.current?.focus(), KEYBOARD_DELAY_MS)}>
+      {(leave) => (
+        <>
+          <Text variant="headlineSmall" accessibilityRole="header">
+            Primera mención
+          </Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Página o capítulo" style={styles.chips}>
+            <FilterChip label="Página" selected={unit === 'page'} onPress={() => setUnit('page')} />
+            <FilterChip label="Capítulo" selected={unit === 'chapter'} onPress={() => setUnit('chapter')} />
+          </View>
+          <TextInput
+            {...field}
+            ref={input}
+            value={text}
+            onChangeText={(next) => {
+              setText(next.replace(/[^\d]/g, ''))
+              setProblem(null)
+            }}
+            keyboardType="number-pad"
+            maxLength={6}
+            placeholder={label}
+            accessibilityLabel={label}
+          />
+          <Problem text={problem} />
+          <View style={dialogActions}>
+            {first ? (
+              <Button
+                label="Quitar"
+                variant="text"
+                onPress={() =>
+                  leave(() => {
+                    onChange(null)
+                    onClose()
+                  })
+                }
+                style={styles.remove}
+              />
+            ) : null}
+            <Button label="Cancelar" variant="text" onPress={() => leave(onClose)} />
+            <Button label="Listo" onPress={() => submit(leave)} />
+          </View>
+        </>
+      )}
+    </DialogFrame>
+  )
+}
+
+/** The cards one can still be joined to; picking one closes. */
+export function ConnectSheet({ cards, options, onPick, onClose }: { cards: BookCards; options: readonly Card[]; onPick: (card: Card) => void; onClose: () => void }) {
+  const theme = useTheme()
+  return (
+    <DialogFrame placement="sheet" onDismiss={onClose}>
+      {(leave) => (
+        <>
+          <View>
+            <Text variant="headlineSmall" accessibilityRole="header">
+              Conectar con…
+            </Text>
+            <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+              Su mención se añade a las notas.
+            </Text>
+          </View>
+          <SheetFields>
+            <View>
+              {options.map((card) => (
+                <PressableScale
+                  key={card.id}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    leave(() => {
+                      onPick(card)
+                      onClose()
+                    })
+                  }
+                  haptic
+                  pressedScale={0.98}
+                  rippleColor={theme.ripple}
+                  style={styles.option}
+                >
+                  <CardFigure card={card} kind={kindOf(cards, card)} size={40} />
+                  <View style={styles.flex}>
+                    <Text variant="titleMedium">{card.name}</Text>
+                    <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+                      {kindLabel(kindOf(cards, card))}
+                    </Text>
+                  </View>
+                </PressableScale>
+              ))}
+            </View>
+          </SheetFields>
+          <View style={dialogActions}>
+            <Button label="Cancelar" variant="text" onPress={() => leave(onClose)} />
+          </View>
+        </>
+      )}
+    </DialogFrame>
+  )
+}
+
 function Problem({ text }: { text: string | null }) {
   const theme = useTheme()
   if (!text) return null
@@ -294,4 +403,6 @@ const styles = StyleSheet.create({
   note: { minHeight: 88, maxHeight: 160 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.lg, paddingVertical: spacing.sm },
   remove: { marginRight: 'auto' },
+  flex: { flex: 1 },
+  option: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, overflow: 'hidden' },
 })

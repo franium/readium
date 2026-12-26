@@ -25,7 +25,7 @@ type CardsView = 'list' | 'map'
 
 /** The cards of a book, as a list or as a map. */
 export default function CardsScreen() {
-  const { id, view: asked } = useLocalSearchParams<{ id: string; view?: string }>()
+  const { id, view: asked, card: start } = useLocalSearchParams<{ id: string; view?: string; card?: string }>()
   const router = useRouter()
   const theme = useTheme()
   const book = useBook(id)
@@ -72,7 +72,7 @@ export default function CardsScreen() {
           <EmptyState icon="menu_book" title="Libro no encontrado" body="Puede que lo hayas eliminado de tu biblioteca." />
         </View>
       ) : view === 'map' && cards.cards.length > 0 ? (
-        <CardMapView book={book} onOpen={open} />
+        <CardMapView book={book} start={start} onOpen={open} />
       ) : (
         <Animated.ScrollView
           onScroll={onScroll}

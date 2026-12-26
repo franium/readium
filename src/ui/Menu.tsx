@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Appear } from './Appear'
 import { Icon, type IconName } from './Icon'
+import { IconButton } from './IconButton'
 import { popupEnter, popupExit, reflow } from './motion'
 import { useOverlay } from './Overlay'
 import { PressableScale } from './PressableScale'
@@ -80,6 +81,28 @@ export function MenuChip<T extends string>({ label, value, options, onChange, ic
         <Icon name="arrow_drop_down" size={18} color={ink} />
       </PressableScale>
     </Appear>
+  )
+}
+
+type MenuButtonProps<T extends string> = { label: string; icon: IconName; options: readonly { value: T; label: string }[]; onChoose: (value: T) => void }
+
+/** A round button that opens a menu of actions, its right edge under the button's. */
+export function MenuButton<T extends string>({ label, icon, options, onChoose }: MenuButtonProps<T>) {
+  const overlay = useOverlay()
+  const window = useWindowDimensions()
+  const anchor = useRef<ComponentRef<typeof View>>(null)
+  const open = () =>
+    anchor.current?.measureInWindow((x, y, width, height) => {
+      const left = Math.min(x + width - MENU_WIDTH, window.width - MENU_WIDTH - spacing.sm)
+      overlay.show(
+        <MenuSurface label={label} value={null} options={options} top={y + height + spacing.xs} left={left} originX={x + width - left} onClose={overlay.hide} onChange={onChoose} />,
+        overlay.hide,
+      )
+    })
+  return (
+    <View ref={anchor} collapsable={false}>
+      <IconButton icon={icon} variant="soft" accessibilityLabel={label} onPress={open} />
+    </View>
   )
 }
 

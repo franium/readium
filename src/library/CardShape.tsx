@@ -30,6 +30,9 @@ export function ShapeView({ shape, size, color }: { shape: Shape; size: number; 
   )
 }
 
+/** From this size on, the initial grows with the figure. */
+const LARGE = 72
+
 /** “La jerarquía” goes by its J. */
 const ARTICLE = /^(el|la|los|las)\s+/i
 
@@ -64,7 +67,7 @@ export function CardFigure({ card, kind, size, selected = false }: { card: Card;
       <ShapeView shape={kind.shape} size={size} color={own ?? bg} />
       {own ? null : (
         <View style={[StyleSheet.absoluteFill, styles.center]}>
-          <Text variant="titleMedium" color={fg} allowFontScaling={false}>
+          <Text variant="titleMedium" color={fg} allowFontScaling={false} style={size >= LARGE && { fontSize: size * 0.42, lineHeight: size * 0.54 }}>
             {[...card.name.replace(ARTICLE, '')][0]?.toLocaleUpperCase('es')}
           </Text>
         </View>
