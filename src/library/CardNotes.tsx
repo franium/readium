@@ -38,11 +38,6 @@ export function NoteList({ notes, cards, onOpen }: { notes: readonly CardNote[];
           style={[styles.note, { backgroundColor: theme.surfaceContainerLowest }, index === 0 && styles.first, index === notes.length - 1 && styles.last]}
         >
           <NoteText text={note.text} cards={cards} />
-          {note.page !== null ? (
-            <Text variant="figure" color={theme.onSurfaceVariant}>
-              Pág. {note.page}
-            </Text>
-          ) : null}
         </PressableScale>
       ))}
     </View>

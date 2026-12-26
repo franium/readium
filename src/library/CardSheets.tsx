@@ -32,7 +32,6 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const cards = book.cards ?? NO_CARDS
   const [text, setText] = useState(note?.text ?? '')
-  const [page, setPage] = useState(note?.page ? String(note.page) : '')
   const [about, setAbout] = useState<string | null>(note ? note.card : (card ?? null))
   const [adding, setAdding] = useState(!note && cards.cards.length === 0)
   const [problem, setProblem] = useState<string | null>(null)
@@ -53,7 +52,7 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
         const made = adding ? draft.result() : null
         const next = made ? saveCard(current, made, draft.kind) : current
         if (empty) return next
-        return saveCardNote(next, { id: note?.id ?? `n${Date.now()}`, text, page: Number(page) || null, card: made?.id ?? about })
+        return saveCardNote(next, { id: note?.id ?? `n${Date.now()}`, text, page: note?.page ?? null, card: made?.id ?? about })
       })
       haptic.confirm()
       onClose()
@@ -144,16 +143,6 @@ export function CardNoteSheet({ book, note, card, onClose }: NoteProps) {
                 {adding ? <CardFields draft={draft} /> : null}
               </>
             )}
-            <TextInput
-              {...common}
-              value={page}
-              onChangeText={(next) => setPage(next.replace(/[^\d]/g, ''))}
-              keyboardType="number-pad"
-              maxLength={6}
-              placeholder="Página (opcional)"
-              accessibilityLabel="Página, opcional"
-              style={[styles.input, typescale.bodyLarge, field]}
-            />
           </SheetFields>
           <Problem text={problem} />
           <Actions leave={leave} onRemove={note ? remove : undefined} onClose={onClose} onSubmit={submit} />
