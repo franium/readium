@@ -52,6 +52,9 @@ export function Screen({ title, children, trailing, below }: Props) {
   const reset = useCallback(() => scrollY.set(withSpring(0, motion.defaultSpatial)), [scrollY])
 
   const headerHeight = insets.top + (title ? TOP_BAR_HEIGHT : 0) + belowHeight
+  // Reanimated holds a view that is entering where it started, so content that came before `below` is
+  // measured would stay under it.
+  const measured = !below || belowHeight > 0
   const context = useMemo(
     () => ({ inset: headerHeight, onScroll, reset, scrollY }),
     [headerHeight, onScroll, reset, scrollY],
@@ -68,7 +71,7 @@ export function Screen({ title, children, trailing, below }: Props) {
   return (
     <ScreenScrollContext.Provider value={context}>
       <View style={[styles.root, { backgroundColor: theme.surface }]}>
-        <View style={[styles.flex, { paddingTop: headerHeight }]}>{children}</View>
+        <View style={[styles.flex, { paddingTop: headerHeight }]}>{measured ? children : null}</View>
         <Animated.View style={[styles.bar, { height: headerHeight }, bar]}>
           {title ? (
             <>
