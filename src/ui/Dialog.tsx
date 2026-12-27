@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
+import { Backdrop, InsideDialog } from './Backdrop'
 import { Button } from './Button'
 import { DIALOG_ENTER, DIALOG_EXIT, DIALOG_FROM_Y, DIALOG_TO_Y, SHEET_Y } from './motion'
 import { Text } from './Text'
@@ -40,7 +41,6 @@ export function DialogFrame({ onDismiss, onShow, color, placement = 'center', un
     opacity.set(withTiming(1, DIALOG_ENTER))
     translateY.set(withTiming(0, DIALOG_ENTER))
   }, [opacity, translateY])
-  const scrimStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }))
   const dialogStyle = useAnimatedStyle(() => ({ opacity: opacity.get(), transform: [{ translateY: translateY.get() }] }))
 
   const leaving = useSharedValue(false)
@@ -71,7 +71,7 @@ export function DialogFrame({ onDismiss, onShow, color, placement = 'center', un
       {/* A Modal is its own window: gestures inside need their own root. */}
       <GestureHandlerRootView style={styles.window}>
         <KeyboardAvoidingView behavior="padding" style={[styles.frame, sheet && styles.sheetFrame]}>
-          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }, scrimStyle]} />
+          <Backdrop progress={opacity} />
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar" onPress={dismiss} />
           <Animated.View
             accessibilityViewIsModal
@@ -82,20 +82,22 @@ export function DialogFrame({ onDismiss, onShow, color, placement = 'center', un
               dialogStyle,
             ]}
           >
-            {children(leave)}
+            <InsideDialog>{children(leave)}</InsideDialog>
           </Animated.View>
         </KeyboardAvoidingView>
         {asking ? (
-          <ConfirmDialog
-            title="¿Salir sin guardar?"
-            supporting="Perderás lo que has escrito."
-            confirmLabel="Salir"
-            onConfirm={() => {
-              setAsking(false)
-              leave(onDismiss)
-            }}
-            onDismiss={() => setAsking(false)}
-          />
+          <InsideDialog>
+            <ConfirmDialog
+              title="¿Salir sin guardar?"
+              supporting="Perderás lo que has escrito."
+              confirmLabel="Salir"
+              onConfirm={() => {
+                setAsking(false)
+                leave(onDismiss)
+              }}
+              onDismiss={() => setAsking(false)}
+            />
+          </InsideDialog>
         ) : null}
       </GestureHandlerRootView>
     </Modal>

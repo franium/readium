@@ -23,6 +23,7 @@ import { SagaWatcher } from '@/library/SagaNews'
 import { LoanReminders } from '@/library/LoanReminders'
 import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
+import { BackdropTarget } from '@/ui/Backdrop'
 import { OverlayProvider } from '@/ui/Overlay'
 import { SnackbarProvider } from '@/ui/Snackbar'
 import { useTheme } from '@/ui/theme'
@@ -51,7 +52,9 @@ export default function RootLayout() {
         <LibraryProvider>
           <SnackbarProvider>
             <OverlayProvider>
-              <AppStack fontsLoaded={fontsLoaded} />
+              <BackdropTarget>
+                <AppStack fontsLoaded={fontsLoaded} />
+              </BackdropTarget>
             </OverlayProvider>
           </SnackbarProvider>
         </LibraryProvider>
