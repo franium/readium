@@ -96,8 +96,9 @@ export default function LibraryScreen() {
     setLinkedShelf(params.shelf)
     setSelected(null)
   }
-  const shelf: Shelf =
-    selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : books.some((b) => b.shelf === 'reading') ? 'reading' : 'want')
+  // Opens on Por leer: what is being read is already on Inicio. With nothing waiting, on Leyendo if it has something.
+  const opening: Shelf = !books.some((b) => b.shelf === 'want') && books.some((b) => b.shelf === 'reading') ? 'reading' : 'want'
+  const shelf: Shelf = selected?.shelf ?? (isShelf(params.shelf) ? params.shelf : opening)
   // Only the topics of the shelf on screen: a chip with nothing behind it would empty the list.
   const shelfBooks = useMemo(() => books.filter((b) => b.shelf === shelf), [books, shelf])
   const topics = useMemo(() => TOPICS.filter((t) => shelfBooks.some((b) => b.topics?.includes(t))), [shelfBooks])
