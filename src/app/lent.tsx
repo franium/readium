@@ -47,7 +47,7 @@ export default function LentScreen() {
               item.lentTo ? (
                 // A loan of months stands out: it may be time to ask for it back.
                 <Text variant="labelLarge" color={isLongLoan(item.lentTo.at, now) ? theme.error : theme.primary} numberOfLines={2}>
-                  {`${item.lentTo.name}, ${lentFor(item.lentTo.at, now)}${isLongLoan(item.lentTo.at, now) ? ' · ¿Te lo devolvió?' : ''}`}
+                  {`${item.lentTo.name}, ${lentFor(item.lentTo.at, now)}${isLongLoan(item.lentTo.at, now) ? ' · ¿Te\u00a0lo\u00a0devolvió?' : ''}`}
                 </Text>
               ) : null
             }

@@ -147,11 +147,12 @@ export default function CardScreen() {
         trailing={
           <View style={styles.actions}>
             <IconButton icon="hub" variant="soft" accessibilityLabel="Ver en el mapa" onPress={openMap} />
+            {/* Deleting can be undone, so it asks only when there is something unsaved, which undoing does not bring back. */}
             <MenuButton
               icon="more_vert"
               label="Más opciones"
               options={[{ value: 'edit', label: 'Cambiar nombre y tipo' }, { value: 'delete', label: 'Eliminar la ficha' }]}
-              onChoose={(value) => (value === 'edit' ? setSheet('card') : setAsking({ type: 'delete' }))}
+              onChoose={(value) => (value === 'edit' ? setSheet('card') : changed ? setAsking({ type: 'delete' }) : setRemoving(true))}
             />
           </View>
         }
@@ -350,7 +351,7 @@ export default function CardScreen() {
       {asking ? (
         <ConfirmDialog
           title={asking.type === 'leave' ? '¿Salir sin guardar?' : `¿Eliminar a ${card.name}?`}
-          supporting={asking.type === 'leave' ? 'Perderás los cambios de esta ficha.' : 'Se borran también sus notas.'}
+          supporting={asking.type === 'leave' ? 'Perderás los cambios de esta ficha.' : 'Se borran también sus notas, y perderás lo que no has guardado.'}
           confirmLabel={asking.type === 'leave' ? 'Salir' : 'Eliminar'}
           onConfirm={() => {
             setAsking(null)

@@ -246,6 +246,9 @@ export default function LibraryScreen() {
                           label: BOOK_SORT_LABEL[value],
                         }))}
                       />
+                      {choosing || visible.length === 0 ? null : (
+                        <FilterChip role="button" label="Seleccionar" selected={false} onPress={() => librarySelection.start()} />
+                      )}
                       {hasWanted ? (
                         <FilterChip
                           role="checkbox"
@@ -275,9 +278,6 @@ export default function LibraryScreen() {
                           onPress={() => setTopic(activeTopic === value ? ALL_TOPICS : value)}
                         />
                       ))}
-                      {choosing || visible.length === 0 ? null : (
-                        <FilterChip role="button" label="Seleccionar" selected={false} onPress={() => librarySelection.start()} />
-                      )}
                     </ScrollView>
                   ) : null}
                 </View>
