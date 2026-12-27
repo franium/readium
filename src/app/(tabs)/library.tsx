@@ -212,7 +212,7 @@ export default function LibraryScreen() {
             books={visible}
             chosen={chosen}
             asGrid={asGrid}
-            groups={books.length > 0 && !choosing ? <GroupLinks /> : undefined}
+            lead={shelf === 'want' && counts.want > 0 && !choosing && !searching ? <WhatNext /> : undefined}
             query={query}
             tools={
               // Nothing to find or sort on an empty shelf, unless a search is what emptied it.
@@ -323,13 +323,12 @@ export default function LibraryScreen() {
   )
 }
 
-/** The other two ways to look at the library, whatever the shelf. */
-function GroupLinks() {
+/** For who cannot decide among the books waiting. */
+function WhatNext() {
   const router = useRouter()
   return (
-    <View style={styles.groupLinks}>
-      <Button label="Series" variant="tonal" size="small" icon="auto_stories" onPress={() => router.push('/series')} style={styles.selectionAction} />
-      <Button label="Colecciones" variant="tonal" size="small" icon="collections_bookmark" onPress={() => router.push('/collections')} style={styles.selectionAction} />
+    <View style={styles.lead}>
+      <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
     </View>
   )
 }
@@ -403,7 +402,7 @@ function ShelfList({
   books,
   chosen,
   asGrid,
-  groups,
+  lead,
   query,
   tools,
   empty,
@@ -411,7 +410,8 @@ function ShelfList({
   books: Book[]
   chosen: readonly string[] | null
   asGrid: boolean
-  groups: ReactElement | undefined
+  /** Above the search, on the shelf that has it. */
+  lead: ReactElement | undefined
   /** What the reader is looking for: a row says where it is when it is not in the title. */
   query: string
   tools: ReactElement | undefined
@@ -443,7 +443,7 @@ function ShelfList({
       contentContainerStyle={[styles.list, { paddingTop: inset }]}
       ListHeaderComponent={
         <>
-          {groups}
+          {lead}
           {tools}
         </>
       }
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
   whenRead: { gap: spacing.sm },
   selectionActions: { flexDirection: 'row', gap: spacing.sm },
   selectionAction: { flex: 1, paddingHorizontal: spacing.sm },
-  groupLinks: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter },
+  lead: { paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter },
   group: { paddingBottom: spacing.xs },
   tools: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter, paddingBottom: spacing.sm },
   // Runs off the edges, with room for the chips' 48dp touch targets.

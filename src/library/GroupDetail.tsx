@@ -89,7 +89,7 @@ export function GroupDetail({ kind, name, books, onBack, onAdd, suggestions, act
           </>
         }
       />
-      <PageNavigationBar active="library" />
+      <PageNavigationBar active="groups" />
     </View>
   )
 }

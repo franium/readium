@@ -118,7 +118,7 @@ export default function YearScreen() {
           ) : null}
         </Animated.ScrollView>
       )}
-      <PageNavigationBar active="profile" />
+      <PageNavigationBar active="index" />
       {sharing ? <YearShareSheet year={year} summary={summary} onClose={() => setSharing(false)} /> : null}
     </View>
   )

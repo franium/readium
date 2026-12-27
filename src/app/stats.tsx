@@ -118,7 +118,7 @@ export default function StatsScreen() {
           ) : null}
         </Animated.ScrollView>
       )}
-      <PageNavigationBar active="profile" />
+      <PageNavigationBar active="index" />
     </View>
   )
 }

@@ -57,7 +57,7 @@ export default function QuotesScreen() {
         renderItem={({ item }) => <QuoteCard item={item} onShare={() => setSharing(item)} />}
       />
       {sharing ? <QuoteShareSheet book={sharing.book} quote={sharing.quote} onClose={() => setSharing(null)} /> : null}
-      <PageNavigationBar active="profile" />
+      <PageNavigationBar active="index" />
     </View>
   )
 }

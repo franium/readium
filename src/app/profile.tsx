@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
 import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
 import { isLongLoan, lentBooks } from '@/library/loans'
@@ -21,13 +21,14 @@ import { ChoiceDialog } from '@/ui/ChoiceDialog'
 import { Dialog, dialogActions } from '@/ui/Dialog'
 import { Figure } from '@/ui/Figure'
 import { Icon, type IconName } from '@/ui/Icon'
+import { PageNavigationBar } from '@/ui/NavigationBar'
 import { PressableScale } from '@/ui/PressableScale'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { Screen, useScreenScroll } from '@/ui/Screen'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Switch } from '@/ui/Switch'
 import { Text } from '@/ui/Text'
 import { radius, spacing, tabular, useTheme } from '@/ui/theme'
+import { TopBar } from '@/ui/TopBar'
 import { useNow } from '@/ui/useNow'
 
 const REPOSITORY = 'https://github.com/franium/readium'
@@ -41,16 +42,12 @@ const APPEARANCES = [
 
 /** The reader's own place: who they are, what they have read, and how Readium is set up. */
 export default function ProfileScreen() {
-  return (
-    <Screen title="Perfil">
-      <ProfileContent />
-    </Screen>
-  )
-}
-
-function ProfileContent() {
   const router = useRouter()
-  const { inset, onScroll } = useScreenScroll()
+  const theme = useTheme()
+  const scrollY = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollY.set(event.contentOffset.y)
+  })
   const books = useBooks()
   const settings = useSettings()
   useSyncExternalStore(settings.subscribe, settings.getVersion)
@@ -68,129 +65,132 @@ function ProfileContent() {
   const [sharingWishes, setSharingWishes] = useState(false)
 
   return (
-    <Animated.ScrollView
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      onScroll={onScroll}
-      scrollEventThrottle={16}
-      style={{ marginTop: -inset }}
-      contentContainerStyle={[styles.content, { paddingTop: inset + spacing.gutter }]}
-    >
-      <Reader books={books} />
-      <Figures books={books} />
-      <GoalCard books={books} />
+    <View style={[styles.flex, { backgroundColor: theme.surface }]}>
+      <TopBar prominent title="Perfil" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} scrollY={scrollY} />
+      <Animated.ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.content}
+      >
+        <Reader books={books} />
+        <Figures books={books} />
+        <GoalCard books={books} />
 
-      <Section title="Mi lectura">
-        <Row
-          icon="history"
-          label="Historial de lectura"
-          detail="Los libros que has terminado"
-          onPress={() => router.push('/history')}
-        />
-        <Row icon="bar_chart" label="Estadísticas" detail="Cómo lees, año a año" onPress={() => router.push('/stats')} />
-        {lent > 0 ? (
+        <Section title="Mi lectura">
           <Row
-            icon="book_2"
-            label="Prestados"
-            detail={`${lent === 1 ? '1 libro fuera de casa' : `${lent} libros fuera de casa`}${
-              longLent === 0 ? '' : longLent === lent ? ', desde hace tiempo' : `, ${longLent} desde hace tiempo`
-            }`}
-            onPress={() => router.push('/lent')}
+            icon="history"
+            label="Historial de lectura"
+            detail="Los libros que has terminado"
+            onPress={() => router.push('/history')}
           />
-        ) : null}
-        {wished > 0 ? (
+          <Row icon="bar_chart" label="Estadísticas" detail="Cómo lees, año a año" onPress={() => router.push('/stats')} />
+          {lent > 0 ? (
+            <Row
+              icon="book_2"
+              label="Prestados"
+              detail={`${lent === 1 ? '1 libro fuera de casa' : `${lent} libros fuera de casa`}${
+                longLent === 0 ? '' : longLent === lent ? ', desde hace tiempo' : `, ${longLent} desde hace tiempo`
+              }`}
+              onPress={() => router.push('/lent')}
+            />
+          ) : null}
+          {wished > 0 ? (
+            <Row
+              icon="redeem"
+              label="Compartir lista de deseos"
+              detail={wished === 1 ? '1 libro, para quien te pregunte qué regalarte' : `${wished} libros, para quien te pregunte qué regalarte`}
+              onPress={() => setSharingWishes(true)}
+            />
+          ) : null}
+          {sharingWishes ? <WishListShareSheet books={books} onClose={() => setSharingWishes(false)} /> : null}
           <Row
-            icon="redeem"
-            label="Compartir lista de deseos"
-            detail={wished === 1 ? '1 libro, para quien te pregunte qué regalarte' : `${wished} libros, para quien te pregunte qué regalarte`}
-            onPress={() => setSharingWishes(true)}
+            icon="edit_note"
+            label="Citas"
+            detail={quotes === 0 ? 'Los pasajes que quieras recordar' : quotes === 1 ? '1 cita guardada' : `${quotes} citas guardadas`}
+            onPress={() => router.push('/quotes')}
+            last
           />
-        ) : null}
-        {sharingWishes ? <WishListShareSheet books={books} onClose={() => setSharingWishes(false)} /> : null}
-        <Row
-          icon="edit_note"
-          label="Citas"
-          detail={quotes === 0 ? 'Los pasajes que quieras recordar' : quotes === 1 ? '1 cita guardada' : `${quotes} citas guardadas`}
-          onPress={() => router.push('/quotes')}
-        />
-        <ReminderRow />
-        <Row
-          icon="star"
-          label="Hardcover"
-          detail={hardcover ? 'Conectado' : 'Valoraciones de otros lectores'}
-          tone={hardcover ? 'active' : undefined}
-          onPress={() => router.push('/hardcover')}
-        />
-        <Row
-          icon="search"
-          label="Valoraciones al buscar"
-          detail="La nota de otros lectores en cada resultado"
-          checked={searchRatings}
-          onPress={() => setSearchRatings(!searchRatings)}
-          last
-        />
-      </Section>
+        </Section>
 
-      <Section title="Apariencia">
-        <Row
-          icon="contrast"
-          label="Tema"
-          detail={APPEARANCES.find(({ value }) => value === appearance)?.label ?? ''}
-          onPress={() => setChoosingTheme(true)}
-        />
-        <Row
-          icon="palette"
-          label="Widget con los colores del libro"
-          detail="El fondo sale de la portada"
-          checked={settings.widgetTint()}
-          onPress={() => settings.setWidgetTint(!settings.widgetTint())}
-          last
-        />
-        {choosingTheme ? (
-          <ChoiceDialog
-            title="Tema"
-            options={APPEARANCES}
-            value={appearance}
-            onChange={setAppearance}
-            onDismiss={() => setChoosingTheme(false)}
+        <Section title="Ajustes">
+          <ReminderRow />
+          <Row
+            icon="contrast"
+            label="Tema"
+            detail={APPEARANCES.find(({ value }) => value === appearance)?.label ?? ''}
+            onPress={() => setChoosingTheme(true)}
           />
-        ) : null}
-      </Section>
+          <Row
+            icon="palette"
+            label="Widget con los colores del libro"
+            detail="El fondo sale de la portada"
+            checked={settings.widgetTint()}
+            onPress={() => settings.setWidgetTint(!settings.widgetTint())}
+          />
+          <Row
+            icon="star"
+            label="Hardcover"
+            detail={hardcover ? 'Conectado' : 'Valoraciones de otros lectores'}
+            tone={hardcover ? 'active' : undefined}
+            onPress={() => router.push('/hardcover')}
+          />
+          <Row
+            icon="search"
+            label="Valoraciones al buscar"
+            detail="La nota de otros lectores en cada resultado"
+            checked={searchRatings}
+            onPress={() => setSearchRatings(!searchRatings)}
+            last
+          />
+          {choosingTheme ? (
+            <ChoiceDialog
+              title="Tema"
+              options={APPEARANCES}
+              value={appearance}
+              onChange={setAppearance}
+              onDismiss={() => setChoosingTheme(false)}
+            />
+          ) : null}
+        </Section>
 
-      <Section title="Datos y privacidad">
-        <Row
-          icon={drive.account && !drive.lastError && drive.foundAt === null ? 'cloud_upload' : 'cloud_off'}
-          label="Copias de seguridad"
-          detail={
-            !drive.account
-              ? 'Tus libros solo están en este teléfono'
-              : drive.foundAt !== null
-                ? 'Hay una copia en Drive: elige qué hacer con ella'
-                : drive.lastError
-                ? 'La última copia no se pudo guardar'
-                : drive.lastBackupAt
-                  ? `Google Drive, ${formatDateTime(drive.lastBackupAt)}`
-                  : 'Google Drive conectado'
-          }
-          tone={!drive.account || drive.lastError !== null || drive.foundAt !== null ? 'warning' : undefined}
-          onPress={() => router.push('/backup')}
-        />
-        <Row
-          icon="import_export"
-          label="Importar de Goodreads"
-          detail="Estantes, puntuaciones y fechas"
-          onPress={() => router.push('/goodreads-import')}
-        />
-        <Row icon="shield" label="Privacidad" detail="Qué guarda Readium y dónde" onPress={() => openPage(PRIVACY_POLICY)} />
-        <Row
-          icon="info"
-          label="Acerca de Readium"
-          detail={`Versión ${Constants.expoConfig?.version ?? '—'}`}
-          onPress={() => openPage(REPOSITORY)}
-          last
-        />
-      </Section>
-    </Animated.ScrollView>
+        <Section title="Datos y privacidad">
+          <Row
+            icon={drive.account && !drive.lastError && drive.foundAt === null ? 'cloud_upload' : 'cloud_off'}
+            label="Copias de seguridad"
+            detail={
+              !drive.account
+                ? 'Tus libros solo están en este teléfono'
+                : drive.foundAt !== null
+                  ? 'Hay una copia en Drive: elige qué hacer con ella'
+                  : drive.lastError
+                  ? 'La última copia no se pudo guardar'
+                  : drive.lastBackupAt
+                    ? `Google Drive, ${formatDateTime(drive.lastBackupAt)}`
+                    : 'Google Drive conectado'
+            }
+            tone={!drive.account || drive.lastError !== null || drive.foundAt !== null ? 'warning' : undefined}
+            onPress={() => router.push('/backup')}
+          />
+          <Row
+            icon="import_export"
+            label="Importar de Goodreads"
+            detail="Estantes, puntuaciones y fechas"
+            onPress={() => router.push('/goodreads-import')}
+          />
+          <Row icon="shield" label="Privacidad" detail="Qué guarda Readium y dónde" onPress={() => openPage(PRIVACY_POLICY)} />
+          <Row
+            icon="info"
+            label="Acerca de Readium"
+            detail={`Versión ${Constants.expoConfig?.version ?? '—'}`}
+            onPress={() => openPage(REPOSITORY)}
+            last
+          />
+        </Section>
+      </Animated.ScrollView>
+      <PageNavigationBar active="index" />
+    </View>
   )
 }
 
@@ -413,7 +413,7 @@ function Row({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.xl },
+  content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.xl },
   reader: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   figures: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderRadius: radius.card },
   divider: { width: StyleSheet.hairlineWidth },

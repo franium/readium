@@ -1,17 +1,16 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
+import Animated from 'react-native-reanimated'
 import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { FieldDialog } from '@/ui/FieldDialog'
 import { enterFromSide } from '@/ui/motion'
-import { PageNavigationBar } from '@/ui/NavigationBar'
+import { Screen, useScreenScroll } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
-import { spacing, useTheme } from '@/ui/theme'
-import { TopBar } from '@/ui/TopBar'
+import { spacing } from '@/ui/theme'
 import type { Book } from './book'
 import { BookGroupRow } from './BookGroupRow'
 import { CollectionNameDialog } from './CollectionNameDialog'
@@ -50,19 +49,20 @@ const STAGES = [
 type Group = { id: string; name: string; books: readonly Book[]; covers: readonly Book[] }
 
 /** The library's series and the reader's collections, one at a time. */
-export function GroupsPage({ initialView }: { initialView: GroupsView }) {
+export function GroupsPage({ linkedView }: { linkedView: GroupsView }) {
   const router = useRouter()
-  const theme = useTheme()
-  const scrollY = useSharedValue(0)
-  const onScroll = useAnimatedScrollHandler((event) => {
-    scrollY.set(event.contentOffset.y)
-  })
   const books = useBooks()
   const collections = useCollectionList()
-  const [view, setView] = useState(initialView)
+  const [view, setView] = useState(linkedView)
+  // A new link wins over the last manual choice.
+  const [linked, setLinked] = useState(linkedView)
+  if (linkedView !== linked) {
+    setLinked(linkedView)
+    setView(linkedView)
+  }
   const [switched, setSwitched] = useState(false)
   const [creating, setCreating] = useState(false)
-  const { title, icon, create, emptyTitle, emptyBody } = VIEWS[view]
+  const { create } = VIEWS[view]
 
   const series = useMemo(() => seriesGroups(books), [books])
   const groups = useMemo((): Group[] => {
@@ -88,21 +88,16 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
     router.push(view === 'series' ? { pathname: '/series/[id]', params: { id } } : { pathname: '/collection/[id]', params: { id } })
 
   const show = (next: GroupsView) => {
-    // Each list starts at its top.
-    scrollY.set(0)
     setSwitched(true)
     setView(next)
   }
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.surface }]}>
-      <TopBar
-        prominent
-        title={title}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/library'))}
-        scrollY={scrollY}
-        trailing={<Button label="Nueva" accessibilityLabel={create} icon="add" onPress={() => setCreating(true)} style={styles.create} />}
-        below={
+    <Screen
+      title="Grupos"
+      trailing={<Button label="Nueva" accessibilityLabel={create} icon="add" onPress={() => setCreating(true)} style={styles.create} />}
+      below={
+        <View style={styles.views}>
           <ButtonGroup
             accessibilityLabel="Ver"
             value={view}
@@ -112,45 +107,16 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
               { value: 'collections', label: VIEWS.collections.title },
             ]}
           />
-        }
-      />
+        </View>
+      }
+    >
       <Appear
         key={view}
         entering={switched ? enterFromSide(view === 'collections' ? 'forward' : 'back') : undefined}
         style={styles.flex}
       >
-        <Animated.FlatList
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          data={rows}
-          keyExtractor={(row) => ('heading' in row ? `heading:${row.heading}` : row.id)}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={styles.list}
-          ListEmptyComponent={<EmptyState icon={icon} title={emptyTitle} body={emptyBody} />}
-          renderItem={({ item }) => {
-            if ('heading' in item) {
-              return (
-                <Text variant="titleLarge" accessibilityRole="header" style={styles.heading}>
-                  {item.heading}
-                </Text>
-              )
-            }
-            const { detail, read, total } = groupSummary(item.books)
-            return (
-              <BookGroupRow
-                name={item.name}
-                detail={detail}
-                covers={item.covers}
-                icon={icon}
-                progress={{ read, total }}
-                onPress={() => open(item.id)}
-              />
-            )
-          }}
-        />
+        <GroupList rows={rows} view={view} onOpen={open} />
       </Appear>
-      <PageNavigationBar active="library" />
       {creating && view === 'collections' ? (
         <CollectionNameDialog onClose={() => setCreating(false)} onDone={(collection) => open(collection.id)} />
       ) : null}
@@ -173,13 +139,53 @@ export function GroupsPage({ initialView }: { initialView: GroupsView }) {
           onDismiss={() => setCreating(false)}
         />
       ) : null}
-    </View>
+    </Screen>
+  )
+}
+
+function GroupList({ rows, view, onOpen }: { rows: readonly (Group | { heading: string })[]; view: GroupsView; onOpen: (id: string) => void }) {
+  const { inset, onScroll } = useScreenScroll()
+  const { icon, emptyTitle, emptyBody } = VIEWS[view]
+  return (
+    <Animated.FlatList
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      data={rows}
+      keyExtractor={(row) => ('heading' in row ? `heading:${row.heading}` : row.id)}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      style={{ marginTop: -inset }}
+      contentContainerStyle={[styles.list, { paddingTop: inset + spacing.sm }]}
+      ListEmptyComponent={<EmptyState icon={icon} title={emptyTitle} body={emptyBody} />}
+      renderItem={({ item }) => {
+        if ('heading' in item) {
+          return (
+            <Text variant="titleLarge" accessibilityRole="header" style={styles.heading}>
+              {item.heading}
+            </Text>
+          )
+        }
+        const { detail, read, total } = groupSummary(item.books)
+        return (
+          <BookGroupRow
+            name={item.name}
+            detail={detail}
+            covers={item.covers}
+            icon={icon}
+            progress={{ read, total }}
+            onPress={() => onOpen(item.id)}
+          />
+        )
+      }}
+    />
   )
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  create: { paddingLeft: spacing.md, paddingRight: spacing.lg },
+  // Its edge is what sits on the gutter.
+  create: { marginRight: spacing.md, paddingLeft: spacing.md, paddingRight: spacing.lg },
+  views: { paddingHorizontal: spacing.gutter, paddingTop: spacing.xs, paddingBottom: spacing.md },
   heading: { paddingHorizontal: spacing.gutter, paddingTop: spacing.lg, paddingBottom: spacing.md },
-  list: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  list: { paddingBottom: spacing.xl },
 })

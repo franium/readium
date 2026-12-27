@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
+import { Avatar } from '@/library/Avatar'
 import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, type Book, type Shelf } from '@/library/book'
 import { GridItem, useGridColumns } from '@/library/BookGrid'
 import { useFinishBook } from '@/library/FinishCelebration'
@@ -45,15 +46,18 @@ export default function HomeScreen() {
   const now = useNow()
   const summary = useMemo(() => homeSummary(books, now), [books, now])
   const month = useMemo(() => monthSummary(books, now), [books, now])
-  const search = (
-    <View style={styles.search}>
+  const actions = (
+    <View style={styles.actions}>
       <IconButton icon="search" variant="soft" accessibilityLabel="Buscar libros nuevos" onPress={() => router.push('/search')} />
+      <PressableScale accessibilityRole="button" accessibilityLabel="Perfil y ajustes" onPress={() => router.push('/profile')} haptic pressedScale={0.94} style={styles.avatar}>
+        <Avatar size={48} />
+      </PressableScale>
     </View>
   )
 
   if (summary.isEmpty) {
     return (
-      <Screen title={<Wordmark />} trailing={search}>
+      <Screen title={<Wordmark />} trailing={actions}>
         <EmptyState
           icon="auto_stories"
           title="Tu biblioteca empieza aquí"
@@ -73,12 +77,13 @@ export default function HomeScreen() {
   const year = new Date(now).getFullYear()
   const { hello, line } = homeGreeting(summary, now)
   const whatNext =
-    summary.wantCount > 0 ? (
+    // With a book in hand the question can wait, on Por leer.
+    summary.wantCount > 0 && !current ? (
       <Button label="¿Qué leo ahora?" accessibilityHint="Te propone un libro de Por leer" variant="tonal" icon="auto_stories" onPress={() => router.push('/what-next')} />
     ) : null
 
   return (
-    <Screen title={<Wordmark />} trailing={search}>
+    <Screen title={<Wordmark />} trailing={actions}>
       <HomeScroll>
         <View>
           <Text variant="headlineMedium" accessibilityRole="header">
@@ -533,6 +538,10 @@ function YearCard({
           style={[styles.alignStart, styles.textAction]}
         />
       ) : null}
+      <View style={styles.yearLinks}>
+        <Button label="Historial" variant="tonal" size="small" icon="history" onPress={() => router.push('/history')} style={styles.yearLink} />
+        <Button label="Estadísticas" variant="tonal" size="small" icon="bar_chart" onPress={() => router.push('/stats')} style={styles.yearLink} />
+      </View>
       {editing ? (
         <GoalDialog year={year} onClose={() => setEditing(false)} />
       ) : null}
@@ -543,7 +552,8 @@ function YearCard({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   // Its circle ends on the cards' edge.
-  search: { marginRight: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginRight: spacing.md },
+  avatar: { borderRadius: radius.full, overflow: 'hidden' },
   emptyActions: { alignItems: 'center', gap: spacing.sm },
   content: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.xl },
   undated: { gap: spacing.xs },
@@ -568,6 +578,9 @@ const styles = StyleSheet.create({
   divider: { width: 1, alignSelf: 'stretch' },
   year: { borderRadius: radius.xl, padding: spacing.gutter, gap: spacing.sm },
   yearHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  // One under the other with large text.
+  yearLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.xs },
+  yearLink: { flexGrow: 1, flexBasis: 130, paddingHorizontal: spacing.md },
   goal: { gap: spacing.sm, paddingBottom: spacing.xs },
   pace: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingTop: spacing.xs },
   pacePill: { flexShrink: 1, borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: 6 },

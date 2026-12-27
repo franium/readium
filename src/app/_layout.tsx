@@ -98,11 +98,10 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         {/* Fades so the cover can fly from the list into the hero (see cover-flight). */}
         <Stack.Screen name="book/[id]" options={{ animation: 'fade' }} />
         <Stack.Screen name="search" />
-        <Stack.Screen name="collections" />
+        <Stack.Screen name="profile" />
         <Stack.Screen name="collection/[id]" />
         <Stack.Screen name="collection-books" />
         <Stack.Screen name="assign" />
-        <Stack.Screen name="series/index" />
         <Stack.Screen name="series/[id]" />
         <Stack.Screen name="series-books" />
         <Stack.Screen name="history" />

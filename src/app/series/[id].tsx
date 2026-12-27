@@ -58,7 +58,7 @@ export default function SeriesScreen() {
     }, [inOrder, showOrder]),
   )
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/series'))
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/groups'))
 
   if (!group) {
     return (
@@ -67,7 +67,7 @@ export default function SeriesScreen() {
         <View style={styles.flex}>
           <EmptyState icon="auto_stories" title="Esta serie ya no tiene libros" />
         </View>
-        <PageNavigationBar active="library" />
+        <PageNavigationBar active="groups" />
       </View>
     )
   }
@@ -92,7 +92,7 @@ export default function SeriesScreen() {
             trailing={<IconButton icon="check" accessibilityLabel="Listo" onPress={() => showOrder(false)} />}
           />
           <SeriesOrder books={group.books} scrollY={scrollY} />
-          <PageNavigationBar active="library" />
+          <PageNavigationBar active="groups" />
         </>
       ) : (
         <GroupDetail

@@ -13,7 +13,7 @@ import { fontFamily, motion, radius, spacing, useTheme } from './theme'
 export const TABS = [
   { name: 'index', title: 'Inicio', icon: 'home', href: '/' },
   { name: 'library', title: 'Biblioteca', icon: 'book_2', href: '/library' },
-  { name: 'profile', title: 'Perfil', icon: 'person', href: '/profile' },
+  { name: 'groups', title: 'Grupos', icon: 'collections_bookmark', href: '/groups' },
 ] as const satisfies { name: string; title: string; icon: IconName; href: string }[]
 
 /** The navigation bar of the tabs. */

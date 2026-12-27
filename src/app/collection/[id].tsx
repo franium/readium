@@ -30,7 +30,7 @@ export default function CollectionScreen() {
     return (bookIds ?? []).map((bookId) => byId.get(bookId)).filter((book): book is Book => book !== undefined)
   }, [books, bookIds])
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/collections'))
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/groups', params: { view: 'collections' } }))
 
   if (!collection) {
     return (
@@ -39,7 +39,7 @@ export default function CollectionScreen() {
         <View style={styles.flex}>
           <EmptyState icon="collections_bookmark" title="Esta colección ya no existe" />
         </View>
-        <PageNavigationBar active="library" />
+        <PageNavigationBar active="groups" />
       </View>
     )
   }

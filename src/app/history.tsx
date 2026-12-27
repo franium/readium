@@ -138,7 +138,7 @@ export default function HistoryScreen() {
           renderItem={({ item }) => ('key' in item ? <EntryCard entry={item} /> : <MonthHeader month={item} />)}
         />
       </Appear>
-      <PageNavigationBar active="profile" />
+      <PageNavigationBar active="index" />
     </View>
   )
 }
