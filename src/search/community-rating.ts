@@ -13,8 +13,11 @@ type FetchLike = (url: string, init?: FetchInit) => Promise<{ ok: boolean; json:
 /** Gives the signed-in user's Hardcover access token, or null when Hardcover is not connected. */
 export type HardcoverTokens = { accessToken: () => Promise<string | null> }
 
-/** What Open Library and Hardcover said of a book, and when. Google's terms do not let its answers be kept. */
-export type StoredRating = { rating: CommunityRating | null; at: number }
+/**
+ * What Open Library and Hardcover said of a book, and when. Google's terms do not let its answers be kept.
+ * `partial`: asked for along with the rest of the library, which finds less than the book's own page.
+ */
+export type StoredRating = { rating: CommunityRating | null; at: number; partial?: true }
 
 /** Keeps ratings between sessions. A failure only means asking again. */
 export type RatingStore = {
@@ -26,6 +29,8 @@ const DAY_MS = 86_400_000
 /** Averages move slowly; a book without one may get its first votes sooner. */
 const RATED_FRESH_MS = 30 * DAY_MS
 const UNRATED_FRESH_MS = 7 * DAY_MS
+/** Books of the library asked for in each request. */
+const LIBRARY_CHUNK = 50
 
 const GOOGLE = 'https://www.googleapis.com/books/v1/volumes'
 const OPEN_LIBRARY = 'https://openlibrary.org'
@@ -130,6 +135,14 @@ export function fromHardcoverSearch(body: HardcoverSearchResponse | null | undef
     if (!best || count > best.count) best = { average, count, source: 'Hardcover' }
   }
   return best
+}
+
+type RatedDoc = { key?: string; isbn?: string[]; ratings_average?: number; ratings_count?: number }
+
+/** How Open Library finds a book for certain: the work it came from, or its ISBN. */
+function openLibraryTerm(book: BookInfo): string | null {
+  if (book.id.startsWith('ol:')) return `key:"/works/${book.id.slice(3)}"`
+  return book.isbn ? `isbn:${book.isbn}` : null
 }
 
 type OpenLibraryWork = { id: string; title: string | null }
@@ -285,7 +298,66 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
     return original && normalizeTitle(original) !== normalizeTitle(book.title) ? search(original) : null
   }
 
+  // By ISBN too: another one may find what the last did not.
+  const storeKeyOf = (book: BookInfo, connected: boolean) => `${book.id}${connected ? '|hardcover' : ''}|${book.isbn ?? ''}`
+
+  const isRecent = (stored: StoredRating | null) => {
+    if (!stored) return false
+    const age = now() - stored.at
+    return age >= 0 && age < (stored.rating ? RATED_FRESH_MS : UNRATED_FRESH_MS)
+  }
+
+  /** Hardcover's ratings by ISBN, into `byIsbn`, in a single request. */
+  async function listHardcover(token: string, books: readonly BookInfo[], signal?: AbortSignal): Promise<void> {
+    const isbns = [...new Set(books.flatMap((b) => (b.isbn && !byIsbn.has(b.isbn) ? [b.isbn] : [])))]
+    if (isbns.length === 0) return
+    const body = (await hardcoverQuery(token, HARDCOVER_LIST, { isbns }, signal)) as HardcoverResponse
+    const editions = body.data?.editions ?? []
+    for (const isbn of isbns) byIsbn.set(isbn, pickRating(editions.filter((e) => e.isbn_13 === isbn).map(fromHardcoverEdition)))
+  }
+
+  /** Open Library's ratings by book id, in a single request. */
+  async function listOpenLibrary(books: readonly BookInfo[]): Promise<Map<string, CommunityRating>> {
+    const ratings = new Map<string, CommunityRating>()
+    const terms = [...new Set(books.flatMap((book) => openLibraryTerm(book) ?? []))]
+    if (terms.length === 0) return ratings
+    const params = new URLSearchParams({ q: terms.join(' OR '), fields: 'key,isbn,ratings_average,ratings_count', limit: String(2 * terms.length) })
+    const docs = ((await json(`${OPEN_LIBRARY}/search.json?${params.toString()}`)) as { docs?: RatedDoc[] }).docs ?? []
+    for (const book of books) {
+      // The same ISBN may be in two works, one of them an empty duplicate.
+      const found = docs.filter((d) => (book.id.startsWith('ol:') ? d.key === `/works/${book.id.slice(3)}` : book.isbn && d.isbn?.includes(book.isbn)))
+      const rating = pickRating(found.map((d) => fromOpenLibrary({ summary: { average: d.ratings_average, count: d.ratings_count } })))
+      if (rating) ratings.set(book.id, rating)
+    }
+    return ratings
+  }
+
   return {
+    /**
+     * Keeps the ratings of the whole library, many books to a request, so that a page has one to show the
+     * first time it opens. Only the books without a recent one are asked for, and the round ends at the
+     * first failure: the rest wait for the next.
+     */
+    async prefetch(books: readonly BookInfo[], active: () => boolean = () => true): Promise<void> {
+      if (!store) return
+      const token = (await options.hardcover?.accessToken()) ?? null
+      const pending: { book: BookInfo; key: string; stored: StoredRating | null }[] = []
+      for (const book of books) {
+        if (!book.isbn && !openLibraryTerm(book)) continue
+        const key = storeKeyOf(book, token !== null)
+        const stored = await store.read(key)
+        if (!isRecent(stored)) pending.push({ book, key, stored })
+      }
+      for (let i = 0; i < pending.length && active(); i += LIBRARY_CHUNK) {
+        const chunk = pending.slice(i, i + LIBRARY_CHUNK)
+        const asked = chunk.map(({ book }) => book)
+        const [openLibraryRatings] = await Promise.all([listOpenLibrary(asked), token ? listHardcover(token, asked) : null])
+        for (const { book, key, stored } of chunk) {
+          const fromList = pickRating([openLibraryRatings.get(book.id) ?? null, (token && book.isbn && byIsbn.get(book.isbn)) || null])
+          await store.write(key, { rating: fromList ?? stored?.rating ?? null, at: now(), partial: true })
+        }
+      }
+    },
     /**
      * Hardcover's ratings for a list of results, by book id, in a single request. Matches by ISBN only:
      * the search by title costs a request per book, so `lookupMissing` does it for the few on screen.
@@ -294,12 +366,7 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
       const ratings = new Map<string, CommunityRating>()
       const token = await options.hardcover?.accessToken()
       if (!token) return ratings
-      const isbns = [...new Set(books.flatMap((b) => (b.isbn && !byIsbn.has(b.isbn) ? [b.isbn] : [])))]
-      if (isbns.length > 0) {
-        const body = (await hardcoverQuery(token, HARDCOVER_LIST, { isbns }, signal)) as HardcoverResponse
-        const editions = body.data?.editions ?? []
-        for (const isbn of isbns) byIsbn.set(isbn, pickRating(editions.filter((e) => e.isbn_13 === isbn).map(fromHardcoverEdition)))
-      }
+      await listHardcover(token, books, signal)
       for (const { id, isbn } of books) {
         const rating = isbn ? byIsbn.get(isbn) : null
         if (rating) ratings.set(id, rating)
@@ -331,13 +398,11 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
       const token = options.hardcover ? await options.hardcover.accessToken().catch(() => undefined) : null
       const key = token === null ? book.id : `${book.id}|hardcover`
       if (cache.has(key)) return cache.get(key) ?? null
-      // By ISBN too: another one may find what the last did not.
-      const storeKey = `${key}|${book.isbn ?? ''}`
+      const storeKey = storeKeyOf(book, token !== null)
       const stored = (await store?.read(storeKey).catch(() => null)) ?? null
       if (signal?.aborted) throw aborted()
       if (stored?.rating) onStored?.(stored.rating)
-      const age = stored ? now() - stored.at : Infinity
-      const fresh = age >= 0 && age < (stored?.rating ? RATED_FRESH_MS : UNRATED_FRESH_MS)
+      const fresh = !stored?.partial && isRecent(stored)
 
       const keepable: Promise<CommunityRating | null>[] = []
       if (!fresh) {

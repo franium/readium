@@ -437,3 +437,89 @@ describe('ratings kept between sessions', () => {
     assert.deepEqual(await createRatingClient(fetchFn, { store: broken }).lookup(saved), openLibrary)
   })
 })
+
+describe('ratings of the whole library', () => {
+  const DAY = 86_400_000
+  const HC = 'https://api.hardcover.app/v1/graphql'
+  const dune = book('g1', '9780441013593')
+  const work = book('ol:OL9W')
+  const unknown = book('gr:3', '9780000000002')
+  const byHand = book('own:4')
+
+  function setup({ hardcover = true, entries = {} as Record<string, StoredRating>, fail = false } = {}) {
+    const kept = new Map(Object.entries(entries))
+    const store: RatingStore = { read: async (key) => kept.get(key) ?? null, write: async (key, stored) => void kept.set(key, stored) }
+    const calls: string[] = []
+    const fetchFn = async (url: string) => {
+      calls.push(url)
+      if (fail) return { ok: false, json: async () => null }
+      const body = url === HC
+        ? { data: { editions: [{ isbn_13: '9780441013593', book: { rating: 4.3, ratings_count: 800 } }] } }
+        : { docs: [
+            { key: '/works/OL2W', isbn: ['9780441013593'] },
+            { key: '/works/OL1W', isbn: ['0441013597', '9780441013593'], ratings_average: 4.1, ratings_count: 300 },
+            { key: '/works/OL9W', ratings_average: 3.9, ratings_count: 50 },
+          ] }
+      return { ok: true, json: async () => body }
+    }
+    const make = (now: number) => createRatingClient(fetchFn, { store, now: () => now, hardcover: { accessToken: async () => (hardcover ? 'token' : null) } })
+    return { kept, calls, make }
+  }
+
+  it('asks each source once for all of them, and keeps the one with more votes', async () => {
+    const { kept, calls, make } = setup()
+    await make(0).prefetch([dune, work, unknown, byHand])
+    assert.equal(calls.length, 2)
+    const q = new URL(calls.find((url) => url !== HC) ?? '').searchParams.get('q')
+    assert.equal(q, 'isbn:9780441013593 OR key:"/works/OL9W" OR isbn:9780000000002')
+    assert.deepEqual(Object.fromEntries(kept), {
+      'g1|hardcover|9780441013593': { rating: { average: 4.3, count: 800, source: 'Hardcover' }, at: 0, partial: true },
+      'ol:OL9W|hardcover|': { rating: { average: 3.9, count: 50, source: 'Open Library' }, at: 0, partial: true },
+      'gr:3|hardcover|9780000000002': { rating: null, at: 0, partial: true },
+    })
+  })
+
+  it('asks Hardcover for nothing when it is not connected', async () => {
+    const { kept, calls, make } = setup({ hardcover: false })
+    await make(0).prefetch([dune])
+    assert.ok(!calls.includes(HC))
+    assert.equal(kept.get('g1|9780441013593')?.rating?.source, 'Open Library')
+  })
+
+  it('does not ask again until they are old', async () => {
+    const { calls, make } = setup()
+    await make(0).prefetch([dune, unknown])
+    await make(6 * DAY).prefetch([dune, unknown])
+    assert.equal(calls.length, 2)
+    await make(8 * DAY).prefetch([dune, unknown])
+    assert.equal(calls.length, 4)
+    assert.equal(new URL(calls.filter((url) => url !== HC)[1] ?? '').searchParams.get('q'), 'isbn:9780000000002')
+  })
+
+  it('goes in requests of 50, and stops when the app leaves or a source fails', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => book(`ol:OL${i}W`))
+    const all = setup({ hardcover: false })
+    await all.make(0).prefetch(many)
+    assert.equal(all.calls.length, 3)
+
+    const left = setup({ hardcover: false })
+    await left.make(0).prefetch(many, () => left.calls.length === 0)
+    assert.equal(left.calls.length, 1)
+
+    const old = { rating: { average: 3, count: 9, source: 'Open Library' as const }, at: -90 * DAY }
+    const failing = setup({ hardcover: false, fail: true, entries: { 'ol:OL0W|': old } })
+    await assert.rejects(failing.make(0).prefetch(many))
+    assert.equal(failing.calls.length, 1)
+    assert.deepEqual(failing.kept.get('ol:OL0W|'), old)
+  })
+
+  it('shows at once on the page, which still asks every source', async () => {
+    const { calls, make } = setup({ hardcover: false })
+    await make(0).prefetch([dune])
+    calls.length = 0
+    const shown: unknown[] = []
+    await make(DAY).lookup(dune, undefined, (rating) => shown.push(rating))
+    assert.deepEqual(shown, [{ average: 4.1, count: 300, source: 'Open Library' }])
+    assert.ok(calls.some((url) => url.startsWith('https://openlibrary.org')))
+  })
+})

@@ -5,7 +5,7 @@ import { hardcoverSession } from './hardcover-auth'
 import { ratingStore } from './rating-store'
 import { searchClient } from './useBookSearch'
 
-const ratingClient = createRatingClient((url, init) => fetch(url, init), {
+export const ratingClient = createRatingClient((url, init) => fetch(url, init), {
   googleApiKey: process.env.EXPO_PUBLIC_GOOGLE_BOOKS_API_KEY,
   hardcover: hardcoverSession,
   store: ratingStore,

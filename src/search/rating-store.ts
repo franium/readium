@@ -2,8 +2,8 @@ import * as SQLite from 'expo-sqlite'
 import type { RatingStore, StoredRating } from './community-rating'
 
 const DATABASE_NAME = 'ratings.db'
-/** Books remembered, the least recent dropped first. */
-const MAX_RATINGS = 500
+/** Room for a whole library; past it, the least recent are dropped first. */
+const MAX_RATINGS = 5000
 
 async function open(): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(DATABASE_NAME)

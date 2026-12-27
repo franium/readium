@@ -6,6 +6,7 @@ import { hardcoverSession } from '@/search/hardcover-auth'
 import { createHardcoverSeriesClient } from '@/search/hardcover-series'
 import { getJson } from '@/search/open-library-client'
 import { fetchSeriesNames } from '@/search/series-name'
+import { ratingClient } from '@/search/useCommunityRating'
 import { classifyLibrary } from './classify'
 import { translateSeries } from './translate-series'
 
@@ -15,7 +16,7 @@ const hardcover = createHardcoverSeriesClient((url, init) => fetch(url, init), h
 const SETTLE_MS = 3000
 
 /**
- * Finds the series and topics of the books that lack them, and the Spanish names of the series,
+ * Keeps other readers' ratings of the library, finds the series and topics of the books that lack them, and the Spanish names of the series,
  * while the app is open: when it opens or comes back, and after adding books. Renders nothing.
  */
 export function ClassifyLibrary() {
@@ -33,6 +34,10 @@ export function ClassifyLibrary() {
       timer = setTimeout(async () => {
         if (running || !active()) return
         running = true
+        // First: it takes a few requests, where the rest goes book by book.
+        await ratingClient.prefetch(library.getSnapshot(), active).catch(() => {
+          // Offline or quota: each page asks for its own.
+        })
         await classifyLibrary(library, { fetchFacts: (book) => fetchBookFacts(book, getJson, hardcover.work), active })
         await translateSeries(library, settings, { fetchNames: (key) => fetchSeriesNames(key, getJson), active })
         running = false
