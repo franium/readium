@@ -162,8 +162,8 @@ export function ReadingSection({
         ) : null}
         {session ? <SessionTime session={session} /> : null}
         <View style={styles.pair}>
-          <Button label={session ? 'Terminar sesión' : 'Anotar página'} variant="tonal" onPress={() => setEditingPage(true)} style={styles.action} />
-          <Button label="Lo terminé" onPress={() => finishBook(info.id)} style={styles.action} />
+          <Button label={session ? 'Terminar sesión' : 'Anotar página'} onPress={() => setEditingPage(true)} style={styles.action} />
+          <Button label="Lo terminé" variant="tonal" onPress={() => finishBook(info.id)} style={styles.action} />
         </View>
         {startClock ? (
           <Button label="Empezar una sesión" accessibilityHint="Cuenta el tiempo que lees" variant="text" icon="timer" onPress={startClock} style={{ backgroundColor: theme.inset }} />
@@ -195,7 +195,8 @@ export function ReadingSection({
 /** The sage card; with a book, the page it is on next to the title and as a bar. */
 function ReadingCard({ book, children }: { book: Book | undefined; children: ReactNode }) {
   const theme = useTheme()
-  const counter = book ? pageCounter(book) : null
+  // A book not started has no progress to show; its pages are said under the title.
+  const counter = book && (book.shelf !== 'want' || book.currentPage) ? pageCounter(book) : null
   return (
     <Section
       title="Lectura"

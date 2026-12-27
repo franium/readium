@@ -319,9 +319,11 @@ function FeatureCard({ book, mode, eyebrow }: { book: Book; mode: 'reading' | 'n
       {session ? <SessionTime session={session} /> : null}
       {mode === 'reading' ? (
         <View style={styles.featureActions}>
-          <Button label={session ? 'Terminar sesión' : 'Anotar página'} variant="tonal" onPress={() => setEditingPage(true)} style={styles.featureAction} />
+          {/* The page is noted every day, and a book finished once: the daily one leads. */}
+          <Button label={session ? 'Terminar sesión' : 'Anotar página'} onPress={() => setEditingPage(true)} style={styles.featureAction} />
           <Button
             label="Lo terminé"
+            variant="tonal"
             onPress={() => finishBook(book.id)}
             style={styles.featureAction}
           />
@@ -505,20 +507,21 @@ function YearCard({
           </Text>
           <Button
             label={`Marcar los de ${year}`}
-            variant="tonal"
+            // It may stay for good, with books of other years: it must not outweigh the goal.
+            variant="text"
             icon="event_available"
             onPress={() => router.push('/mark-read')}
-            style={styles.alignStart}
+            style={[styles.alignStart, styles.textAction]}
           />
         </View>
       ) : null}
       {goal === null ? (
         <Button
           label="Ponerme una meta"
-          variant={undated > 0 ? 'text' : 'tonal'}
+          variant="tonal"
           icon="flag"
           onPress={() => setEditing(true)}
-          style={[styles.alignStart, undated > 0 && styles.textAction]}
+          style={styles.alignStart}
         />
       ) : null}
       {read > 0 ? (
@@ -543,7 +546,7 @@ const styles = StyleSheet.create({
   search: { marginRight: spacing.md },
   emptyActions: { alignItems: 'center', gap: spacing.sm },
   content: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.xl },
-  undated: { gap: spacing.sm },
+  undated: { gap: spacing.xs },
   textAction: { marginLeft: -spacing.md },
   alignStart: { alignSelf: 'flex-start' },
   section: { gap: spacing.md },

@@ -66,6 +66,8 @@ const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
 const ALL_TOPICS = 'all'
 /** Topics one tap away; the rest are in the Temas menu. */
 const TOPIC_CHIPS = 4
+/** With fewer books than this in Leyendo, all in sight, there is nothing to sort or filter. */
+const SORT_FROM = 5
 
 /** Horizontal travel before the swipe claims the touch, and the distance or speed that changes shelf. */
 const SWIPE_SLOP = 16
@@ -109,6 +111,7 @@ export default function LibraryScreen() {
     [books, query, activeTopic],
   )
   const searching = query.trim() !== '' || activeTopic !== ALL_TOPICS
+  const sortable = shelf !== 'reading' || shelfBooks.length >= SORT_FROM || activeTopic !== ALL_TOPICS
   // While searching, counts show where the matches are.
   const counts = useMemo(() => shelfCounts(searching ? matching : books), [searching, matching, books])
   const direction = selected?.direction ?? 'forward'
@@ -227,54 +230,56 @@ export default function LibraryScreen() {
                       />
                     )}
                   </View>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={styles.chipRow}
-                    contentContainerStyle={styles.chips}
-                  >
-                    <MenuChip
-                      label="Ordenar por"
-                      value={sort}
-                      onChange={setSort}
-                      options={(Object.keys(BOOK_SORT_LABEL) as BookSort[]).map((value) => ({
-                        value,
-                        label: BOOK_SORT_LABEL[value],
-                      }))}
-                    />
-                    {hasWanted ? (
-                      <FilterChip
-                        role="checkbox"
-                        label="Lista de deseos"
-                        selected={wantedOnly}
-                        onPress={() => setOnlyWanted(!wantedOnly)}
-                      />
-                    ) : null}
-                    {topics.length > 0 ? (
+                  {sortable ? (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={styles.chipRow}
+                      contentContainerStyle={styles.chips}
+                    >
                       <MenuChip
-                        label="Tema"
-                        icon="category"
-                        value={activeTopic}
-                        onChange={setTopic}
-                        options={[
-                          { value: ALL_TOPICS, label: 'Todos', chip: 'Temas' },
-                          ...topics.map((value) => ({ value, label: TOPIC_LABEL[value] })),
-                        ]}
+                        label="Ordenar por"
+                        value={sort}
+                        onChange={setSort}
+                        options={(Object.keys(BOOK_SORT_LABEL) as BookSort[]).map((value) => ({
+                          value,
+                          label: BOOK_SORT_LABEL[value],
+                        }))}
                       />
-                    ) : null}
-                    {mainTopics.map((value) => (
-                      <FilterChip
-                        key={value}
-                        role="checkbox"
-                        label={TOPIC_LABEL[value]}
-                        selected={activeTopic === value}
-                        onPress={() => setTopic(activeTopic === value ? ALL_TOPICS : value)}
-                      />
-                    ))}
-                    {choosing || visible.length === 0 ? null : (
-                      <FilterChip role="button" label="Seleccionar" selected={false} onPress={() => librarySelection.start()} />
-                    )}
-                  </ScrollView>
+                      {hasWanted ? (
+                        <FilterChip
+                          role="checkbox"
+                          label="Lista de deseos"
+                          selected={wantedOnly}
+                          onPress={() => setOnlyWanted(!wantedOnly)}
+                        />
+                      ) : null}
+                      {topics.length > 0 ? (
+                        <MenuChip
+                          label="Tema"
+                          icon="category"
+                          value={activeTopic}
+                          onChange={setTopic}
+                          options={[
+                            { value: ALL_TOPICS, label: 'Todos', chip: 'Temas' },
+                            ...topics.map((value) => ({ value, label: TOPIC_LABEL[value] })),
+                          ]}
+                        />
+                      ) : null}
+                      {mainTopics.map((value) => (
+                        <FilterChip
+                          key={value}
+                          role="checkbox"
+                          label={TOPIC_LABEL[value]}
+                          selected={activeTopic === value}
+                          onPress={() => setTopic(activeTopic === value ? ALL_TOPICS : value)}
+                        />
+                      ))}
+                      {choosing || visible.length === 0 ? null : (
+                        <FilterChip role="button" label="Seleccionar" selected={false} onPress={() => librarySelection.start()} />
+                      )}
+                    </ScrollView>
+                  ) : null}
                 </View>
               ) : undefined
             }
@@ -323,8 +328,8 @@ function GroupLinks() {
   const router = useRouter()
   return (
     <View style={styles.groupLinks}>
-      <Button label="Series" variant="tonal" icon="auto_stories" onPress={() => router.push('/series')} style={styles.selectionAction} />
-      <Button label="Colecciones" variant="tonal" icon="collections_bookmark" onPress={() => router.push('/collections')} style={styles.selectionAction} />
+      <Button label="Series" variant="tonal" size="small" icon="auto_stories" onPress={() => router.push('/series')} style={styles.selectionAction} />
+      <Button label="Colecciones" variant="tonal" size="small" icon="collections_bookmark" onPress={() => router.push('/collections')} style={styles.selectionAction} />
     </View>
   )
 }
@@ -351,17 +356,15 @@ function SelectionBar({ chosen }: { chosen: readonly string[] }) {
   const assign = (kind: 'series' | 'topics' | 'collection') => router.push({ pathname: '/assign', params: { kind } })
   return (
     <Appear entering={enterUp()} exiting={exitDown()} style={[styles.selectionBar, { backgroundColor: theme.surfaceContainer }]}>
-      <View style={styles.selectionHeader}>
-        <Text variant="labelLarge" color={theme.onSurfaceVariant}>
-          Añadir a
-        </Text>
-        <Button label="Marcar como leídos" variant="text" icon="done_all" onPress={() => setAsking(true)} style={styles.selectionRead} />
-      </View>
+      <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+        Añadir a
+      </Text>
       <View style={styles.selectionActions}>
         <Button label="Serie" variant="tonal" onPress={() => assign('series')} style={styles.selectionAction} />
         <Button label="Temas" variant="tonal" onPress={() => assign('topics')} style={styles.selectionAction} />
         <Button label="Colección" variant="tonal" onPress={() => assign('collection')} style={styles.selectionAction} />
       </View>
+      <Button label="Marcar como leídos" variant="text" icon="done_all" onPress={() => setAsking(true)} />
       {asking ? (
         <Dialog
           title={chosen.length === 1 ? '¿Cuándo lo leíste?' : '¿Cuándo los leíste?'}
@@ -474,9 +477,6 @@ const styles = StyleSheet.create({
   add: { marginLeft: spacing.xs, marginRight: spacing.md },
   actions: { flexDirection: 'row', alignItems: 'center' },
   selectionBar: { gap: spacing.sm, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, paddingBottom: spacing.sm },
-  // One under the other with large text.
-  selectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
-  selectionRead: { marginRight: -spacing.md },
   whenRead: { gap: spacing.sm },
   selectionActions: { flexDirection: 'row', gap: spacing.sm },
   selectionAction: { flex: 1, paddingHorizontal: spacing.sm },

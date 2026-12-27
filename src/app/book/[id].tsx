@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AppState, StyleSheet, TextInput, View } from 'react-native'
 import Animated, {
   Extrapolation,
@@ -166,6 +166,49 @@ export default function BookScreen() {
   const title = titleInSeries(info.title, series)
   const meta = [info.publishedYear, info.pageCount ? `${info.pageCount} páginas` : null].filter(Boolean).join(' · ')
 
+  const waiting = !saved || saved.shelf === 'want'
+  // Before starting a book, first what it is about; while reading it, what is written every day. How it is filed is set once.
+  // Each has its key, to move with the shelf without losing what is being written.
+  // What the reader thinks of the book, together. What happens in it goes on the cards.
+  const review = (
+    <Section key="review" title="Tu puntuación">
+      <View style={styles.rating}>
+        <RatingInput value={saved?.rating ?? null} onChange={setRating} size={36} />
+      </View>
+      {saved ? (
+        <View style={styles.review}>
+          <Text variant="titleMedium" accessibilityRole="header">
+            Tu reseña
+          </Text>
+          <Notes key={`notes-${saved.id}`} book={saved} />
+        </View>
+      ) : null}
+    </Section>
+  )
+  const happened = saved ? (
+    <Fragment key="happened">
+      <QuotesSection book={saved} />
+      <SessionsSection book={saved} />
+    </Fragment>
+  ) : null
+  const filing = saved ? (
+    <Fragment key="filing">
+      <SeriesSection key={`series-${saved.id}`} book={saved} />
+      <TopicsSection key={`topics-${saved.id}`} book={saved} />
+      <CollectionsSection bookId={saved.id} />
+      {/* Waiting on Por leer there is little to say about the copy, unless it is lent. */}
+      {saved.shelf !== 'want' || saved.lentTo ? <CopySection book={saved} /> : null}
+    </Fragment>
+  ) : null
+  const synopsis = info.description ? (
+    <View key="synopsis" style={styles.synopsis}>
+      <Text variant="titleMedium" accessibilityRole="header">
+        Sinopsis
+      </Text>
+      <Description text={info.description} />
+    </View>
+  ) : null
+
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
       <Animated.ScrollView
@@ -248,41 +291,7 @@ export default function BookScreen() {
 
           {saved ? <CardsSection book={saved} /> : null}
 
-          {/* What the reader thinks of the book, together. What happens in it goes on the cards. */}
-          <Section title="Tu puntuación">
-            <View style={styles.rating}>
-              <RatingInput value={saved?.rating ?? null} onChange={setRating} size={36} />
-            </View>
-            {saved ? (
-              <View style={styles.review}>
-                <Text variant="titleMedium" accessibilityRole="header">
-                  Tu reseña
-                </Text>
-                <Notes key={`notes-${saved.id}`} book={saved} />
-              </View>
-            ) : null}
-          </Section>
-
-          {saved ? (
-            <>
-              <SeriesSection key={`series-${saved.id}`} book={saved} />
-              <TopicsSection key={`topics-${saved.id}`} book={saved} />
-              <CollectionsSection bookId={saved.id} />
-              {/* Waiting on Por leer there is little to say about the copy, unless it is lent. */}
-              {saved.shelf !== 'want' || saved.lentTo ? <CopySection book={saved} /> : null}
-              <SessionsSection book={saved} />
-              <QuotesSection book={saved} />
-            </>
-          ) : null}
-
-          {info.description ? (
-            <View style={styles.synopsis}>
-              <Text variant="titleMedium" accessibilityRole="header">
-                Sinopsis
-              </Text>
-              <Description text={info.description} />
-            </View>
-          ) : null}
+          {waiting ? [synopsis, filing, review, happened] : [review, happened, filing, synopsis]}
 
           {/* Rarely needed, so it waits at the end instead of beside the title. */}
           {saved ? (
@@ -323,6 +332,13 @@ export default function BookScreen() {
 /** While writing, notes are saved after this pause: Android may close the app at any moment. */
 const NOTES_PAUSE_MS = 800
 
+const NOTES_PROMPT: Record<Shelf, string> = {
+  want: 'Por qué quieres leerlo.',
+  reading: 'Qué te está pareciendo.',
+  read: 'Qué te ha parecido.',
+  dropped: 'Por qué lo dejaste.',
+}
+
 function Notes({ book }: { book: Book }) {
   const theme = useTheme()
   const library = useLibrary()
@@ -351,7 +367,7 @@ function Notes({ book }: { book: Book }) {
       onBlur={save}
       multiline
       maxLength={NOTES_MAX_LENGTH}
-      placeholder="Qué te está pareciendo. Solo la ves tú."
+      placeholder={`${NOTES_PROMPT[book.shelf]} Solo la\u00a0ves\u00a0tú.`}
       placeholderTextColor={theme.onSurfaceVariant}
       accessibilityLabel="Tu reseña"
       selectionColor={theme.primary}
@@ -405,7 +421,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.gutter,
   },
   heroText: { alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
   pill: { minHeight: 32, justifyContent: 'center', borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, marginBottom: spacing.xs },

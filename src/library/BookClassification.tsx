@@ -188,7 +188,8 @@ export function TopicsSection({ book }: { book: Book }) {
       title="Temas"
       trailing={
         <Button
-          label={editing ? 'Listo' : topics.length > 0 ? 'Cambiar temas' : 'Elegir temas'}
+          label={editing ? 'Listo' : topics.length > 0 ? 'Cambiar' : 'Elegir temas'}
+          accessibilityHint={!editing && topics.length > 0 ? 'Cambia los temas del libro' : undefined}
           variant="text"
           icon={editing ? 'check' : topics.length > 0 ? 'edit' : 'add'}
           onPress={() => setEditing(!editing)}
