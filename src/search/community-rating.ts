@@ -13,6 +13,20 @@ type FetchLike = (url: string, init?: FetchInit) => Promise<{ ok: boolean; json:
 /** Gives the signed-in user's Hardcover access token, or null when Hardcover is not connected. */
 export type HardcoverTokens = { accessToken: () => Promise<string | null> }
 
+/** What Open Library and Hardcover said of a book, and when. Google's terms do not let its answers be kept. */
+export type StoredRating = { rating: CommunityRating | null; at: number }
+
+/** Keeps ratings between sessions. A failure only means asking again. */
+export type RatingStore = {
+  read: (key: string) => Promise<StoredRating | null>
+  write: (key: string, stored: StoredRating) => Promise<void>
+}
+
+const DAY_MS = 86_400_000
+/** Averages move slowly; a book without one may get its first votes sooner. */
+const RATED_FRESH_MS = 30 * DAY_MS
+const UNRATED_FRESH_MS = 7 * DAY_MS
+
 const GOOGLE = 'https://www.googleapis.com/books/v1/volumes'
 const OPEN_LIBRARY = 'https://openlibrary.org'
 const GOOGLE_FIELDS = 'averageRating,ratingsCount'
@@ -41,6 +55,8 @@ const HARDCOVER_LIST = `query RatingsByIsbn($isbns: [String!]!) {
 const HARDCOVER_SEARCH = `query RatingBySearch($query: String!) {
   search(query: $query, query_type: "Book", per_page: 10, page: 1) { results }
 }`
+
+const aborted = () => Object.assign(new Error('Rating lookup aborted'), { name: 'AbortError' })
 
 class HardcoverError extends Error {
   override name = 'HardcoverError'
@@ -149,10 +165,11 @@ export function ratingLine(rating: CommunityRating): string {
 
 /**
  * Looks up a book's community rating in Google Books, Open Library and, when the user connected it, Hardcover.
- * Cached by book id and by whether Hardcover took part, so connecting Hardcover asks again.
+ * Cached by book id and by whether Hardcover took part, so connecting Hardcover asks again. With a `store`,
+ * what may be kept outlives the session.
  */
-export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?: string; hardcover?: HardcoverTokens; now?: () => number } = {}) {
-  const { now = Date.now } = options
+export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?: string; hardcover?: HardcoverTokens; store?: RatingStore; now?: () => number } = {}) {
+  const { now = Date.now, store } = options
   const cache = new Map<string, CommunityRating | null>()
   const byIsbn = new Map<string, CommunityRating | null>()
   // Hardcover's own answers, shared by the detail screen and the lists.
@@ -308,18 +325,41 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
         }
       }
     },
-    async lookup(book: BookInfo, signal?: AbortSignal): Promise<CommunityRating | null> {
-      const token = options.hardcover ? await options.hardcover.accessToken().catch(() => null) : null
-      const key = token ? `${book.id}|hardcover` : book.id
+    /** `onStored` gets the rating kept from another session at once, before anyone answers. */
+    async lookup(book: BookInfo, signal?: AbortSignal, onStored?: (rating: CommunityRating) => void): Promise<CommunityRating | null> {
+      // Undefined: connected, but its session could not be renewed (offline). What it said before still counts.
+      const token = options.hardcover ? await options.hardcover.accessToken().catch(() => undefined) : null
+      const key = token === null ? book.id : `${book.id}|hardcover`
       if (cache.has(key)) return cache.get(key) ?? null
-      const work = openLibraryWork(book, signal)
-      const lookups = [google(book, signal), work.then((found) => openLibrary(found, signal))]
-      if (token) lookups.push(hardcover(token, book, () => work, signal))
-      const settled = await Promise.allSettled(lookups)
-      if (signal?.aborted) throw Object.assign(new Error('Rating lookup aborted'), { name: 'AbortError' })
-      const rating = pickRating(settled.map((r) => (r.status === 'fulfilled' ? r.value : null)))
+      // By ISBN too: another one may find what the last did not.
+      const storeKey = `${key}|${book.isbn ?? ''}`
+      const stored = (await store?.read(storeKey).catch(() => null)) ?? null
+      if (signal?.aborted) throw aborted()
+      if (stored?.rating) onStored?.(stored.rating)
+      const age = stored ? now() - stored.at : Infinity
+      const fresh = age >= 0 && age < (stored?.rating ? RATED_FRESH_MS : UNRATED_FRESH_MS)
+
+      const keepable: Promise<CommunityRating | null>[] = []
+      if (!fresh) {
+        const work = openLibraryWork(book, signal)
+        keepable.push(work.then((found) => openLibrary(found, signal)))
+        if (token) keepable.push(hardcover(token, book, () => work, signal))
+        else if (token === undefined) keepable.push(Promise.reject(new HardcoverError('No Hardcover session')))
+      }
+      const [[fromGoogleBooks], kept] = await Promise.all([Promise.allSettled([google(book, signal)]), Promise.allSettled(keepable)])
+      if (signal?.aborted) throw aborted()
+      const complete = kept.every((r) => r.status === 'fulfilled')
+      const answers = kept.map((r) => (r.status === 'fulfilled' ? r.value : null))
+      // An old rating gives way only once every source has answered again.
+      const best = pickRating(fresh || !complete ? [...answers, stored?.rating ?? null] : answers)
+      if (!fresh && complete) {
+        store?.write(storeKey, { rating: best, at: now() }).catch(() => {
+          // It is asked for again next time.
+        })
+      }
+      const rating = pickRating([fromGoogleBooks.status === 'fulfilled' ? fromGoogleBooks.value : null, best])
       // Only cache when every source answered: a failed one (quota, offline, expired token) gets another chance later.
-      if (settled.every((r) => r.status === 'fulfilled')) cache.set(key, rating)
+      if (complete && fromGoogleBooks.status === 'fulfilled') cache.set(key, rating)
       return rating
     },
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { BookInfo } from '../library/book.ts'
-import { createRatingClient, fromGoogle, fromHardcover, fromHardcoverSearch, fromOpenLibrary, normalizeTitle, pickRating, ratingLine, shortRating } from './community-rating.ts'
+import { createRatingClient, fromGoogle, fromHardcover, fromHardcoverSearch, fromOpenLibrary, normalizeTitle, pickRating, ratingLine, shortRating, type RatingStore, type StoredRating } from './community-rating.ts'
 
 const book = (id: string, isbn: string | null = null): BookInfo => ({
   id,
@@ -361,5 +361,79 @@ describe('ratings the list could not find by ISBN', () => {
     const gone = setup()
     assert.deepEqual(await gone.run([store], AbortSignal.abort()), [])
     assert.equal(out.asked.length + gone.asked.length, 0)
+  })
+})
+
+describe('ratings kept between sessions', () => {
+  const DAY = 86_400_000
+  const HC = 'https://api.hardcover.app/v1/graphql'
+  const OL = 'https://openlibrary.org/works/OL9W/ratings.json'
+  const GOOGLE = 'https://www.googleapis.com'
+  const openLibrary = { average: 3.9, count: 50, source: 'Open Library' as const }
+  const old = { average: 3.5, count: 40, source: 'Open Library' as const }
+  const saved = { ...book('ol:OL9W'), isbn: '9780441013593' }
+  const KEY = 'ol:OL9W|9780441013593'
+
+  function memoryStore(entries: Record<string, StoredRating> = {}) {
+    const kept = new Map(Object.entries(entries))
+    const store: RatingStore = { read: async (key) => kept.get(key) ?? null, write: async (key, stored) => void kept.set(key, stored) }
+    return { kept, store }
+  }
+  const noGoogle = { [GOOGLE]: { items: [] } }
+
+  it('asks only Google in the next session, and shows what was kept at once', async () => {
+    const { store } = memoryStore()
+    const answers = { ...noGoogle, [OL]: { summary: { average: 3.9, count: 50 } } }
+    await createRatingClient(fakeFetch(answers).fetchFn, { store, now: () => 0 }).lookup(saved)
+
+    const next = fakeFetch(answers)
+    const shown: unknown[] = []
+    const rating = await createRatingClient(next.fetchFn, { store, now: () => 29 * DAY }).lookup(saved, undefined, (r) => shown.push(r))
+    assert.deepEqual(rating, openLibrary)
+    assert.deepEqual(shown, [openLibrary])
+    assert.equal(next.calls.length, 1)
+    assert.ok(next.calls[0]?.startsWith(GOOGLE))
+  })
+
+  it('never keeps what Google said', async () => {
+    const { store, kept } = memoryStore()
+    const google = { [GOOGLE]: { items: [{ volumeInfo: { averageRating: 4.5, ratingsCount: 900 } }] } }
+    const rating = await createRatingClient(fakeFetch({ ...google, [OL]: { summary: { average: 3.9, count: 50 } } }).fetchFn, { store, now: () => 0 }).lookup(saved)
+    assert.equal(rating?.source, 'Google Books')
+    assert.deepEqual(kept.get(KEY), { rating: openLibrary, at: 0 })
+  })
+
+  it('asks again after a month, or after a week when there was none', async () => {
+    const answers = { ...noGoogle, [OL]: { summary: { average: 3.9, count: 50 } } }
+    for (const [rating, days, asked] of [[old, 29, false], [old, 30, true], [null, 6, false], [null, 7, true]] as const) {
+      const { store, kept } = memoryStore({ [KEY]: { rating, at: 0 } })
+      const { fetchFn, calls } = fakeFetch(answers)
+      await createRatingClient(fetchFn, { store, now: () => days * DAY }).lookup(saved)
+      assert.equal(calls.includes(OL), asked, `${rating ? 'rated' : 'unrated'}, ${days} days`)
+      assert.deepEqual(kept.get(KEY), asked ? { rating: openLibrary, at: days * DAY } : { rating, at: 0 })
+    }
+  })
+
+  it('stays with the old rating offline, without renewing it', async () => {
+    const { store, kept } = memoryStore({ [KEY]: { rating: old, at: 0 } })
+    assert.deepEqual(await createRatingClient(fakeFetch({}).fetchFn, { store, now: () => 90 * DAY }).lookup(saved), old)
+    assert.deepEqual(kept.get(KEY), { rating: old, at: 0 })
+  })
+
+  it('finds what Hardcover said when its session cannot be renewed, and not once disconnected', async () => {
+    const hardcover = { average: 4.3, count: 800, source: 'Hardcover' as const }
+    const { store } = memoryStore({ 'ol:OL9W|hardcover|9780441013593': { rating: hardcover, at: 0 } })
+    const { fetchFn, calls } = fakeFetch({})
+    const offline = createRatingClient(fetchFn, { store, now: () => DAY, hardcover: { accessToken: () => Promise.reject(new Error('offline')) } })
+    assert.deepEqual(await offline.lookup(saved), hardcover)
+    const signedOut = createRatingClient(fetchFn, { store, now: () => DAY, hardcover: { accessToken: async () => null } })
+    assert.equal(await signedOut.lookup(saved), null)
+    assert.ok(!calls.includes(HC))
+  })
+
+  it('works without the store when it fails', async () => {
+    const broken: RatingStore = { read: () => Promise.reject(new Error('disk')), write: () => Promise.reject(new Error('disk')) }
+    const { fetchFn } = fakeFetch({ ...noGoogle, [OL]: { summary: { average: 3.9, count: 50 } } })
+    assert.deepEqual(await createRatingClient(fetchFn, { store: broken }).lookup(saved), openLibrary)
   })
 })
