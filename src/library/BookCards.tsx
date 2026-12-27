@@ -58,10 +58,8 @@ export function CardsSection({ book }: { book: Book }) {
       <View style={styles.row}>
         {count > 0 ? (
           <View importantForAccessibility="no-hide-descendants" style={styles.figures}>
-            {shown.map(({ card, kind }, index) => (
-              <View key={card.id} style={index > 0 && styles.next}>
-                <CardFigure card={card} kind={kind} size={FIGURE} />
-              </View>
+            {shown.map(({ card, kind }) => (
+              <CardFigure key={card.id} card={card} kind={kind} size={FIGURE} />
             ))}
           </View>
         ) : null}
@@ -85,6 +83,6 @@ const styles = StyleSheet.create({
   link: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radius.lg, overflow: 'hidden' },
   badge: { width: BADGE, height: BADGE, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
-  figures: { flexGrow: 1, flexDirection: 'row' },
-  next: { marginLeft: spacing.xs },
+  // Those that do not fit beside the buttons wrap to a second row, out of sight: none is cut in half.
+  figures: { flex: 1, height: FIGURE, flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, overflow: 'hidden' },
 })

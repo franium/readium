@@ -1,21 +1,26 @@
 import { useRef, useState, type ComponentRef } from 'react'
-import { StyleSheet, TextInput, View } from 'react-native'
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Button } from '@/ui/Button'
 import { DialogFrame, dialogActions, type Leave } from '@/ui/Dialog'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import { PressableScale } from '@/ui/PressableScale'
+import { SearchBar } from '@/ui/SearchBar'
 import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
-import { normalizeKey, type Book } from './book'
+import type { Book } from './book'
 import { CardFields, KindFields, SheetFields, useCardDraft, useKindDraft, useSheetInput } from './CardForm'
-import { CARD_NOTE_MAX, completeMention, isDefaultKind, kindLabel, kindOf, kindsFor, kindUse, NO_CARDS, removeCardNote, removeKind, saveCard, saveCardNote, saveKind, typedMention, type BookCards, type Card, type CardKind, type CardNote, type FirstMention } from './cards'
+import { CARD_NOTE_MAX, completeMention, isDefaultKind, kindLabel, kindOf, kindsFor, kindUse, NO_CARDS, recentCards, removeCardNote, removeKind, saveCard, saveCardNote, saveKind, searchCards, typedMention, type BookCards, type Card, type CardKind, type CardNote, type FirstMention } from './cards'
 import { CardFigure } from './CardShape'
 import { useBooks, useLibrary } from './LibraryProvider'
 import { radius, spacing, typescale, useTheme } from '@/ui/theme'
 
 const KEYBOARD_DELAY_MS = 100
 const SUGGESTIONS = 4
+/** With more cards than this they are searched, not all laid out. */
+const SEARCH_FROM = 8
+/** Those shown before searching. */
+const RECENT = 6
 
 type NoteProps = {
   book: Book
@@ -37,8 +42,19 @@ export function CardNoteSheet({ book, note, onClose }: NoteProps) {
   const [problem, setProblem] = useState<string | null>(null)
   const draft = useCardDraft(book)
 
+  const many = cards.cards.length > SEARCH_FROM
+  const [query, setQuery] = useState('')
+  const searching = many && query.trim() !== ''
+  const fields = useRef<ComponentRef<typeof ScrollView>>(null)
+  /** Where the question starts among the fields. */
+  const question = useRef(0)
+
   const typed = typedMention(text)
-  const suggestions = typed === null ? [] : cards.cards.filter(({ name }) => normalizeKey(name).startsWith(normalizeKey(typed))).slice(0, SUGGESTIONS)
+  const suggestions = typed === null ? [] : searchCards(cards.cards, typed).slice(0, SUGGESTIONS)
+  const found = many ? searchCards(recentCards(cards), query).slice(0, RECENT) : cards.cards
+  // The chosen one stays in sight, whatever is searched.
+  const chosen = cards.cards.find(({ id }) => id === about)
+  const options = chosen && !found.includes(chosen) ? [chosen, ...found] : found
 
   const submit = (leave: Leave) => {
     const empty = text.trim() === ''
@@ -69,6 +85,7 @@ export function CardNoteSheet({ book, note, onClose }: NoteProps) {
   return (
     <DialogFrame
       placement="sheet"
+      unsaved={text.trim() !== (note?.text ?? '') || (adding && draft.name.trim() !== '')}
       onDismiss={onClose}
       // Android keeps the keyboard closed until the window has focus.
       onShow={() => {
@@ -78,9 +95,9 @@ export function CardNoteSheet({ book, note, onClose }: NoteProps) {
       {(leave) => (
         <>
           <Text variant="headlineSmall" accessibilityRole="header">
-            {note ? 'Cambiar la nota' : 'Nota rápida'}
+            {note ? 'Cambiar la nota' : 'Nueva nota'}
           </Text>
-          <SheetFields>
+          <SheetFields ref={fields}>
             <TextInput
               {...common}
               ref={input}
@@ -103,27 +120,41 @@ export function CardNoteSheet({ book, note, onClose }: NoteProps) {
                 ))}
               </View>
             ) : null}
-            <Text variant="titleSmall">¿De quién o de qué es?</Text>
+            <Text variant="titleSmall" onLayout={(event) => (question.current = event.nativeEvent.layout.y)}>¿De quién o de qué es?</Text>
+            {many ? (
+              <SearchBar
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Buscar ficha"
+                color={theme.surface}
+                // Up to the top of the sheet: what is found must not be under the keyboard.
+                onFocus={() => setTimeout(() => fields.current?.scrollTo({ y: question.current }), KEYBOARD_DELAY_MS)}
+              />
+            ) : null}
             <View accessibilityRole="radiogroup" accessibilityLabel="Ficha de la nota" style={styles.chips}>
-              <FilterChip
-                label="Ficha nueva"
-                icon="add"
-                selected={adding}
-                onPress={() => {
-                  setAdding(true)
-                  setProblem(null)
-                }}
-              />
-              <FilterChip
-                label="Sin ficha"
-                selected={!adding && about === null}
-                onPress={() => {
-                  setAdding(false)
-                  setAbout(null)
-                  setProblem(null)
-                }}
-              />
-              {cards.cards.map(({ id, name }) => (
+              {searching ? null : (
+                <>
+                  <FilterChip
+                    label="Ficha nueva"
+                    icon="add"
+                    selected={adding}
+                    onPress={() => {
+                      setAdding(true)
+                      setProblem(null)
+                    }}
+                  />
+                  <FilterChip
+                    label="Sin ficha"
+                    selected={!adding && about === null}
+                    onPress={() => {
+                      setAdding(false)
+                      setAbout(null)
+                      setProblem(null)
+                    }}
+                  />
+                </>
+              )}
+              {options.map(({ id, name }) => (
                 <FilterChip
                   key={id}
                   label={name}
@@ -136,6 +167,7 @@ export function CardNoteSheet({ book, note, onClose }: NoteProps) {
                 />
               ))}
             </View>
+            {many && found.length === 0 ? <NoMatch /> : null}
             {adding ? <CardFields draft={draft} /> : null}
           </SheetFields>
           <Problem text={problem} />
@@ -180,6 +212,7 @@ export function CardSheet({ book, card, kind, onRemove, onClose }: CardProps) {
   return (
     <DialogFrame
       placement="sheet"
+      unsaved={draft.name.trim() !== (card?.name ?? '')}
       onDismiss={onClose}
       onShow={() => {
         if (!card) setTimeout(() => input.current?.focus(), KEYBOARD_DELAY_MS)
@@ -237,6 +270,7 @@ export function KindSheet({ book, kind, onClose }: { book: Book; kind?: CardKind
   return (
     <DialogFrame
       placement="sheet"
+      unsaved={draft.name.trim() !== (kind?.name ?? '')}
       onDismiss={onClose}
       onShow={() => {
         if (!kind) setTimeout(() => input.current?.focus(), KEYBOARD_DELAY_MS)
@@ -339,6 +373,8 @@ export function FirstMentionSheet({ first, pages, onChange, onClose }: { first: 
 /** The cards one can still be joined to; picking one closes. */
 export function ConnectSheet({ cards, options, onPick, onClose }: { cards: BookCards; options: readonly Card[]; onPick: (card: Card) => void; onClose: () => void }) {
   const theme = useTheme()
+  const [query, setQuery] = useState('')
+  const found = searchCards(options, query)
   return (
     <DialogFrame placement="sheet" onDismiss={onClose}>
       {(leave) => (
@@ -351,9 +387,11 @@ export function ConnectSheet({ cards, options, onPick, onClose }: { cards: BookC
               Su mención se añade a las notas.
             </Text>
           </View>
+          {options.length > SEARCH_FROM ? <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar ficha" color={theme.surface} /> : null}
           <SheetFields>
+            {found.length === 0 ? <NoMatch /> : null}
             <View>
-              {options.map((card) => (
+              {found.map((card) => (
                 <PressableScale
                   key={card.id}
                   accessibilityRole="button"
@@ -385,6 +423,15 @@ export function ConnectSheet({ cards, options, onPick, onClose }: { cards: BookC
         </>
       )}
     </DialogFrame>
+  )
+}
+
+function NoMatch() {
+  const theme = useTheme()
+  return (
+    <Text variant="bodyMedium" color={theme.onSurfaceVariant} accessibilityLiveRegion="polite">
+      Ninguna ficha con ese nombre.
+    </Text>
   )
 }
 

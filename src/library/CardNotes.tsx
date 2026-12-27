@@ -81,7 +81,8 @@ const styles = StyleSheet.create({
   words: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', rowGap: 2 },
   line: { width: '100%' },
   space: { marginRight: spacing.xs },
-  mention: { borderRadius: radius.full, paddingHorizontal: spacing.sm, overflow: 'hidden' },
+  // A pill on one line; a name of several lines keeps its corners clear of the text.
+  mention: { borderRadius: radius.md, paddingHorizontal: spacing.sm, overflow: 'hidden' },
   name: { fontFamily: fontFamily.semiBold },
   list: { gap: 2 },
   note: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.xs, overflow: 'hidden' },

@@ -21,7 +21,7 @@ const SHAPE_LABEL: Record<CardShape, string> = { circle: 'Círculo', arch: 'Arco
 const SHEET_FRAME = 220
 
 /** The fields of a sheet: they scroll when the keyboard leaves them little room, and the buttons stay in sight. */
-export function SheetFields({ children }: { children: ReactNode }) {
+export function SheetFields({ children, ref }: { children: ReactNode; ref?: Ref<ComponentRef<typeof ScrollView>> }) {
   const { height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const [keyboard, setKeyboard] = useState(0)
@@ -35,6 +35,7 @@ export function SheetFields({ children }: { children: ReactNode }) {
   }, [])
   return (
     <ScrollView
+      ref={ref}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       style={{ maxHeight: Math.max(140, height - insets.top - keyboard - SHEET_FRAME) }}

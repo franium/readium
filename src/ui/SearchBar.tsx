@@ -10,13 +10,16 @@ type Props = {
   autoFocus?: boolean
   /** Shows a barcode button while the field is empty. */
   onScan?: () => void
+  onFocus?: () => void
+  /** The container colour, where the usual one would be that of what is behind. */
+  color?: string
 }
 
 /** M3 search bar: full-pill container, leading search icon, trailing clear. */
-export function SearchBar({ value, onChangeText, placeholder, autoFocus, onScan }: Props) {
+export function SearchBar({ value, onChangeText, placeholder, autoFocus, onScan, onFocus, color }: Props) {
   const theme = useTheme()
   return (
-    <View style={[styles.bar, { backgroundColor: theme.isDark ? theme.surfaceContainer : theme.surfaceContainerHigh }]}>
+    <View style={[styles.bar, { backgroundColor: color ?? (theme.isDark ? theme.surfaceContainer : theme.surfaceContainerHigh) }]}>
       <Icon name="search" color={theme.onSurfaceVariant} />
       <TextInput
         value={value}
@@ -24,6 +27,7 @@ export function SearchBar({ value, onChangeText, placeholder, autoFocus, onScan 
         placeholder={placeholder}
         placeholderTextColor={theme.onSurfaceVariant}
         autoFocus={autoFocus}
+        onFocus={onFocus}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"

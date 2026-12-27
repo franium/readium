@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { bookMatch, filterBooks, newBook, type Book } from './book.ts'
-import { BOOK_SIZE, CARD_BOX, cardMap, curveBetween, HUB_BOX, linkCurve } from './card-map.ts'
+import { BOOK_SIZE, CARD_BOX, cardMap, curveBetween, HUB_BOX, linkCurve, shiftInto } from './card-map.ts'
 import {
   cardGroups, cardLinks, cardNameProblem, cardText, completeMention, connectionsOf, DEFAULT_KINDS, kindLabel, kindNameProblem, kindsFor, kindUse, mentionParts, mentionsOf, notesOf, noteTokens,
-  NO_CARDS, removeCard, removeKind, saveCard, saveCardNote, saveCardText, saveKind, setFirstMention, typedMention, type BookCards, type CardKind,
+  NO_CARDS, recentCards, removeCard, removeKind, saveCard, saveCardNote, saveCardText, saveKind, searchCards, setFirstMention, typedMention, type BookCards, type CardKind,
 } from './cards.ts'
 import { createLibraryStore } from './library-store.ts'
 
@@ -84,7 +84,8 @@ describe('mentions', () => {
       ['Es', undefined, true], ['un', undefined, true], ['@Rojo', 'red', false], ['.', undefined, true], ['Minero', undefined, false],
     ])
     assert.deepEqual(noteTokens('Uno\nDos', list)[1], 'line')
-    assert.deepEqual(noteTokens('Es un minero de Marte', list, 8).map((t) => (t === 'line' ? t : t.text)), ['Es', 'un', '…'])
+    assert.deepEqual(noteTokens('Es un minero de Marte', list, 8).map((t) => (t === 'line' ? t : t.text)), ['Es', 'un…'])
+    assert.deepEqual(noteTokens('Con @Darrow siempre', list, 12).map((t) => (t === 'line' ? t : t.text)), ['Con', '@Darrow', '…'])
   })
   it('completes the name being typed', () => {
     assert.deepEqual([typedMention('Hijo de @Da'), typedMention('@'), typedMention('a@b'), typedMention('@Darrow ')], ['Da', '', null, null])
@@ -131,6 +132,18 @@ describe('changing cards', () => {
     assert.equal(setFirstMention(all, 'd', null).cards.find(({ id }) => id === 'd')?.first, undefined)
     assert.throws(() => setFirstMention(all, 'd', { unit: 'chapter', number: 0 }), RangeError)
   })
+  it('finds a card by the start of any word of its name', () => {
+    const list = ['Aliena de Shiring', 'Richard de Shiring', 'Rey Esteban'].map((name) => ({ id: name, kind: 'person', name }))
+    const names = (query: string) => searchCards(list, query).map(({ name }) => name)
+    assert.deepEqual(names('shir'), ['Aliena de Shiring', 'Richard de Shiring'])
+    assert.deepEqual(names('SHIRING ri'), ['Richard de Shiring'])
+    assert.deepEqual([names('').length, names('hiring').length], [3, 0])
+  })
+  it('puts first the cards of the latest notes, then the newest', () => {
+    assert.deepEqual(recentCards(cards()).map(({ id }) => id), ['e', 'd', 'red'])
+    const more = saveCard(cards(), { id: 'new', kind: 'person', name: 'Sevro' }, person)
+    assert.deepEqual(recentCards(more).map(({ id }) => id), ['e', 'd', 'new', 'red'])
+  })
   it('names the kind of one card', () => {
     assert.deepEqual([kindLabel(person), kindLabel({ ...person, name: 'Gente' }), kindLabel(colours)], ['Personaje', 'Gente', 'Colores'])
   })
@@ -176,6 +189,14 @@ describe('the map', () => {
       }
     }
   })
+  it('shows most cards of a crowded book as soon as it opens', () => {
+    const list = [18, 6, 6].flatMap((count, k) => Array.from({ length: count }, (_, i) => ({ id: `${k}-${i}`, kind: DEFAULT_KINDS[k]?.id ?? '', name: `${k}-${i}` })))
+    const map = cardMap({ kinds: [], cards: list, notes: [] })
+    // The window of a 360dp phone at the smallest scale it opens at.
+    const [halfWidth, halfHeight] = [328 / 2 / 0.6, 476 / 2 / 0.6]
+    const whole = map.cards.filter(({ x, y }) => Math.abs(x) + CARD_BOX.width / 2 <= halfWidth && Math.abs(y) + CARD_BOX.height / 2 <= halfHeight)
+    assert.ok(whole.length >= 20, `${whole.length} of ${list.length}`)
+  })
   it('keeps two cards of one kind on the same side of the book', () => {
     const map = cardMap(removeCard(cards(), 'red'))
     const [a, b] = map.cards
@@ -183,6 +204,11 @@ describe('the map', () => {
     const [hub] = map.hubs
     // The pill on the line that joins them stays clear of the name of their kind.
     assert.ok(hub && linkCurve(a, b, map.book).middle.y - hub.y > HUB_BOX.height)
+  })
+  it('moves a card into the part that can be seen, and only as far as it takes', () => {
+    assert.deepEqual([shiftInto(50, 90, 12, 300), shiftInto(-8, 32, 12, 300), shiftInto(280, 340, 12, 300)], [0, 20, -40])
+    // Too large to fit: its start is what shows.
+    assert.equal(shiftInto(100, 500, 12, 300), -88)
   })
   it('bends a line away from the book', () => {
     assert.ok(curveBetween({ x: -50, y: 100 }, { x: 50, y: 100 }, 10, 10, { x: 0, y: 0 }).middle.y > 100)

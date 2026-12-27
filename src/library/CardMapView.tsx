@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
@@ -10,9 +10,9 @@ import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
 import { motion, radius, spacing, useTheme } from '@/ui/theme'
 import type { Book } from './book'
-import { BOOK_SIZE, CARD_BOX, cardMap, curveBetween, CUT, HUB_BOX, linkCurve, NODE, shapeOf, type Point } from './card-map'
+import { BOOK_SIZE, CARD_BOX, cardMap, curveBetween, CUT, HUB_BOX, linkCurve, NODE, shapeOf, shiftInto, type Point } from './card-map'
 import { NoteText } from './CardNotes'
-import { cardLinks, kindOf, NO_CARDS, notesOf } from './cards'
+import { cardLinks, kindLabel, kindOf, NO_CARDS, notesOf } from './cards'
 import { CardFigure, ShapeView } from './CardShape'
 
 /** Smaller than this the names cannot be read: a larger map opens in the middle, to be dragged. */
@@ -27,6 +27,8 @@ const ZOOM_STEP = 1.4
 const GRID = 20
 /** With more joined pairs than this, only those of the chosen card say why. */
 const LABELLED_LINKS = 6
+/** And with more than this, the lines are drawn fainter. */
+const CLEAR_LINKS = 12
 
 /** The cards around their book, joined to their kind and to those their notes mention. Drag it, or pinch it. */
 export function CardMapView({ book, start, onOpen }: { book: Book; /** The card to open on. */ start?: string; onOpen: (card: string) => void }) {
@@ -38,6 +40,14 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
   const links = useMemo(() => cardLinks(cards), [cards])
   const [selected, setSelected] = useState<string | null>(start ?? null)
   const [frame, setFrame] = useState({ width: 0, height: 0 })
+  const [panelHeight, setPanelHeight] = useState(0)
+  const resize = (width: number, height: number) =>
+    setFrame((before) => (before.width === width && before.height === height ? before : { width, height }))
+  const root = useRef<ComponentRef<typeof View>>(null)
+  // Before the first paint: waiting for onLayout shows the paper empty for a moment.
+  useLayoutEffect(() => {
+    root.current?.measure((_x, _y, width, height) => resize(width, height))
+  }, [])
 
   const fit = Math.min(MAX_OPEN_SCALE, Math.max(MIN_OPEN_SCALE, Math.min(frame.width / 2 / map.extent.x, (frame.height - PANEL_ROOM) / 2 / map.extent.y)))
   const x = useSharedValue(0)
@@ -66,7 +76,9 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
   })
   const gesture = useSimultaneousGestures(pan, pinch)
   const canvas = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: fit * zoom.get() }] }))
+  /** All of the map, with nothing chosen: the panel would cover a part of it. */
   const center = () => {
+    setSelected(null)
     for (const [value, home] of [[x, 0], [y, 0], [zoom, 1]] as const) value.set(reduceMotion ? home : withSpring(home, motion.defaultSpatial))
   }
 
@@ -85,7 +97,24 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
   const chosen = selected === null ? undefined : placed.get(selected)
   const onCanvas = ({ x: left, y: top }: Point): Point => ({ x: extent.x + left, y: extent.y + top })
   const middle = onCanvas(map.book)
-  const branch = { fill: 'none', stroke: theme.outline, strokeOpacity: 0.5, strokeWidth: 3, strokeLinecap: 'round' } as const
+
+  // The panel of the chosen card rises over the map: the card moves out from under it.
+  useEffect(() => {
+    const node = map.cards.find(({ card }) => card.id === selected)
+    if (!node || frame.width === 0 || panelHeight === 0) return
+    const scale = fit * zoom.get()
+    const [left, top] = [middleX + x.get() + (node.x - CARD_BOX.width / 2) * scale, middleY + y.get() + (node.y - CARD_BOX.height / 2) * scale]
+    const moves = [
+      [x, shiftInto(left, left + CARD_BOX.width * scale, spacing.md, frame.width - spacing.md)],
+      [y, shiftInto(top, top + CARD_BOX.height * scale, spacing.md, frame.height - PANEL_ROOM - panelHeight - spacing.md)],
+    ] as const
+    for (const [value, by] of moves) {
+      if (by !== 0) value.set(reduceMotion ? value.get() + by : withSpring(value.get() + by, motion.defaultSpatial))
+    }
+  }, [selected, panelHeight, frame, map, fit, middleX, middleY, reduceMotion, x, y, zoom])
+
+  // Fainter with a card chosen: they would show through the faded ones, over their names.
+  const branch = { fill: 'none', stroke: theme.outline, strokeOpacity: selected === null ? 0.5 : 0.18, strokeWidth: 3, strokeLinecap: 'round' } as const
   const joined = links.flatMap((link) => {
     const [a, b] = [placed.get(link.from), placed.get(link.to)]
     if (!a || !b) return []
@@ -95,7 +124,12 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
   const quote = chosen ? (notesOf(cards, chosen.card.id)[0] ?? links.find(({ to }) => to === selected)?.notes[0]) : undefined
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.surfaceContainerLow, marginBottom: insets.bottom + spacing.lg }]} onLayout={(event) => setFrame(event.nativeEvent.layout)}>
+    <View
+      ref={root}
+      collapsable={false}
+      style={[styles.root, { backgroundColor: theme.surfaceContainerLow, marginBottom: insets.bottom + spacing.lg }]}
+      onLayout={({ nativeEvent: { layout } }) => resize(layout.width, layout.height)}
+    >
       <Animated.View pointerEvents="none" style={[styles.paper, paper]}>
         <Svg width="100%" height="100%">
           <Defs>
@@ -127,6 +161,8 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
                     fill="none"
                     stroke={on ? theme.primary : theme.outline}
                     strokeWidth={on ? 4 : 2}
+                    // Many at once are a tangle, and beside a chosen card the rest are only the background.
+                    strokeOpacity={on ? 1 : selected !== null ? 0.25 : joined.length <= CLEAR_LINKS ? 1 : 0.4}
                     strokeLinecap="round"
                     strokeDasharray={[4, 7]}
                   />
@@ -167,7 +203,7 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
                   ]}
                 >
                   <CardFigure card={card} kind={kind} size={NODE} selected={card.id === selected} />
-                  <Text variant="titleMedium" numberOfLines={1} allowFontScaling={false} style={{ backgroundColor: theme.surfaceContainerLow }}>
+                  <Text variant="labelLarge" numberOfLines={2} allowFontScaling={false} style={[styles.name, { backgroundColor: theme.surfaceContainerLow }]}>
                     {card.name}
                   </Text>
                 </PressableScale>
@@ -194,20 +230,24 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
       </View>
       <Button label="Centrar" variant="tonal" icon="center_focus_strong" onPress={center} style={styles.centerButton} />
       {chosen ? (
-        <View accessibilityLiveRegion="polite" style={[styles.panel, { backgroundColor: theme.primaryContainer }]}>
-          <View style={styles.flex}>
-            <Text variant="titleLarge" color={theme.onPrimaryContainer} numberOfLines={1}>
+        <View
+          accessibilityLiveRegion="polite"
+          onLayout={(event) => setPanelHeight(Math.round(event.nativeEvent.layout.height))}
+          style={[styles.panel, { backgroundColor: theme.primaryContainer }]}
+        >
+          <View style={styles.panelHead}>
+            <Text variant="titleLarge" color={theme.onPrimaryContainer} numberOfLines={2} style={styles.flex}>
               {chosen.card.name}
             </Text>
-            {quote ? (
-              <NoteText text={quote.text} cards={cards.cards} variant="bodyMedium" color={theme.onPrimaryContainer} limit={90} />
-            ) : (
-              <Text variant="bodyMedium" color={theme.onPrimaryContainer}>
-                {kindOf(cards, chosen.card).name}
-              </Text>
-            )}
+            <Button label="Ver ficha" onPress={() => onOpen(chosen.card.id)} />
           </View>
-          <Button label="Ver ficha" onPress={() => onOpen(chosen.card.id)} />
+          {quote ? (
+            <NoteText text={quote.text} cards={cards.cards} variant="bodyMedium" color={theme.onPrimaryContainer} limit={90} />
+          ) : (
+            <Text variant="bodyMedium" color={theme.onPrimaryContainer}>
+              {kindLabel(kindOf(cards, chosen.card))}
+            </Text>
+          )}
         </View>
       ) : null}
     </View>
@@ -220,7 +260,7 @@ const REASON_HEIGHT = 22
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  root: { flex: 1, overflow: 'hidden', borderRadius: radius.card, marginHorizontal: spacing.lg },
+  root: { flex: 1, overflow: 'hidden', borderRadius: radius.card, marginHorizontal: spacing.gutter },
   paper: { position: 'absolute', top: -GRID, right: -GRID, bottom: -GRID, left: -GRID },
   window: { flex: 1 },
   canvas: { position: 'absolute' },
@@ -235,12 +275,12 @@ const styles = StyleSheet.create({
     left: spacing.md,
     right: spacing.md,
     bottom: PANEL_ROOM,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     padding: spacing.lg,
     borderRadius: radius.card,
   },
+  panelHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  name: { textAlign: 'center' },
   zoom: { position: 'absolute', left: spacing.md, bottom: spacing.md, flexDirection: 'row', borderRadius: radius.full },
   centerButton: { position: 'absolute', right: spacing.md, bottom: spacing.md },
   reason: { position: 'absolute', width: REASON_WIDTH, height: REASON_HEIGHT, alignItems: 'center' },

@@ -3,11 +3,10 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { normalizeKey } from '@/library/book'
 import { NoteText } from '@/library/CardNotes'
 import {
   cardText, completeMention, connectionsOf, firstMentionText, kindLabel, kindOf, mentionParts, mentionsOf, NO_CARDS, notesOf,
-  removeCard, saveCardText, setFirstMention, textProblem, typedMention, type CardKind, type CardNote, type FirstMention,
+  removeCard, saveCardText, searchCards, setFirstMention, textProblem, typedMention, type CardKind, type CardNote, type FirstMention,
 } from '@/library/cards'
 import { CardNoteSheet, CardSheet, ConnectSheet, FirstMentionSheet } from '@/library/CardSheets'
 import { CardFigure } from '@/library/CardShape'
@@ -31,7 +30,7 @@ const SUGGESTIONS = 4
 
 /** Why a card is joined to this one. */
 const reason = (kind: CardKind, mentioned: boolean, name: string) =>
-  `${kindLabel(kind)} · ${mentioned ? (kind.id === 'person' || kind.id === 'place' ? 'Mencionado en notas' : 'Mención en notas') : `Menciona a ${name}`}`
+  `${kindLabel(kind)} · ${mentioned ? (kind.id === 'person' || kind.id === 'place' ? 'Mencionado aquí' : 'Mención aquí') : `Menciona a ${name}`}`
 
 type Action = { type: 'leave'; go: () => void } | { type: 'delete' }
 
@@ -107,7 +106,7 @@ export default function CardScreen() {
   const others = cards.cards.length > 1
 
   const typed = writing ? typedMention(text.slice(0, cursor)) : null
-  const suggestions = typed === null ? [] : cards.cards.filter((c) => c.id !== card.id && normalizeKey(c.name).startsWith(normalizeKey(typed))).slice(0, SUGGESTIONS)
+  const suggestions = typed === null ? [] : searchCards(cards.cards, typed).filter((c) => c.id !== card.id).slice(0, SUGGESTIONS)
 
   const change = (next: string) => setDraft((before) => ({ text: next, known: before?.known ?? notesOf(saved, card.id).map((note) => note.id) }))
 
@@ -249,7 +248,7 @@ export default function CardScreen() {
 
           <Section
             title="Conexiones"
-            count={connections.length}
+            count={connections.length || undefined}
             trailing={
               connections.length > 0 ? (
                 <PressableScale accessibilityRole="button" accessibilityLabel="Ver en el mapa" onPress={openMap} haptic rippleColor={theme.ripple} style={styles.link}>
@@ -275,7 +274,7 @@ export default function CardScreen() {
                   <CardFigure card={other} kind={kindOf(cards, other)} size={44} />
                   <View style={styles.flex}>
                     <Text variant="titleMedium">{other.name}</Text>
-                    <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
+                    <Text variant="bodySmall" color={theme.onSurfaceVariant}>
                       {reason(kindOf(cards, other), mentioned, card.name)}
                     </Text>
                   </View>

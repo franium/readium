@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -19,6 +19,8 @@ type FrameProps = {
   color?: string
   /** `sheet` rises from the bottom edge, within the thumb's reach; for a quick entry. */
   placement?: 'center' | 'sheet'
+  /** Something is written: Back, or a tap outside, asks before it is lost. */
+  unsaved?: boolean
   children: (leave: Leave) => ReactNode
 }
 
@@ -27,7 +29,7 @@ type FrameProps = {
  * Inside a list, the list needs `keyboardShouldPersistTaps="handled"`: without it, and with the keyboard up,
  * it takes the first tap on the dialog's buttons for itself.
  */
-export function DialogFrame({ onDismiss, onShow, color, placement = 'center', children }: FrameProps) {
+export function DialogFrame({ onDismiss, onShow, color, placement = 'center', unsaved, children }: FrameProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const sheet = placement === 'sheet'
@@ -53,7 +55,8 @@ export function DialogFrame({ onDismiss, onShow, color, placement = 'center', ch
       }),
     )
   }
-  const dismiss = () => leave(onDismiss)
+  const [asking, setAsking] = useState(false)
+  const dismiss = () => (unsaved ? setAsking(true) : leave(onDismiss))
 
   return (
     <Modal
@@ -82,6 +85,18 @@ export function DialogFrame({ onDismiss, onShow, color, placement = 'center', ch
             {children(leave)}
           </Animated.View>
         </KeyboardAvoidingView>
+        {asking ? (
+          <ConfirmDialog
+            title="¿Salir sin guardar?"
+            supporting="Perderás lo que has escrito."
+            confirmLabel="Salir"
+            onConfirm={() => {
+              setAsking(false)
+              leave(onDismiss)
+            }}
+            onDismiss={() => setAsking(false)}
+          />
+        ) : null}
       </GestureHandlerRootView>
     </Modal>
   )

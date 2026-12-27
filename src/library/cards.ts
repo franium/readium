@@ -138,7 +138,9 @@ export function noteTokens(text: string, cards: readonly Card[], limit = Infinit
         continue
       }
       if (used + piece.length > limit && used > 0) {
-        tokens.push({ text: '…', space: false })
+        // On the last word, so that it never falls alone on a line; a mention keeps its name whole.
+        if (last && last !== 'line' && !last.card) tokens[tokens.length - 1] = { text: `${last.text}…`, space: false }
+        else tokens.push({ text: '…', space: false })
         return tokens
       }
       used += piece.length + 1
@@ -185,6 +187,21 @@ export function connectionsOf(cards: BookCards, id: string): { card: Card; menti
 export const typedMention = (text: string): string | null => /(?:^|[^\p{L}\p{N}])@([\p{L}\p{N}]*)$/u.exec(text)?.[1] ?? null
 
 export const completeMention = (text: string, name: string) => text.replace(/@[\p{L}\p{N}]*$/u, () => `@${name} `)
+
+/** The cards with a name where every word typed starts a word: “shir” finds “Aliena de Shiring”. */
+export function searchCards(cards: readonly Card[], query: string): Card[] {
+  const typed = normalizeKey(query).split(' ')
+  return cards.filter(({ name }) => {
+    const words = normalizeKey(name).split(' ')
+    return typed.every((start) => words.some((word) => word.startsWith(start)))
+  })
+}
+
+/** Those of the latest notes first, then the newest: the ones a new note is most likely about. */
+export function recentCards({ cards, notes }: BookCards): Card[] {
+  const last = new Map(notes.map(({ card }, index) => [card, index]))
+  return [...cards].reverse().sort((a, b) => (last.get(b.id) ?? -1) - (last.get(a.id) ?? -1))
+}
 
 /** What is wrong with a name, or null. Two cards of a book cannot share one: a mention would not know which. */
 export function cardNameProblem(cards: BookCards, name: string, id?: string): string | null {

@@ -5,7 +5,7 @@ import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardMapView } from '@/library/CardMapView'
 import { NoteList, NoteText } from '@/library/CardNotes'
-import { isDefaultKind, kindOf, kindsFor, NO_CARDS, notesOf, type BookCards, type Card, type CardKind, type CardNote } from '@/library/cards'
+import { isDefaultKind, kindOf, kindsFor, NO_CARDS, notesOf, searchCards, type BookCards, type Card, type CardKind, type CardNote } from '@/library/cards'
 import { CardNoteSheet, CardSheet, KindSheet } from '@/library/CardSheets'
 import { CardFigure, KindFigure } from '@/library/CardShape'
 import { useBook, useBooks } from '@/library/LibraryProvider'
@@ -16,12 +16,16 @@ import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { tileColor } from '@/ui/palette'
 import { PressableScale } from '@/ui/PressableScale'
+import { SearchBar } from '@/ui/SearchBar'
 import { Section } from '@/ui/Section'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
 
 type CardsView = 'list' | 'map'
+
+/** With more cards than this the list has a search. */
+const SEARCH_FROM = 12
 
 /** The cards of a book, as a list or as a map. */
 export default function CardsScreen() {
@@ -40,11 +44,14 @@ export default function CardsScreen() {
   const [adding, setAdding] = useState<CardKind | null>(null)
   const [shaping, setShaping] = useState<CardKind | 'new' | null>(null)
   const [writing, setWriting] = useState<CardNote | 'new' | null>(null)
+  const [query, setQuery] = useState('')
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'))
   const open = (card: string) => router.push({ pathname: '/card/[id]', params: { id, card } })
 
   const cards = book?.cards ?? NO_CARDS
   const loose = notesOf(cards, null)
+  const searching = query.trim() !== ''
+  const found = new Set(searchCards(cards.cards, query))
   // Those of the reader first. All are shown, empty or not: each is where its cards are added.
   const kinds = book ? kindsFor(book, books).sort((a, b) => Number(isDefaultKind(a.id)) - Number(isDefaultKind(b.id))) : []
 
@@ -82,16 +89,28 @@ export default function CardsScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
         >
+          {cards.cards.length === 0 ? (
+            <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.intro}>
+              Una ficha por cada personaje, lugar o idea que quieras recordar. Si en sus notas escribes @ y el nombre de otra, quedan unidas en el mapa.
+            </Text>
+          ) : null}
+          {cards.cards.length > SEARCH_FROM || searching ? <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar ficha" /> : null}
+          {searching && found.size === 0 ? (
+            <Text variant="bodyLarge" color={theme.onSurfaceVariant} accessibilityLiveRegion="polite" style={styles.intro}>
+              Ninguna ficha con ese nombre.
+            </Text>
+          ) : null}
           {kinds.map((kind) => {
-            const inside = cards.cards.filter((card) => kindOf(cards, card).id === kind.id)
+            const inside = cards.cards.filter((card) => found.has(card) && kindOf(cards, card).id === kind.id)
+            if (searching && inside.length === 0) return null
             return <KindGroup key={kind.id} kind={kind} inside={inside} cards={cards} onAdd={() => setAdding(kind)} onEdit={() => setShaping(kind)} onOpen={open} />
           })}
-          {loose.length > 0 ? (
+          {loose.length > 0 && !searching ? (
             <Section title="Notas sin ficha">
               <NoteList notes={loose} cards={cards.cards} onOpen={setWriting} />
             </Section>
           ) : null}
-          <Button label="Nuevo tipo" variant="tonal" icon="add" onPress={() => setShaping('new')} style={styles.newKind} />
+          {searching ? null : <Button label="Nuevo tipo" variant="tonal" icon="add" onPress={() => setShaping('new')} style={styles.newKind} />}
         </Animated.ScrollView>
       )}
       {book && adding ? <CardSheet book={book} kind={adding} onClose={() => setAdding(null)} /> : null}
@@ -195,6 +214,7 @@ function CardTile({ card, kind, cards, onOpen }: CardProps) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm },
+  intro: { paddingBottom: spacing.sm },
   actions: { flexDirection: 'row', alignItems: 'center' },
   add: { paddingHorizontal: spacing.md },
   // As tall as the header of a full one, so that a kind does not jump with its first card.

@@ -11,8 +11,8 @@ export type CardMap = {
 }
 
 export const NODE = 52
-/** The room a card takes with its name under the shape, and a kind's pill. */
-export const CARD_BOX = { width: 88, height: 78 }
+/** The room a card takes with its name under the shape, on two lines at most, and a kind's pill. */
+export const CARD_BOX = { width: 96, height: 92 }
 export const HUB_BOX = { width: 116, height: 34 }
 export const BOOK_SIZE = 104
 
@@ -23,6 +23,10 @@ const FIRST_RING = 130
 /** With one kind there is room to hang its cards well under it, and their joining line clear of its name. */
 const ONLY_RING = 200
 const RING_GAP = 50
+/** With more cards than this, rings would leave the middle empty and push the names out of sight: they are packed instead. */
+const RINGS_MAX_CARDS = 14
+/** How closely places are tried when packing: outwards, and around. */
+const PACK_STEP = 12
 const STEP = 6
 /** Ways to turn the whole map, to find the one that fits closest. Not worth its time with many cards. */
 const TURNS = 24
@@ -57,6 +61,11 @@ export const shapeOf = <T extends Point>({ x, y }: T): Point => ({ x, y: y - (CA
 
 /** The line that joins two cards. */
 export const linkCurve = (a: Point, b: Point, book: Point) => curveBetween(shapeOf(a), shapeOf(b), CUT, CUT, book, 0.22)
+
+/** How far to move what goes from `start` to `end` for it to be seen between `from` and `to`. */
+export function shiftInto(start: number, end: number, from: number, to: number): number {
+  return start < from || end - start > to - from ? from - start : Math.min(0, to - end)
+}
 
 /** The pill on that line. */
 const REASON_BOX = { width: 64, height: 24 }
@@ -112,10 +121,40 @@ function coveredReasons(map: CardMap, links: readonly CardLink[]): number {
   }).length
 }
 
+/** Each card in the free place nearest the book, on the side of its own kind. */
+function pack(groups: ReturnType<typeof cardGroups>, hubs: CardMap['hubs'], taken: Box[]): CardMap['cards'] {
+  const placed: CardMap['cards'] = []
+  // Out of the shape of the paper, so that a place is on the side of the kind it is seen beside.
+  const angleOf = ({ x, y }: Point) => Math.atan2(y / STRETCH.y, x / STRETCH.x)
+  const queues = groups.map(({ kind, cards }) => ({ kind, cards: [...cards] }))
+  const sides = hubs.map(angleOf)
+  const total = queues.reduce((sum, { cards }) => sum + cards.length, 0)
+  const sideOf = (angle: number) => {
+    const open = queues.flatMap(({ cards }, k) => (cards.length > 0 ? [k] : []))
+    const away = (k: number) => Math.abs(Math.atan2(Math.sin(angle - (sides[k] ?? 0)), Math.cos(angle - (sides[k] ?? 0))))
+    return open.reduce((best, k) => (away(k) < away(best) ? k : best), open[0] ?? 0)
+  }
+  for (let radius = BOOK_SIZE / 2; placed.length < total; radius += PACK_STEP) {
+    const around = Math.ceil((2 * Math.PI * radius) / PACK_STEP)
+    for (let i = 0; i < around && placed.length < total; i += 1) {
+      const angle = (i / around) * Math.PI * 2
+      const box = { ...at(angle, radius), ...CARD_BOX }
+      if (taken.some((other) => overlap(box, other))) continue
+      const queue = queues[sideOf(angle)]
+      const card = queue?.cards.shift()
+      if (!queue || !card) continue
+      placed.push({ card, kind: queue.kind, x: box.x, y: box.y })
+      taken.push(box)
+    }
+  }
+  return placed
+}
+
 /** The map at a size and turn, or null if something falls over something else. */
 function arrange(groups: ReturnType<typeof cardGroups>, total: number, least: number, grow: number, start: number): CardMap | null {
   const hubs: CardMap['hubs'] = []
   const cards: CardMap['cards'] = []
+  const packed = groups.reduce((sum, group) => sum + group.cards.length, 0) > RINGS_MAX_CARDS
   const sectorOf = (count: number) => ((count + least) / total) * Math.PI * 2
   // The first kind hangs under the book.
   let turn = start + Math.PI / 2 - sectorOf(groups[0]?.cards.length ?? 0) / 2
@@ -125,11 +164,21 @@ function arrange(groups: ReturnType<typeof cardGroups>, total: number, least: nu
     const step = Math.min(sector / inside.length, only ? ONLY_STEP : MAX_STEP)
     const middle = turn + sector / 2
     hubs.push({ kind, ...at(middle, HUB_RADIUS + grow / 3) })
+    if (packed) {
+      turn += sector
+      continue
+    }
     for (const [index, card] of inside.entries()) {
       const ring = (only ? ONLY_RING : FIRST_RING) + grow + (inside.length > 2 ? index % 2 : 0) * RING_GAP
       cards.push({ card, kind, ...at(middle + step * (index - (inside.length - 1) / 2), ring) })
     }
     turn += sector
+  }
+  if (packed) {
+    const middle = { x: 0, y: 0, width: BOOK_SIZE, height: BOOK_SIZE }
+    const names = hubs.map(({ x, y }): Box => ({ x, y, ...HUB_BOX }))
+    if (names.some((box, i) => overlap(box, middle) || names.some((other, j) => j > i && overlap(box, other)))) return null
+    cards.push(...pack(groups, hubs, [middle, ...names]))
   }
   const boxes: Box[] = [
     { x: 0, y: 0, width: BOOK_SIZE, height: BOOK_SIZE },
