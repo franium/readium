@@ -2,7 +2,8 @@ import type { BookInfo } from '../library/book.ts'
 import { toIsbn13 } from './isbn.ts'
 
 const ENDPOINT = 'https://www.googleapis.com/books/v1/volumes'
-export const MAX_RESULTS = 20
+/** The most Google gives at once: a common title has many books before the one by an author of the reader's. */
+export const MAX_RESULTS = 40
 const MIN_QUERY_LENGTH = 2
 /** Partial response: only what the app shows, to keep payloads small and fast. */
 const FIELDS = 'items(id,volumeInfo(title,authors,language,publishedDate,pageCount,description,imageLinks/thumbnail,industryIdentifiers,averageRating,ratingsCount))'

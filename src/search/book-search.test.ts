@@ -28,11 +28,11 @@ describe('buildSearchUrl', () => {
     assert.equal(buildSearchUrl(' a '), null)
   })
 
-  it('requests only the fields the app uses, 20 books at most', () => {
+  it('requests only the fields the app uses, 40 books at most', () => {
     const url = new URL(buildSearchUrl('dune herbert') ?? '')
     assert.equal(url.origin + url.pathname, 'https://www.googleapis.com/books/v1/volumes')
     assert.equal(url.searchParams.get('q'), 'dune herbert')
-    assert.equal(url.searchParams.get('maxResults'), '20')
+    assert.equal(url.searchParams.get('maxResults'), '40')
     assert.equal(url.searchParams.get('printType'), 'books')
     assert.match(url.searchParams.get('fields') ?? '', /^items\(id,volumeInfo\(/)
   })

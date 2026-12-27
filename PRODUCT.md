@@ -28,7 +28,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 
 ## Capabilities and Constraints
 
-- Search books online (Google Books, then Open Library).
+- Search books online (Google Books, then Open Library); those that match by an author already in the library come first.
 - Save books to a personal library, correct their details (cover included), or add by hand one that no catalogue has.
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.

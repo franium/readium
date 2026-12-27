@@ -8,6 +8,7 @@ import { BookRow } from '@/library/BookRow'
 import { useBooks, useLibrary, useSearchRatings } from '@/library/LibraryProvider'
 import { toIsbn13 } from '@/search/isbn'
 import { averageText, type CommunityRating } from '@/search/community-rating'
+import { knownAuthorsFirst } from '@/search/known-authors'
 import { useBookSearch } from '@/search/useBookSearch'
 import { useResultRatings } from '@/search/useCommunityRating'
 import { hasNoCover, useMissingCover } from '@/search/useMissingCover'
@@ -134,6 +135,7 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 50 }
 function Results({ results, query, searching = false }: { results: BookInfo[]; query: string; searching?: boolean }) {
   const theme = useTheme()
   const books = useBooks()
+  const library = useLibrary()
   const { inset, onScroll } = useScreenScroll()
   const [showRatings] = useSearchRatings()
   const [visible, setVisible] = useState<string[]>([])
@@ -143,6 +145,8 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
     [],
   )
   const ratingOf = useResultRatings(results, { enabled: showRatings, searching, visible })
+  // With the library as it was when they came: adding one of them must not move the list under the finger.
+  const ordered = useMemo(() => knownAuthorsFirst(results, library.getSnapshot(), query), [results, library, query])
   // By book and not by id: the copy saved may come from another catalogue or from Goodreads.
   const copies = useMemo(() => savedCopies(books, results), [books, results])
 
@@ -150,7 +154,7 @@ function Results({ results, query, searching = false }: { results: BookInfo[]; q
     <Appear entering={fadeIn()} style={styles.flex}>
       <Animated.FlatList
         showsVerticalScrollIndicator={false}
-        data={results}
+        data={ordered}
         onScroll={onScroll}
         scrollEventThrottle={16}
         onViewableItemsChanged={onViewableItemsChanged}
