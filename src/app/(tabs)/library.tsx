@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native'
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
+import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useReducedMotion } from 'react-native-reanimated'
 import {
   BOOK_SORT_LABEL,
@@ -40,6 +40,7 @@ import { Tabs } from '@/ui/Tabs'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
+import { useSideSwipe } from '@/ui/useSideSwipe'
 
 const EMPTY: Record<Shelf, { icon: IconName; title: string; body: string }> = {
   reading: {
@@ -69,11 +70,6 @@ const ALL_TOPICS = 'all'
 const TOPIC_CHIPS = 4
 /** With fewer books than this in Leyendo, all in sight, there is nothing to sort or filter. */
 const SORT_FROM = 5
-
-/** Horizontal travel before the swipe claims the touch, and the distance or speed that changes shelf. */
-const SWIPE_SLOP = 16
-const SWIPE_DISTANCE = 64
-const SWIPE_VELOCITY = 500
 
 function isShelf(value: unknown): value is Shelf {
   return typeof value === 'string' && (SHELVES as readonly string[]).includes(value)
@@ -159,24 +155,11 @@ export default function LibraryScreen() {
   const selectShelf = (next: Shelf) =>
     setSelected({ shelf: next, direction: SHELVES.indexOf(next) > SHELVES.indexOf(shelf) ? 'forward' : 'back' })
 
-  // Horizontal swipe over the list moves to the neighbouring shelf; vertical drags stay with the list.
-  const swipe = usePanGesture({
-    runOnJS: true,
-    activeOffsetX: [-SWIPE_SLOP, SWIPE_SLOP],
-    failOffsetY: [-SWIPE_SLOP, SWIPE_SLOP],
-    onDeactivate: (event) => {
-      if (event.canceled) return
-      const step =
-        event.translationX < -SWIPE_DISTANCE || event.velocityX < -SWIPE_VELOCITY
-          ? 1
-          : event.translationX > SWIPE_DISTANCE || event.velocityX > SWIPE_VELOCITY
-            ? -1
-            : 0
-      const next = shelves[shelves.indexOf(shelf) + step]
-      if (step === 0 || next === undefined) return
-      haptic.tick()
-      selectShelf(next)
-    },
+  const swipe = useSideSwipe((step) => {
+    const next = shelves[shelves.indexOf(shelf) + step]
+    if (next === undefined) return
+    haptic.tick()
+    selectShelf(next)
   })
 
   return (

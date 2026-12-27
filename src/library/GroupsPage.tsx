@@ -1,16 +1,19 @@
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { GestureDetector } from 'react-native-gesture-handler'
 import Animated from 'react-native-reanimated'
 import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { FieldDialog } from '@/ui/FieldDialog'
+import { haptic } from '@/ui/haptics'
 import { enterFromSide } from '@/ui/motion'
 import { Screen, useScreenScroll } from '@/ui/Screen'
 import { Text } from '@/ui/Text'
 import { spacing } from '@/ui/theme'
+import { useSideSwipe } from '@/ui/useSideSwipe'
 import type { Book } from './book'
 import { BookGroupRow } from './BookGroupRow'
 import { CollectionNameDialog } from './CollectionNameDialog'
@@ -91,6 +94,13 @@ export function GroupsPage({ linkedView }: { linkedView: GroupsView }) {
     setSwitched(true)
     setView(next)
   }
+  // Side by side as the buttons show them; past either one there is nothing.
+  const swipe = useSideSwipe((step) => {
+    const next = step === 1 ? 'collections' : 'series'
+    if (next === view) return
+    haptic.tick()
+    show(next)
+  })
 
   return (
     <Screen
@@ -110,13 +120,15 @@ export function GroupsPage({ linkedView }: { linkedView: GroupsView }) {
         </View>
       }
     >
-      <Appear
-        key={view}
-        entering={switched ? enterFromSide(view === 'collections' ? 'forward' : 'back') : undefined}
-        style={styles.flex}
-      >
-        <GroupList rows={rows} view={view} onOpen={open} />
-      </Appear>
+      <GestureDetector gesture={swipe}>
+        <Appear
+          key={view}
+          entering={switched ? enterFromSide(view === 'collections' ? 'forward' : 'back') : undefined}
+          style={styles.flex}
+        >
+          <GroupList rows={rows} view={view} onOpen={open} />
+        </Appear>
+      </GestureDetector>
       {creating && view === 'collections' ? (
         <CollectionNameDialog onClose={() => setCreating(false)} onDone={(collection) => open(collection.id)} />
       ) : null}
