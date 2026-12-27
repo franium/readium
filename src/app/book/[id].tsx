@@ -11,11 +11,9 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, type Book, type BookInfo, type Shelf } from '@/library/book'
-import { SeriesSection, TopicsSection } from '@/library/BookClassification'
-import { CollectionsSection } from '@/library/BookCollections'
 import { CardsSection } from '@/library/BookCards'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
-import { CopySection } from '@/library/BookCopy'
+import { FilingSection } from '@/library/BookFiling'
 import { FinishedWhen } from '@/library/FinishedWhen'
 import { QuotesSection } from '@/library/BookQuotes'
 import { SessionsSection } from '@/library/BookSessions'
@@ -191,15 +189,7 @@ export default function BookScreen() {
       <SessionsSection book={saved} />
     </Fragment>
   ) : null
-  const filing = saved ? (
-    <Fragment key="filing">
-      <SeriesSection key={`series-${saved.id}`} book={saved} />
-      <TopicsSection key={`topics-${saved.id}`} book={saved} />
-      <CollectionsSection bookId={saved.id} />
-      {/* Waiting on Por leer there is little to say about the copy, unless it is lent. */}
-      {saved.shelf !== 'want' || saved.lentTo ? <CopySection book={saved} /> : null}
-    </Fragment>
-  ) : null
+  const filing = saved ? <FilingSection key={`filing-${saved.id}`} book={saved} /> : null
   const synopsis = info.description ? (
     <View key="synopsis" style={styles.synopsis}>
       <Text variant="titleMedium" accessibilityRole="header">
