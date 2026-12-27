@@ -50,13 +50,14 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <LibraryProvider>
-          <SnackbarProvider>
-            <OverlayProvider>
-              <BackdropTarget>
+          {/* Around the snackbar too: what a dialog blurs covers everything outside it. */}
+          <BackdropTarget>
+            <SnackbarProvider>
+              <OverlayProvider>
                 <AppStack fontsLoaded={fontsLoaded} />
-              </BackdropTarget>
-            </OverlayProvider>
-          </SnackbarProvider>
+              </OverlayProvider>
+            </SnackbarProvider>
+          </BackdropTarget>
         </LibraryProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
