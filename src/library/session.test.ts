@@ -77,8 +77,8 @@ describe('sessionPace', () => {
   it('tells the pages an hour and the time left', () => {
     const book = reading({ currentPage: 60, sessions: [session(11, 60, 0, 40), session(12, 30, 40, 60)] })
     assert.deepEqual(sessionPace(book), { pagesPerHour: 40, minutesLeft: 360 })
-    assert.equal(paceLine(book), 'Lees 40 páginas por hora: te quedan unas 6 h.')
-    assert.equal(paceLine({ ...book, currentPage: 280 }), 'Lees 40 páginas por hora: te quedan unos 30 min.')
+    assert.equal(paceLine(book), 'Lees 40 páginas por hora: te quedan unas\u00a06\u00a0h.')
+    assert.equal(paceLine({ ...book, currentPage: 280 }), 'Lees 40 páginas por hora: te quedan unos\u00a030\u00a0min.')
     assert.equal(paceLine({ ...book, pageCount: null }), 'Lees 40 páginas por hora.')
   })
   it('keeps quiet with little to go by, and forgets other readings and sittings of unknown start', () => {

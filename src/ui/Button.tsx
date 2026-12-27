@@ -32,6 +32,9 @@ export function Button({ label, onPress, variant = 'filled', icon, trailingIcon,
     text: { bg: 'transparent', fg: theme.primary, border: 'transparent', ripple: theme.ripple },
   }[variant]
   const large = size === 'large'
+  // M3 disabled: the container at 12% of the text colour and the label at 38%, so that it does not look pressed.
+  const fg = disabled ? theme.onSurface : palette.fg
+  const solid = variant === 'filled' || variant === 'tonal'
 
   return (
     <PressableScale
@@ -52,16 +55,16 @@ export function Button({ label, onPress, variant = 'filled', icon, trailingIcon,
         large && styles.large,
         { backgroundColor: palette.bg, borderColor: palette.border },
         variant === 'text' && styles.textVariant,
-        disabled && styles.disabled,
+        disabled && solid && { backgroundColor: `${theme.onSurface}1F` },
         style,
       ]}
     >
-      <View style={styles.content}>
-        {icon ? <Icon name={icon} size={large ? 24 : 20} color={palette.fg} /> : null}
-        <Text variant={large ? 'titleMedium' : 'labelLarge'} color={palette.fg} style={styles.label}>
+      <View style={[styles.content, disabled && styles.disabled]}>
+        {icon ? <Icon name={icon} size={large ? 24 : 20} color={fg} /> : null}
+        <Text variant={large ? 'titleMedium' : 'labelLarge'} color={fg} style={styles.label}>
           {label}
         </Text>
-        {trailingIcon ? <Icon name={trailingIcon} size={large ? 24 : 20} color={palette.fg} /> : null}
+        {trailingIcon ? <Icon name={trailingIcon} size={large ? 24 : 20} color={fg} /> : null}
       </View>
     </PressableScale>
   )

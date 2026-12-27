@@ -142,5 +142,5 @@ export function paceLine(book: Book): string | null {
   if (pace.minutesLeft === null) return `${lead}.`
   // To the nearest ten minutes: more would be pretending.
   const left = pace.minutesLeft < 10 ? pace.minutesLeft : Math.round(pace.minutesLeft / 10) * 10
-  return `${lead}: te ${left === 1 ? 'queda' : 'quedan'} ${left < 60 ? 'unos' : 'unas'} ${formatDuration(left)}.`
+  return `${lead}: te ${left === 1 ? 'queda' : 'quedan'} ${left < 60 ? 'unos' : 'unas'}\u00a0${formatDuration(left).replaceAll(' ', '\u00a0')}.`
 }

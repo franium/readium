@@ -36,6 +36,9 @@ export function TopBar({ title, subtitle, onBack, scrollY, trailing, prominent =
             emphasized={prominent}
             accessibilityRole="header"
             numberOfLines={1}
+            // With large text a title shrinks a little before it is cut.
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
             maxFontSizeMultiplier={MAX_BAR_TEXT_SCALE}
           >
             {title}

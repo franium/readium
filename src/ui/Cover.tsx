@@ -19,7 +19,7 @@ type Props = {
 /** Narrower covers sit next to their title in a row, and would break its words: they show an icon. */
 const TITLE_MIN_WIDTH = 80
 
-/** Book cover at a fixed 2:3 ratio; a tonal title card stands in when there is no image. */
+/** Book cover at a fixed 2:3 ratio; a sand title card, seen on the green cards too, stands in when there is no image. */
 export function Cover({ uri, fallbackUri, title, width, style, ref }: Props) {
   const theme = useTheme()
   const height = Math.round(width * 1.5)
@@ -37,7 +37,7 @@ export function Cover({ uri, fallbackUri, title, width, style, ref }: Props) {
       accessibilityLabel={`Portada de ${title}`}
       style={[
         styles.frame,
-        { width, height, borderRadius: corner, backgroundColor: theme.primaryContainer },
+        { width, height, borderRadius: corner, backgroundColor: theme.secondaryContainer },
         style,
       ]}
     >
@@ -54,11 +54,11 @@ export function Cover({ uri, fallbackUri, title, width, style, ref }: Props) {
           recyclingKey={shown}
         />
       ) : width < TITLE_MIN_WIDTH ? (
-        <Icon name="book_2" color={theme.onPrimaryContainer} style={styles.icon} />
+        <Icon name="book_2" color={theme.onSecondaryContainer} style={styles.icon} />
       ) : (
         <Text
           variant={width >= 120 ? 'titleMedium' : 'labelSmall'}
-          color={theme.onPrimaryContainer}
+          color={theme.onSecondaryContainer}
           numberOfLines={4}
           style={styles.fallback}
         >

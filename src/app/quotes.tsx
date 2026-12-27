@@ -77,7 +77,7 @@ function QuoteCard({ item: { quote, book }, onShare }: { item: BookQuote; onShar
       >
         <Text variant="titleLarge">{quote.text}</Text>
         <Text variant="bodyMedium" color={theme.onSurfaceVariant}>
-          {[book.title, book.authors[0], quote.page === null ? null : `pág. ${quote.page}`].filter(Boolean).join(' · ')}
+          {[book.title, book.authors[0], quote.page === null ? null : `pág.\u00a0${quote.page}`].filter(Boolean).join('\u00a0· ')}
         </Text>
       </PressableScale>
       <IconButton icon="share" accessibilityLabel="Compartir la cita" onPress={onShare} />

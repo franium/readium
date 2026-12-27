@@ -94,7 +94,7 @@ function Segment<T extends string>({
             <Icon name={option.icon} size={18} filled color={fg} />
           </Appear>
         ) : null}
-        <Text variant="labelLarge" color={fg} numberOfLines={1} style={styles.label}>
+        <Text variant="labelLarge" color={fg} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.label}>
           {option.label}
         </Text>
         {option.count !== undefined ? (

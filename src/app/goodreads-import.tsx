@@ -46,7 +46,7 @@ export default function GoodreadsImportScreen() {
   return (
     <TransferPage title="Importar de Goodreads" report={report} scroll={scroll}>
       <Section
-        body="En la web de Goodreads entra en My Books → Import and export → Export Library. Descarga el archivo CSV y elígelo aquí. Se importan tus estantes, puntuaciones y fechas de lectura."
+        body="En la web de Goodreads entra en My Books > Import and export > Export Library. Descarga el archivo CSV y elígelo aquí. Se importan tus estantes, puntuaciones y fechas de lectura."
         busy={busy === 'goodreads'}
       >
         <Button label="Elegir archivo CSV" variant="tonal" icon="add" onPress={importGoodreads} />
