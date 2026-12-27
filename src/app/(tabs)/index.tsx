@@ -16,6 +16,7 @@ import { LeadingProgress, PageSheet, SharePill } from '@/library/PageProgress'
 import { SessionTime, useReadingClock } from '@/library/ReadingClock'
 import { ReadingCalendar } from '@/library/ReadingCalendar'
 import { WeekStrip } from '@/library/WeekStrip'
+import { newSearch } from '@/search/new-search'
 import { backupReminderDue } from '@/transfer/backup'
 import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
@@ -48,7 +49,6 @@ export default function HomeScreen() {
   const month = useMemo(() => monthSummary(books, now), [books, now])
   const actions = (
     <View style={styles.actions}>
-      <IconButton icon="search" variant="soft" accessibilityLabel="Buscar libros nuevos" onPress={() => router.push('/search')} />
       <PressableScale accessibilityRole="button" accessibilityLabel="Perfil y ajustes" onPress={() => router.push('/profile')} haptic pressedScale={0.94} style={styles.avatar}>
         <Avatar size={48} />
       </PressableScale>
@@ -64,7 +64,7 @@ export default function HomeScreen() {
           body="Busca un libro y guárdalo en Leyendo, Por leer o Leídos. Todo se queda en tu teléfono, sin esperas."
           action={
             <View style={styles.emptyActions}>
-              <Button label="Buscar libros" icon="search" size="large" onPress={() => router.push('/search')} />
+              <Button label="Buscar libros" icon="search" size="large" onPress={() => router.navigate(newSearch())} />
               <Button label="Importar de Goodreads" variant="text" onPress={() => router.push('/goodreads-import')} />
             </View>
           }

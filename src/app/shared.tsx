@@ -1,6 +1,7 @@
-import { Redirect } from 'expo-router'
+import { useFocusEffect, useRouter } from 'expo-router'
 import { clearSharedPayloads, getSharedPayloads } from 'expo-sharing'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { newSearch } from '@/search/new-search'
 import { queryFromShare } from '@/search/shared-text'
 
 /**
@@ -8,6 +9,7 @@ import { queryFromShare } from '@/search/shared-text'
  * title) becomes a search. Read once and cleared, so going back does not search it again.
  */
 export default function SharedScreen() {
+  const router = useRouter()
   const [query] = useState(() => {
     try {
       const text = getSharedPayloads()
@@ -21,5 +23,7 @@ export default function SharedScreen() {
       return null
     }
   })
-  return <Redirect href={query ? { pathname: '/search', params: { q: query } } : '/search'} />
+  // Not a `Redirect`: replacing this page would open the tabs a second time over the ones below.
+  useFocusEffect(useCallback(() => router.dismissTo(newSearch(query ?? undefined)), [router, query]))
+  return null
 }

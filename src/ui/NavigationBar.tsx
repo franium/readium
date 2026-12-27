@@ -12,12 +12,30 @@ import { fontFamily, motion, radius, spacing, useTheme } from './theme'
 
 export const TABS = [
   { name: 'index', title: 'Inicio', icon: 'home', href: '/' },
+  { name: 'search', title: 'Buscar', icon: 'search', href: '/search' },
   { name: 'library', title: 'Biblioteca', icon: 'book_2', href: '/library' },
   { name: 'groups', title: 'Grupos', icon: 'collections_bookmark', href: '/groups' },
 ] as const satisfies { name: string; title: string; icon: IconName; href: string }[]
 
+/** Whether the keyboard is up. */
+function useTyping(): boolean {
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    return () => {
+      shown.remove()
+      hidden.remove()
+    }
+  }, [])
+  return typing
+}
+
 /** The navigation bar of the tabs. */
 export function NavigationBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+  const typing = useTyping()
+  // Only on Buscar, where the results need the room.
+  if (typing && state.routes[state.index]?.name === 'search') return null
   return (
     <Bar>
       {state.routes.map((route, index) => {
@@ -47,15 +65,7 @@ export function NavigationBar({ state, emitter, navigateToTab }: BottomTabBarPro
 /** The same bar on a page above the tabs: every tab, the active one too, leaves the page for it. */
 export function PageNavigationBar({ active }: { active: (typeof TABS)[number]['name'] }) {
   const router = useRouter()
-  const [typing, setTyping] = useState(false)
-  useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
-    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
-    return () => {
-      shown.remove()
-      hidden.remove()
-    }
-  }, [])
+  const typing = useTyping()
   // It would sit on top of the keyboard and take the room of the text being written.
   if (typing) return null
   return (

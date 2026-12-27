@@ -1,13 +1,15 @@
-import { StyleSheet, TextInput, View } from 'react-native'
+import type { Ref } from 'react'
+import { StyleSheet, TextInput, View, type TextInputInstance } from 'react-native'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { radius, spacing, typescale, useTheme } from './theme'
 
 type Props = {
+  /** The text field, to focus it from outside. */
+  ref?: Ref<TextInputInstance>
   value: string
   onChangeText: (value: string) => void
   placeholder: string
-  autoFocus?: boolean
   /** Shows a barcode button while the field is empty. */
   onScan?: () => void
   onFocus?: () => void
@@ -16,17 +18,17 @@ type Props = {
 }
 
 /** M3 search bar: full-pill container, leading search icon, trailing clear. */
-export function SearchBar({ value, onChangeText, placeholder, autoFocus, onScan, onFocus, color }: Props) {
+export function SearchBar({ ref, value, onChangeText, placeholder, onScan, onFocus, color }: Props) {
   const theme = useTheme()
   return (
     <View style={[styles.bar, { backgroundColor: color ?? (theme.isDark ? theme.surfaceContainer : theme.surfaceContainerHigh) }]}>
       <Icon name="search" color={theme.onSurfaceVariant} />
       <TextInput
+        ref={ref}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={theme.onSurfaceVariant}
-        autoFocus={autoFocus}
         onFocus={onFocus}
         autoCorrect={false}
         autoCapitalize="none"

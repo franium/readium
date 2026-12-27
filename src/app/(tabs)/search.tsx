@@ -1,6 +1,7 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useCallback, useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router'
+import type { BottomTabNavigationProp } from 'expo-router/tabs'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { StyleSheet, View, type TextInputInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { savedCopies, SHELF_LABEL, type BookInfo, type Shelf } from '@/library/book'
 import { BookRow } from '@/library/BookRow'
@@ -23,29 +24,54 @@ import { useSnackbar } from '@/ui/Snackbar'
 import { Text } from '@/ui/Text'
 import { spacing, useTheme } from '@/ui/theme'
 
-/** Finds new books online. Opens ready to type, since its button sits at the far top corner. */
+/** The keyboard does not come up for a field whose tab is still being put back on the window. */
+const FOCUS_DELAY_MS = 150
+
+function openKeyboard(input: TextInputInstance | null) {
+  // Closing the keyboard with Back leaves the field focused, and focusing it again would do nothing.
+  if (input?.isFocused()) input.blur()
+  input?.focus()
+}
+
+/** Finds new books online. Ready to type when opened for a new search, or on a second tap of its tab. */
 export default function SearchScreen() {
   const router = useRouter()
-  // Text shared from another app arrives already turned into a search.
-  const { q } = useLocalSearchParams<{ q?: string }>()
+  const navigation = useNavigation<BottomTabNavigationProp<Record<string, object | undefined>>>()
+  const input = useRef<TextInputInstance>(null)
+  // See `newSearch`. Text shared from another app arrives already turned into a search.
+  const { q, at } = useLocalSearchParams<{ q?: string; at?: string }>()
   const [query, setQuery] = useState(q ?? '')
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
+  const [request, setRequest] = useState(at)
+  if (at !== request) {
+    setRequest(at)
+    setQuery(q ?? '')
+  }
+  useEffect(() => {
+    if (!at || q) return
+    const timer = setTimeout(() => openKeyboard(input.current), FOCUS_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [at, q])
+  useEffect(
+    () =>
+      navigation.addListener('tabPress', () => {
+        if (navigation.isFocused()) openKeyboard(input.current)
+      }),
+    [navigation],
+  )
   const { state, retry } = useBookSearch(query)
 
   return (
     <Screen
+      title="Buscar"
       below={
         <View style={styles.searchBar}>
-          <IconButton icon="arrow_back" accessibilityLabel="Volver" onPress={close} />
-          <View style={styles.flex}>
-            <SearchBar
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Título, autor o ISBN"
-              autoFocus
-              onScan={() => router.push('/scan')}
-            />
-          </View>
+          <SearchBar
+            ref={input}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar libros nuevos"
+            onScan={() => router.push('/scan')}
+          />
         </View>
       }
     >
@@ -206,7 +232,7 @@ function ResultRow({ result, shelf, rating }: ResultRowProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: spacing.xs, paddingRight: spacing.gutter, paddingVertical: spacing.sm },
+  searchBar: { paddingHorizontal: spacing.gutter, paddingVertical: spacing.sm },
   center: { alignItems: 'center', paddingTop: spacing.xxl * 2 },
   list: { paddingBottom: 120 },
   // Dimmed while they are being replaced.

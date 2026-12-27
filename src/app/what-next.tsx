@@ -7,6 +7,7 @@ import { useBooks, useLibrary } from '@/library/LibraryProvider'
 import { titleInSeries, volumeLabel } from '@/library/series'
 import { commonTopics, TOPIC_LABEL } from '@/library/topics'
 import { ANY_MOOD, fitsMood, inDrawnOrder, LENGTH_LABEL, LENGTHS, readyToRead, type Mood } from '@/library/what-next'
+import { newSearch } from '@/search/new-search'
 import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { Cover } from '@/ui/Cover'
@@ -77,7 +78,7 @@ export default function WhatNextScreen() {
             icon="bookmark"
             title="No hay nada que proponerte"
             body="Aquí salen los libros de Por leer que ya tienes en casa. Los de tu lista de deseos y los prestados no cuentan."
-            action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.push('/search')} />}
+            action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.dismissTo(newSearch())} />}
           />
         ) : (
           <>

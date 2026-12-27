@@ -22,6 +22,7 @@ import { ReadingBookCard } from '@/library/ReadingBookCard'
 import { useBooks, useLibrary, useLibraryView } from '@/library/LibraryProvider'
 import { librarySelection } from '@/library/selection'
 import { commonTopics, TOPIC_LABEL, TOPICS, type Topic } from '@/library/topics'
+import { newSearch } from '@/search/new-search'
 import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog, Dialog } from '@/ui/Dialog'
@@ -191,7 +192,7 @@ export default function LibraryScreen() {
           </Appear>
         ) : (
           <View style={styles.add}>
-            <IconButton icon="add" variant="filled" accessibilityLabel="Añadir un libro" onPress={() => router.push('/search')} />
+            <IconButton icon="add" variant="filled" accessibilityLabel="Añadir un libro" onPress={() => router.navigate(newSearch())} />
           </View>
         )
       }
@@ -299,7 +300,7 @@ export default function LibraryScreen() {
                   icon={empty.icon}
                   title={empty.title}
                   body={empty.body}
-                  action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.push('/search')} />}
+                  action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.navigate(newSearch())} />}
                 />
               )
             }

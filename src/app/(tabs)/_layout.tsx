@@ -11,6 +11,8 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      // Back from Buscar returns to the tab it was opened from.
+      backBehavior="history"
       tabBar={(props) => (
         <>
           <StorageBanner />
