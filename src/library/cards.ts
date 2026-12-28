@@ -22,6 +22,7 @@ export const NO_CARDS: BookCards = { kinds: [], cards: [], notes: [] }
 export const DEFAULT_KINDS: readonly CardKind[] = [
   { id: 'person', name: 'Personajes', shape: 'circle' },
   { id: 'place', name: 'Lugares', shape: 'arch' },
+  { id: 'event', name: 'Sucesos', shape: 'clover' },
   { id: 'idea', name: 'Ideas', shape: 'cookie' },
 ]
 
@@ -61,12 +62,19 @@ export function kindUse(book: Book, books: readonly Book[], id: string): { books
 /** The default kinds, as the reader left them. */
 const defaultKinds = (own: readonly CardKind[]) => DEFAULT_KINDS.map((kind) => own.find(({ id }) => id === kind.id) ?? kind)
 
+/** The default kinds, without those whose name a kind of the reader already has. */
+const offeredDefaults = (own: readonly CardKind[]) =>
+  defaultKinds(own).filter(({ id, name }) => !own.some((kind) => !isDefaultKind(kind.id) && normalizeKey(kind.name) === normalizeKey(name)))
+
 /** The kinds a new card of the book can have: its own, then those of the other books of its series. */
 export function kindsFor(book: Book, books: readonly Book[]): CardKind[] {
   const kinds: CardKind[] = []
   const own = sharing(book, books).flatMap((b) => b.cards?.kinds ?? [])
-  for (const kind of [...defaultKinds(own), ...own]) {
-    if (!kinds.some((k) => k.id === kind.id || normalizeKey(k.name) === normalizeKey(kind.name))) kinds.push(kind)
+  // One with cards in this book is always there, even if another of the series has its name.
+  const used = new Set(book.cards?.cards.map((card) => card.kind))
+  for (const kind of [...offeredDefaults(own), ...own, ...defaultKinds(own).filter(({ id }) => used.has(id))]) {
+    if (kinds.some((k) => k.id === kind.id)) continue
+    if (used.has(kind.id) || !kinds.some((k) => normalizeKey(k.name) === normalizeKey(kind.name))) kinds.push(kind)
   }
   return kinds
 }
@@ -75,7 +83,7 @@ export function kindOf(cards: BookCards, card: Card): CardKind {
   return [...cards.kinds, ...DEFAULT_KINDS].find(({ id }) => id === card.kind) ?? (DEFAULT_KINDS[0] as CardKind)
 }
 
-const ONE: Record<string, string> = { person: 'Personaje', place: 'Lugar', idea: 'Idea' }
+const ONE: Record<string, string> = { person: 'Personaje', place: 'Lugar', event: 'Suceso', idea: 'Idea' }
 
 /** The kind of a single card: “Personaje”. A name the reader gave stays as it is. */
 export function kindLabel(kind: CardKind): string {
@@ -221,7 +229,7 @@ export const isDefaultKind = (id: string) => DEFAULT_KINDS.some((kind) => kind.i
 /** Adds a kind, or changes the one with its id. */
 export function saveKind(cards: BookCards, kind: CardKind): BookCards {
   const name = kind.name.trim().replace(/\s+/g, ' ')
-  if (name.length > KIND_NAME_MAX || kindNameProblem([...defaultKinds(cards.kinds), ...cards.kinds], name, kind.id)) {
+  if (name.length > KIND_NAME_MAX || kindNameProblem([...offeredDefaults(cards.kinds), ...cards.kinds], name, kind.id)) {
     throw new RangeError(`Invalid kind ${name}`)
   }
   const saved: CardKind = { id: kind.id, name, shape: kind.shape, ...(kind.tiles && { tiles: true as const }) }

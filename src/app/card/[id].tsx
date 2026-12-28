@@ -30,7 +30,7 @@ const SUGGESTIONS = 4
 
 /** Why a card is joined to this one. */
 const reason = (kind: CardKind, mentioned: boolean, name: string) =>
-  `${kindLabel(kind)} · ${mentioned ? (kind.id === 'person' || kind.id === 'place' ? 'Mencionado aquí' : 'Mención aquí') : `Menciona a ${name}`}`
+  `${kindLabel(kind)} · ${mentioned ? (['person', 'place', 'event'].includes(kind.id) ? 'Mencionado aquí' : 'Mención aquí') : `Menciona a ${name}`}`
 
 type Action = { type: 'leave'; go: () => void } | { type: 'delete' }
 

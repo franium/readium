@@ -91,7 +91,7 @@ export default function CardsScreen() {
         >
           {cards.cards.length === 0 ? (
             <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.intro}>
-              Una ficha por cada personaje, lugar o idea que quieras recordar. Si en sus notas escribes @ y el nombre de otra, quedan unidas en el mapa.
+              Una ficha por cada personaje, lugar, suceso o idea que quieras recordar. Si en sus notas escribes @ y el nombre de otra, quedan unidas en el mapa.
             </Text>
           ) : null}
           {cards.cards.length > SEARCH_FROM || searching ? <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar ficha" /> : null}

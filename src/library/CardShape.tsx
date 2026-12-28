@@ -36,7 +36,7 @@ const LARGE = 72
 /** “La jerarquía” goes by its J. */
 const ARTICLE = /^(el|la|los|las)\s+/i
 
-const KIND_ICON: Record<string, IconName> = { person: 'person', place: 'location_on', idea: 'lightbulb' }
+const KIND_ICON: Record<string, IconName> = { person: 'person', place: 'location_on', event: 'bolt', idea: 'lightbulb' }
 
 /** A kind by its shape, with a drawing of what it holds. */
 export function KindFigure({ kind, size }: { kind: CardKind; size: number }) {

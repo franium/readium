@@ -29,8 +29,8 @@ describe('kinds of card', () => {
   it('offers those of the series, and none of other books', () => {
     const books = [book('a', 'Amanecer rojo', cards()), book('b', 'Amanecer Rojo'), book('c', 'Dune'), book('d', null)]
     const names = (at: number) => kindsFor(books[at] as Book, books).map(({ name }) => name)
-    assert.deepEqual(names(1), ['Personajes', 'Lugares', 'Ideas', 'Colores'])
-    assert.deepEqual([names(2).length, names(3).length], [3, 3])
+    assert.deepEqual(names(1), ['Personajes', 'Lugares', 'Sucesos', 'Ideas', 'Colores'])
+    assert.deepEqual([names(2).length, names(3).length], [4, 4])
   })
   it('groups the cards, and leaves empty kinds out', () => {
     assert.deepEqual(cardGroups(cards()).map((g) => [g.kind.name, g.cards.length]), [['Colores', 1], ['Personajes', 2]])
@@ -54,9 +54,24 @@ describe('kinds of card', () => {
     const all = saveKind(cards(), people)
     assert.deepEqual(cardGroups(all).map((g) => g.kind.name), ['Colores', 'Gente'])
     const books = [book('a', 'Amanecer rojo', all), book('b', 'Amanecer rojo'), book('c', null)]
-    assert.deepEqual(kindsFor(books[1] as Book, books).map(({ name }) => name), ['Gente', 'Lugares', 'Ideas', 'Colores'])
+    assert.deepEqual(kindsFor(books[1] as Book, books).map(({ name }) => name), ['Gente', 'Lugares', 'Sucesos', 'Ideas', 'Colores'])
     assert.equal(kindsFor(books[2] as Book, books)[0]?.name, 'Personajes')
     assert.deepEqual(kindUse(books[0] as Book, books, 'person').books.map(({ id }) => id), ['a', 'b'])
+  })
+  it('leaves the place of a default one to the kind the reader made with its name', () => {
+    const own: CardKind = { id: 'k9', name: 'sucesos', shape: 'arch' }
+    // Made before Sucesos was a default one, so past what saveKind allows today.
+    const mine: BookCards = { kinds: [own], cards: [{ id: 'b', kind: 'k9', name: 'La Boda' }], notes: [] }
+    const ids = (cards: BookCards, ...others: Book[]) => {
+      const it = book('a', 'Saga', cards)
+      return kindsFor(it, [it, ...others]).map(({ id }) => id)
+    }
+    assert.deepEqual(ids(mine), ['person', 'place', 'idea', 'k9'])
+    assert.equal(saveKind(mine, { ...own, shape: 'circle' }).kinds[0]?.shape, 'circle')
+    // Another book of the series had already used the default one: neither loses its cards.
+    const theirs: BookCards = { kinds: [], cards: [{ id: 'c', kind: 'event', name: 'La Guerra' }], notes: [] }
+    assert.deepEqual(ids(theirs, book('b', 'Saga', mine)), ['person', 'place', 'idea', 'k9', 'event'])
+    assert.deepEqual(cardGroups(theirs).map(({ kind }) => kind.id), ['event'])
   })
   it('knows which books of the series have it, and if any uses it', () => {
     const books = [book('a', 'Amanecer rojo', cards()), book('b', 'Amanecer rojo', saveKind(NO_CARDS, colours)), book('c', 'Dune', cards())]

@@ -29,7 +29,7 @@ export function CardsSection({ book }: { book: Book }) {
   const summary =
     count > 0
       ? [plural(count, 'ficha', 'fichas'), links > 0 ? plural(links, 'conexión', 'conexiones') : null].filter(Boolean).join(' · ')
-      : 'Quién es quién, lugares e ideas'
+      : 'Quién es quién, lugares, sucesos e ideas'
   const open = (view?: 'map') => router.push({ pathname: '/cards/[id]', params: { id: book.id, ...(view && { view }) } })
   return (
     <View style={[styles.root, { backgroundColor: theme.surfaceContainerLow }]}>

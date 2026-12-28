@@ -71,6 +71,7 @@ export type IconName =
   | 'alternate_email'
   | 'location_on'
   | 'lightbulb'
+  | 'bolt'
   | 'remove'
   | 'center_focus_strong'
   | 'local_fire_department'
