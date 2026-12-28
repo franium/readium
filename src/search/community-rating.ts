@@ -1,4 +1,4 @@
-import type { BookInfo } from '../library/book.ts'
+import { plainLetters, type BookInfo } from '../library/book.ts'
 import { withTimeout } from './timeout.ts'
 
 /** Average rating other readers gave a book, and where it comes from. */
@@ -105,10 +105,7 @@ type HardcoverSearchResponse = { data?: { search?: { results?: { hits?: Hardcove
 
 /** Lowercase, no accents, no subtitle or "(Saga 1)" suffix: "Amanecer rojo (Amanecer rojo 1)" → "amanecer rojo". */
 export function normalizeTitle(title: string): string {
-  const main = title
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+  const main = plainLetters(title)
     .replace(/\(.*?\)|\[.*?\]/g, ' ')
     .split(/[:.]/)[0] ?? ''
   return main.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -155,6 +152,14 @@ function isSameBook(doc: SearchDoc, book: Pick<BookInfo, 'title' | 'authors'>): 
   const authors = book.authors.map(normalizeTitle)
   const titles = [doc.title, ...(doc.editions?.docs ?? []).map((edition) => edition.title)].flatMap((t) => (t ? [normalizeTitle(t)] : []))
   return titles.includes(title) && (doc.author_name ?? []).some((name) => authors.includes(normalizeTitle(name)))
+}
+
+/** The same title by the same author, whatever the edition or the catalogue. */
+export function isSameWork(a: Pick<BookInfo, 'title' | 'authors'>, b: Pick<BookInfo, 'title' | 'authors'>): boolean {
+  const title = normalizeTitle(a.title)
+  if (!title || title !== normalizeTitle(b.title)) return false
+  const authors = a.authors.map(normalizeTitle).filter(Boolean)
+  return b.authors.some((name) => authors.includes(normalizeTitle(name)))
 }
 
 /** The sources rate different readers, so their averages are not mixed: the one with more votes wins. */
@@ -392,16 +397,29 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
         }
       }
     },
-    /** `onStored` gets the rating kept from another session at once, before anyone answers. */
-    async lookup(book: BookInfo, signal?: AbortSignal, onStored?: (rating: CommunityRating) => void): Promise<CommunityRating | null> {
+    /** What Hardcover has already said of a book this session, on its page or in a list; it costs no request. */
+    heard: (book: BookInfo): CommunityRating | null => pickRating([byBook.get(bookKey(book)) ?? null, (book.isbn && byIsbn.get(book.isbn)) || null]),
+    /**
+     * `onStored` gets the rating kept from another session at once, before anyone answers. `listed` is the one
+     * the results of a search showed for the book: its page never knows less than they did.
+     */
+    async lookup(
+      book: BookInfo,
+      signal?: AbortSignal,
+      onStored?: (rating: CommunityRating) => void,
+      listed: CommunityRating | null = null,
+    ): Promise<CommunityRating | null> {
       // Undefined: connected, but its session could not be renewed (offline). What it said before still counts.
       const token = options.hardcover ? await options.hardcover.accessToken().catch(() => undefined) : null
       const key = token === null ? book.id : `${book.id}|hardcover`
-      if (cache.has(key)) return cache.get(key) ?? null
+      if (cache.has(key)) return pickRating([cache.get(key) ?? null, listed])
       const storeKey = storeKeyOf(book, token !== null)
       const stored = (await store?.read(storeKey).catch(() => null)) ?? null
       if (signal?.aborted) throw aborted()
-      if (stored?.rating) onStored?.(stored.rating)
+      const shown = pickRating([stored?.rating ?? null, listed])
+      if (shown) onStored?.(shown)
+      // Google's may not be kept.
+      const keptListed = listed?.source === 'Google Books' ? null : listed
       const fresh = !stored?.partial && isRecent(stored)
 
       const keepable: Promise<CommunityRating | null>[] = []
@@ -415,14 +433,15 @@ export function createRatingClient(fetchFn: FetchLike, options: { googleApiKey?:
       if (signal?.aborted) throw aborted()
       const complete = kept.every((r) => r.status === 'fulfilled')
       const answers = kept.map((r) => (r.status === 'fulfilled' ? r.value : null))
-      // An old rating gives way only once every source has answered again.
-      const best = pickRating(fresh || !complete ? [...answers, stored?.rating ?? null] : answers)
-      if (!fresh && complete) {
+      // An old rating gives way only once every source has answered again, and never to none: a book does not lose its votes.
+      const old = stored?.rating ?? null
+      const best = pickRating([...(fresh || !complete ? [...answers, old] : answers), keptListed]) ?? old
+      if (complete && (!fresh || best !== old)) {
         store?.write(storeKey, { rating: best, at: now() }).catch(() => {
           // It is asked for again next time.
         })
       }
-      const rating = pickRating([fromGoogleBooks.status === 'fulfilled' ? fromGoogleBooks.value : null, best])
+      const rating = pickRating([fromGoogleBooks.status === 'fulfilled' ? fromGoogleBooks.value : null, best, listed])
       // Only cache when every source answered: a failed one (quota, offline, expired token) gets another chance later.
       if (complete && fromGoogleBooks.status === 'fulfilled') cache.set(key, rating)
       return rating

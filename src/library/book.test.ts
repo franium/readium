@@ -598,6 +598,11 @@ describe('findDuplicate', () => {
     assert.equal(findDuplicate(saved, { id: 'ol:2', title: 'ÉMMA', authors: ['jane austen'], isbn: null })?.id, 'g2')
   })
 
+  it('matches an author written with and without a stroked letter', () => {
+    const lem = [book('g3', 'want', { title: 'El invencible', authors: ['Stanisław Lem'] })]
+    assert.equal(findDuplicate(lem, { id: 'x', title: 'El Invencible', authors: ['Stanislaw Lem'], isbn: null })?.id, 'g3')
+  })
+
   it('ignores the book itself and different works', () => {
     assert.equal(findDuplicate(saved, { id: 'g1', title: 'Dune', authors: ['Frank Herbert'], isbn: '9780441013593' }), undefined)
     assert.equal(findDuplicate(saved, { id: 'n', title: 'Emma', authors: ['Otra autora'], isbn: null }), undefined)

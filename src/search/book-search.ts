@@ -1,6 +1,6 @@
 import type { BookInfo } from '../library/book.ts'
 import { buildSearchUrl, isSearchable, MAX_RESULTS, normalizeQuery, parseSearchResponse, type Volume } from './google-books.ts'
-import { fromGoogle, fromOpenLibrary, type CommunityRating } from './community-rating.ts'
+import { fromGoogle, fromOpenLibrary, isSameWork, type CommunityRating } from './community-rating.ts'
 import { buildOpenLibraryUrl, idOf, parseOpenLibraryResponse, type Doc } from './open-library.ts'
 import { toIsbn13 } from './isbn.ts'
 
@@ -193,6 +193,8 @@ export function createSearchClient(fetchFn: FetchLike, options: { googleApiKey?:
     remember: (book: BookInfo) => void seen.set(book.id, book),
     /** The rating the source sent along with a result; it costs no request. */
     rating: (id: string): CommunityRating | null => ratings.get(id) ?? null,
+    /** The results that are this book, in any edition: the copy saved may not be the one a search finds. */
+    editionsOf: (book: BookInfo): BookInfo[] => [...seen.values()].filter((other) => other.id === book.id || isSameWork(other, book)),
     /** A book that appeared in a previous search result. */
     remembered: (id: string): BookInfo | undefined => seen.get(id),
   }

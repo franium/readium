@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { BookInfo } from '@/library/book'
 import { createRatingClient, pickRating, type CommunityRating } from './community-rating'
 import { hardcoverSession } from './hardcover-auth'
@@ -11,17 +11,24 @@ export const ratingClient = createRatingClient((url, init) => fetch(url, init), 
   store: ratingStore,
 })
 
+/** The rating the results of a search showed for the book, in any of its editions. */
+const listedRating = (book: BookInfo): CommunityRating | null =>
+  pickRating([book, ...searchClient.editionsOf(book)].flatMap((edition) => [ratingClient.heard(edition), searchClient.rating(edition.id)]))
+
 /** Other readers' average for the book; null while loading, when unknown or when the lookup fails, unless it was kept from before. */
 export function useCommunityRating(book: BookInfo | undefined): CommunityRating | null {
   const [result, setResult] = useState<{ id: string; rating: CommunityRating | null } | null>(null)
   const id = book?.id
   const isbn = book?.isbn
+  // Only a different book (or a newly known ISBN) needs a new lookup.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const listed = useMemo(() => (book ? listedRating(book) : null), [id, isbn])
 
   useEffect(() => {
     if (!book) return
     const controller = new AbortController()
     ratingClient
-      .lookup(book, controller.signal, (rating) => setResult({ id: book.id, rating }))
+      .lookup(book, controller.signal, (rating) => setResult({ id: book.id, rating }), listed)
       .then((rating) => setResult({ id: book.id, rating }))
       .catch(() => {
         // Offline or quota: the screen keeps what it has, if anything.
@@ -31,7 +38,7 @@ export function useCommunityRating(book: BookInfo | undefined): CommunityRating 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isbn])
 
-  return result && result.id === id ? result.rating : null
+  return result && result.id === id ? result.rating : listed
 }
 
 /** Time the list has to stay still before asking book by book: typing and scrolling must not spend requests. */

@@ -400,12 +400,20 @@ export function homeGreeting({ reading, next }: Pick<HomeSummary, 'reading' | 'n
   return { hello, line: `${left === 1 ? 'Te queda 1 página' : `Te quedan ${left} páginas`} ${of}.` }
 }
 
-/** Text for comparing: no case, accents or punctuation. */
-export const normalizeKey = (text: string) =>
+/** Letters that carry their stroke inside, so taking the accents away leaves them: many catalogues write "Stanisław" as "Stanislaw". */
+const STROKED: Record<string, string> = { ł: 'l', ø: 'o', đ: 'd', ð: 'd', ß: 'ss', æ: 'ae', œ: 'oe', ı: 'i' }
+
+/** Lowercase, and every letter as it is typed without accents. */
+export const plainLetters = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
+    .replace(/[łøđðßæœı]/g, (letter) => STROKED[letter] ?? letter)
+
+/** Text for comparing: no case, accents or punctuation. */
+export const normalizeKey = (text: string) =>
+  plainLetters(text)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 

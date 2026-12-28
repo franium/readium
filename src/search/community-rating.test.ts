@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { BookInfo } from '../library/book.ts'
-import { createRatingClient, fromGoogle, fromHardcover, fromHardcoverSearch, fromOpenLibrary, normalizeTitle, pickRating, ratingLine, shortRating, type RatingStore, type StoredRating } from './community-rating.ts'
+import { createRatingClient, isSameWork, fromGoogle, fromHardcover, fromHardcoverSearch, fromOpenLibrary, normalizeTitle, pickRating, ratingLine, shortRating, type RatingStore, type StoredRating } from './community-rating.ts'
 
 const book = (id: string, isbn: string | null = null): BookInfo => ({
   id,
@@ -521,5 +521,51 @@ describe('ratings of the whole library', () => {
     await make(DAY).lookup(dune, undefined, (rating) => shown.push(rating))
     assert.deepEqual(shown, [{ average: 4.1, count: 300, source: 'Open Library' }])
     assert.ok(calls.some((url) => url.startsWith('https://openlibrary.org')))
+  })
+})
+
+describe('the page of a book and the results that led to it', () => {
+  const listed = { average: 4.2, count: 800, source: 'Hardcover' as const }
+  const googles = { average: 4, count: 30, source: 'Google Books' as const }
+  const OL = 'https://openlibrary.org/works/OL9W/ratings.json'
+  function memory(first?: StoredRating) {
+    const kept = new Map<string, StoredRating>(first ? [['ol:OL9W|', first]] : [])
+    const store: RatingStore = { read: async (key) => kept.get(key) ?? null, write: async (key, value) => void kept.set(key, value) }
+    return { kept, store }
+  }
+
+  it('shows the listed rating when its own lookup fails or finds none', async () => {
+    assert.deepEqual(await createRatingClient(fakeFetch({}).fetchFn).lookup(book('abc'), undefined, undefined, googles), googles)
+    const none = createRatingClient(fakeFetch({ [OL]: {} }).fetchFn)
+    assert.deepEqual(await none.lookup(book('ol:OL9W'), undefined, undefined, googles), googles)
+  })
+
+  it('takes it over a recent "no rating", in this session and the next', async () => {
+    const { store } = memory({ rating: null, at: 0 })
+    const client = () => createRatingClient(fakeFetch({ [OL]: {} }).fetchFn, { store, now: () => 1 })
+    const first = client()
+    assert.equal(await first.lookup(book('ol:OL9W')), null)
+    assert.deepEqual(await first.lookup(book('ol:OL9W'), undefined, undefined, listed), listed)
+    assert.deepEqual(await client().lookup(book('ol:OL9W'), undefined, undefined, listed), listed)
+    assert.deepEqual(await client().lookup(book('ol:OL9W')), listed)
+  })
+
+  it("never keeps Google's", async () => {
+    const { kept, store } = memory()
+    await createRatingClient(fakeFetch({ [OL]: {} }).fetchFn, { store, now: () => 1 }).lookup(book('ol:OL9W'), undefined, undefined, googles)
+    assert.equal(kept.get('ol:OL9W|')?.rating, null)
+  })
+
+  it('does not lose an old rating because the sources find none now', async () => {
+    const { store } = memory({ rating: listed, at: 0 })
+    const later = createRatingClient(fakeFetch({ [OL]: {} }).fetchFn, { store, now: () => 90 * 86_400_000 })
+    assert.deepEqual(await later.lookup(book('ol:OL9W')), listed)
+  })
+
+  it('knows a book in another edition, with its author written another way', () => {
+    const saved = { title: 'El invencible', authors: ['Stanisław Lem'] }
+    assert.ok(isSameWork(saved, { title: 'El Invencible (Impedimenta)', authors: ['Stanislaw Lem'] }))
+    assert.ok(!isSameWork(saved, { title: 'Solaris', authors: ['Stanislaw Lem'] }))
+    assert.ok(!isSameWork(saved, { title: 'El invencible', authors: ['Otra Autora'] }))
   })
 })
