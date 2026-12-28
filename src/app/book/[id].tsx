@@ -32,6 +32,7 @@ import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
 import { Icon, type IconName } from '@/ui/Icon'
+import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
 import { enterUp } from '@/ui/motion'
@@ -285,6 +286,12 @@ export default function BookScreen() {
                 ...(value === 'read' && { more: { label: 'Elegir el año o dejarlo sin fecha', onPress: () => setAskingWhen(true) } }),
               }))}
             />
+            {/* A book left unfinished may still carry the mark from Por leer: it can be taken off. */}
+            {saved && (saved.shelf === 'want' || (saved.shelf === 'dropped' && saved.wanted)) ? (
+              <View style={styles.wanted}>
+                <FilterChip role="checkbox" icon="redeem" label="Lista de deseos" selected={saved.wanted === true} onPress={toggleWanted} />
+              </View>
+            ) : null}
           </View>
 
           {waiting
@@ -303,24 +310,12 @@ export default function BookScreen() {
       </Animated.ScrollView>
       {topBar(
         saved ? (
-          <>
-            <IconButton
-              icon="edit"
-              accessibilityLabel="Editar los datos del libro"
-              onPress={() => router.push({ pathname: '/edit-book', params: { id: saved.id } })}
-              variant="surface"
-            />
-            {/* A book left unfinished may still carry the mark from Por leer: it can be taken off. */}
-            {saved.shelf === 'want' || (saved.shelf === 'dropped' && saved.wanted) ? (
-              <IconButton
-                icon="redeem"
-                accessibilityLabel={saved.wanted ? 'Quitar de mi lista de deseos' : 'Añadir a mi lista de deseos'}
-                onPress={toggleWanted}
-                // Filled while on: a change of colour alone barely shows in the light theme.
-                variant={saved.wanted ? 'filled' : 'surface'}
-              />
-            ) : null}
-          </>
+          <IconButton
+            icon="edit"
+            accessibilityLabel="Editar los datos del libro"
+            onPress={() => router.push({ pathname: '/edit-book', params: { id: saved.id } })}
+            variant="surface"
+          />
         ) : null,
         title,
       )}
@@ -428,6 +423,8 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   sections: { gap: spacing.lg, paddingHorizontal: spacing.gutter, paddingTop: spacing.xl },
   shelf: { gap: spacing.sm },
+  // A 32dp chip in a 48dp target.
+  wanted: { alignItems: 'center', paddingTop: spacing.sm },
   rating: { alignItems: 'center' },
   review: { gap: spacing.sm, paddingTop: spacing.md },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: spacing.xs },
