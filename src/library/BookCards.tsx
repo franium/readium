@@ -65,9 +65,9 @@ export function CardsSection({ book }: { book: Book }) {
         ) : null}
         {count > 0 ? <Button label="Mapa" variant="tonal" onPress={() => open('map')} /> : null}
         {count > 0 ? (
-          <IconButton icon="add" variant="tonal" accessibilityLabel="Nueva nota" onPress={() => setWriting(true)} />
+          <IconButton icon="edit_note" variant="tonal" accessibilityLabel="Nueva nota" onPress={() => setWriting(true)} />
         ) : (
-          <Button label="Nueva nota" variant="tonal" icon="add" onPress={() => setWriting(true)} style={styles.flex} />
+          <Button label="Nueva nota" variant="tonal" icon="edit_note" onPress={() => setWriting(true)} style={styles.flex} />
         )}
       </View>
       {writing ? <CardNoteSheet book={book} onClose={() => setWriting(false)} /> : null}

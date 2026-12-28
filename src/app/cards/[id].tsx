@@ -59,6 +59,8 @@ export default function CardsScreen() {
   const [adding, setAdding] = useState<CardKind | null>(null)
   const [shaping, setShaping] = useState<CardKind | 'new' | null>(null)
   const [writing, setWriting] = useState<CardNote | 'new' | null>(null)
+  /** The kinds are being changed: each shows a pencil where it adds cards. */
+  const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState('')
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'))
   const open = (card: string) => router.push({ pathname: '/card/[id]', params: { id, card } })
@@ -71,8 +73,10 @@ export default function CardsScreen() {
   const loose = notesOf(cards, null)
   const searching = query.trim() !== ''
   const found = new Set(searchCards(cards.cards, query))
-  // Those of the reader first. All are shown, empty or not: each is where its cards are added.
+  // Those of the reader first.
   const kinds = book ? kindsFor(book, books).sort((a, b) => Number(isDefaultKind(a.id)) - Number(isDefaultKind(b.id))) : []
+  const groups = kinds.map((kind) => ({ kind, inside: cards.cards.filter((card) => found.has(card) && kindOf(cards, card).id === kind.id) }))
+  const empty = searching ? [] : groups.flatMap(({ kind, inside }) => (inside.length === 0 ? [kind] : []))
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
@@ -82,7 +86,7 @@ export default function CardsScreen() {
         subtitle={book?.title}
         onBack={goBack}
         scrollY={scrollY}
-        trailing={book ? <IconButton icon="add" variant="filled" accessibilityLabel="Nueva nota" onPress={() => setWriting('new')} /> : undefined}
+        trailing={book ? <IconButton icon="edit_note" variant="filled" accessibilityLabel="Nueva nota" onPress={() => setWriting('new')} /> : undefined}
         below={
           cards.cards.length > 0 ? (
             <ButtonGroup
@@ -123,17 +127,32 @@ export default function CardsScreen() {
                   Ninguna ficha con ese nombre.
                 </Text>
               ) : null}
-              {kinds.map((kind) => {
-                const inside = cards.cards.filter((card) => found.has(card) && kindOf(cards, card).id === kind.id)
-                if (searching && inside.length === 0) return null
-                return <KindGroup key={kind.id} kind={kind} inside={inside} cards={cards} onAdd={() => setAdding(kind)} onEdit={() => setShaping(kind)} onOpen={open} />
-              })}
+              {groups.map(({ kind, inside }) =>
+                inside.length === 0 ? null : (
+                  <KindGroup key={kind.id} kind={kind} inside={inside} cards={cards} editing={editing} onAdd={() => setAdding(kind)} onEdit={() => setShaping(kind)} onOpen={open} />
+                ),
+              )}
               {loose.length > 0 && !searching ? (
                 <Section title="Notas sin ficha">
                   <NoteList notes={loose} cards={cards.cards} onOpen={setWriting} />
                 </Section>
               ) : null}
-              {searching ? null : <Button label="Nuevo tipo" variant="tonal" icon="add" onPress={() => setShaping('new')} style={styles.newKind} />}
+              {empty.length > 0 ? (
+                <View style={styles.group}>
+                  {cards.cards.length > 0 ? (
+                    <Text variant="titleMedium" color={theme.onSurfaceVariant} accessibilityRole="header">
+                      Sin fichas todavía
+                    </Text>
+                  ) : null}
+                  <EmptyKinds kinds={empty} editing={editing} onPress={editing ? setShaping : setAdding} />
+                </View>
+              ) : null}
+              {searching ? null : (
+                <View style={styles.kindActions}>
+                  <Button label="Nuevo tipo" variant="outlined" icon="add" onPress={() => setShaping('new')} />
+                  <Button label={editing ? 'Listo' : 'Editar tipos'} variant={editing ? 'filled' : 'outlined'} icon={editing ? 'check' : 'edit'} onPress={() => setEditing(!editing)} />
+                </View>
+              )}
             </Animated.ScrollView>
           </Appear>
         </GestureDetector>
@@ -145,30 +164,29 @@ export default function CardsScreen() {
   )
 }
 
-type KindGroupProps = { kind: CardKind; inside: Card[]; cards: BookCards; onAdd: () => void; onEdit: () => void; onOpen: (card: string) => void }
+type KindGroupProps = { kind: CardKind; inside: Card[]; cards: BookCards; editing: boolean; onAdd: () => void; onEdit: () => void; onOpen: (card: string) => void }
 
-/** A kind with its cards; without any, one short row that waits for the first. */
-function KindGroup({ kind, inside, cards, onAdd, onEdit, onOpen }: KindGroupProps) {
+/** A kind with its cards. */
+function KindGroup({ kind, inside, cards, editing, onAdd, onEdit, onOpen }: KindGroupProps) {
   const theme = useTheme()
-  const actions = (
-    <View style={styles.actions}>
-      <IconButton icon="edit" accessibilityLabel={`Cambiar el tipo ${kind.name}`} onPress={onEdit} />
-      <Button label="Añadir" variant="tonal" size="small" icon="add" accessibilityLabel={`Añadir una ficha a ${kind.name}`} onPress={onAdd} style={styles.add} />
-    </View>
-  )
-  if (inside.length === 0) {
-    return (
-      <View style={[styles.empty, { backgroundColor: theme.surfaceContainerLow }]}>
-        <KindFigure kind={kind} size={36} />
-        <Text variant="titleMedium" accessibilityRole="header" style={styles.flex}>
-          {kind.name}
-        </Text>
-        {actions}
-      </View>
-    )
-  }
   return (
-    <Section title={kind.name} count={inside.length} trailing={actions}>
+    <View style={styles.group}>
+      <View style={styles.head}>
+        <KindFigure kind={kind} size={36} />
+        <View style={styles.title}>
+          <Text variant="titleLarge" accessibilityRole="header" style={styles.shrink}>
+            {kind.name}
+          </Text>
+          <Text variant="titleMedium" color={theme.onSurfaceVariant}>
+            {inside.length}
+          </Text>
+        </View>
+        {editing ? (
+          <IconButton icon="edit" accessibilityLabel={`Cambiar el tipo ${kind.name}`} onPress={onEdit} />
+        ) : (
+          <IconButton icon="add" variant="tonal" accessibilityLabel={`Añadir una ficha a ${kind.name}`} onPress={onAdd} />
+        )}
+      </View>
       <View style={kind.tiles ? styles.tiles : styles.rows}>
         {inside.map((card) =>
           kind.tiles ? (
@@ -178,7 +196,35 @@ function KindGroup({ kind, inside, cards, onAdd, onEdit, onOpen }: KindGroupProp
           ),
         )}
       </View>
-    </Section>
+    </View>
+  )
+}
+
+type EmptyKindsProps = { kinds: CardKind[]; editing: boolean; onPress: (kind: CardKind) => void }
+
+/** The kinds that wait for their first card, together and small. */
+function EmptyKinds({ kinds, editing, onPress }: EmptyKindsProps) {
+  const theme = useTheme()
+  return (
+    <View style={styles.empties}>
+      {kinds.map((kind) => (
+        <PressableScale
+          key={kind.id}
+          accessibilityRole="button"
+          accessibilityLabel={editing ? `Cambiar el tipo ${kind.name}` : `Añadir una ficha a ${kind.name}`}
+          onPress={() => onPress(kind)}
+          haptic
+          rippleColor={theme.ripple}
+          style={[styles.empty, { backgroundColor: theme.surfaceContainerLow }]}
+        >
+          <KindFigure kind={kind} size={32} />
+          <Text variant="labelLarge" style={styles.shrink}>
+            {kind.name}
+          </Text>
+          <Icon name={editing ? 'edit' : 'add'} size={20} />
+        </PressableScale>
+      ))}
+    </View>
   )
 }
 
@@ -197,7 +243,7 @@ function CardRow({ card, kind, cards, onOpen }: CardProps) {
       onPress={() => onOpen(card.id)}
       pressedScale={0.98}
       rippleColor={theme.ripple}
-      style={[styles.row, { backgroundColor: theme.surfaceContainerLowest }]}
+      style={[styles.row, { backgroundColor: theme.surfaceContainerLow }]}
     >
       <CardFigure card={card} kind={kind} size={44} />
       <View style={styles.flex}>
@@ -218,7 +264,7 @@ function CardTile({ card, kind, cards, onOpen }: CardProps) {
       accessibilityHint="Abre la ficha"
       onPress={() => onOpen(card.id)}
       rippleColor={theme.ripple}
-      style={[styles.tile, { backgroundColor: card.color ? tileColor(card.color, theme) : theme.surfaceContainerLowest }]}
+      style={[styles.tile, { backgroundColor: card.color ? tileColor(card.color, theme) : theme.surfaceContainerLow }]}
     >
       <CardFigure card={card} kind={kind} size={36} />
       <View>
@@ -238,15 +284,18 @@ function CardTile({ card, kind, cards, onOpen }: CardProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { gap: spacing.md, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm },
+  shrink: { flexShrink: 1 },
+  content: { gap: spacing.xl, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm },
   intro: { paddingBottom: spacing.sm },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  add: { paddingHorizontal: spacing.md },
-  // As tall as the header of a full one, so that a kind does not jump with its first card.
-  empty: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, borderRadius: radius.card },
-  newKind: { alignSelf: 'center', marginTop: spacing.xs },
-  rows: { gap: spacing.sm },
-  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
+  group: { gap: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  title: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  empties: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  empty: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.sm, paddingRight: spacing.md, borderRadius: radius.full, overflow: 'hidden' },
+  kindActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm },
+  // One list: its rows almost touch, and only its ends are fully round.
+  rows: { gap: 3, borderRadius: radius.card, overflow: 'hidden' },
+  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radius.xs, overflow: 'hidden' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // Two to a row; an odd last one takes the whole row.
   tile: { flexGrow: 1, flexBasis: '45%', minHeight: 116, justifyContent: 'space-between', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, overflow: 'hidden' },
