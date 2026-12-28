@@ -35,7 +35,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Series and topics, found on their own in Open Library, named in Spanish when Wikidata knows how, and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
 - The volumes still missing from a series, on its page, from Hardcover when it is connected, else from Open Library.
-- Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks.
+- Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks. A dialog celebrates those from 7 on, a longest streak, a day of twice the usual pages and a record of pages: once a day at most, only for what is read today, and off from Perfil.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - "¿Qué leo ahora?": one waiting book at a time, by lot, by topic, length or format; only those at home, and never skipping a volume. It opens from Por leer, and from Inicio while no book is being read.
 - Reading sessions timed by hand, on a full-screen clock with a pause, with the app closed too, where a silent notification leads back to it: the pages an hour of a book and the time left. Past three hours the clock was most likely forgotten, and the minutes are asked. Each book lists its sessions, to correct or delete them, and the statistics add them up.

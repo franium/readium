@@ -123,6 +123,13 @@ export default function ProfileScreen() {
             onPress={() => setChoosingTheme(true)}
           />
           <Row
+            icon="local_fire_department"
+            label="Celebraciones"
+            detail="Tus rachas y tus días de muchas páginas"
+            checked={settings.cheers()}
+            onPress={() => settings.setCheers(!settings.cheers())}
+          />
+          <Row
             icon="palette"
             label="Widget con los colores del libro"
             detail="El fondo sale de la portada"

@@ -14,6 +14,7 @@ import * as SystemUI from 'expo-system-ui'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { Celebrations } from '@/library/Celebrations'
 import { AppCrash, ScreenCrash } from '@/library/CrashScreen'
 import { FinishProvider } from '@/library/FinishCelebration'
 import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
@@ -88,6 +89,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
       <LoanReminders />
       <SessionNotice />
       <SagaWatcher />
+      <Celebrations />
       <HomeWidget />
       <Stack
         screenOptions={{

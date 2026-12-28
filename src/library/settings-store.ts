@@ -28,6 +28,8 @@ const APPEARANCE_KEY = 'appearance'
 const LIBRARY_VIEW_KEY = 'library:view'
 const SEARCH_RATINGS_KEY = 'search:ratings'
 const WIDGET_TINT_KEY = 'widget:tint'
+const CHEERS_KEY = 'cheers'
+const CHEERED_KEY = 'cheers:last'
 const READER_NAME_KEY = 'reader:name'
 const READER_PHOTO_KEY = 'reader:photo'
 
@@ -163,6 +165,12 @@ export function createSettingsStore(
     /** Whether the widget takes the colours of the cover; off until turned on. */
     widgetTint: (): boolean => values.get(WIDGET_TINT_KEY) === 'on',
     setWidgetTint: (on: boolean) => setText(WIDGET_TINT_KEY, on ? 'on' : 'off'),
+    /** Whether a good day or a long streak is celebrated; on until turned off. */
+    cheers: (): boolean => values.get(CHEERS_KEY) !== 'off',
+    setCheers: (on: boolean) => setText(CHEERS_KEY, on ? 'on' : 'off'),
+    /** The day of the last celebration ("2026-12-28"): there is one a day at most. */
+    cheeredOn: (): string | null => values.get(CHEERED_KEY) ?? null,
+    setCheeredOn: (day: string | null) => (day ? setText(CHEERED_KEY, day) : clear(CHEERED_KEY)),
     /** Every text stored under keys that start with `prefix`. */
     textsWithPrefix: (prefix: string): string[] =>
       [...values].filter(([key]) => key.startsWith(prefix)).map(([, value]) => value),
