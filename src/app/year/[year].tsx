@@ -11,7 +11,7 @@ import { Figure } from '@/ui/Figure'
 import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { PageNavigationBar } from '@/ui/NavigationBar'
-import { ratingText, tenths } from '@/ui/rating'
+import { ratingFigure, ratingText, tenths } from '@/ui/rating'
 import { Section } from '@/ui/Section'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
@@ -106,7 +106,7 @@ export default function YearScreen() {
                         <View accessible accessibilityLabel={ratingText(book.rating)} style={styles.rating}>
                           <Icon name="star" size={16} filled color={theme.accent} />
                           <Text variant="figure" color={theme.accent}>
-                            {tenths(book.rating)}
+                            {ratingFigure(book.rating)}
                           </Text>
                         </View>
                       )

@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay
 import { haptic } from './haptics'
 import { Icon } from './Icon'
 import { scalePulse } from './motion'
-import { ratingAt, ratingCaption, ratingText, starFill, STARS } from './rating'
+import { decimal, ratingAt, ratingCaption, ratingLabel, ratingText, RATING_STEP, starFill, STARS } from './rating'
 import { Text } from './Text'
 import { motion, spacing, useTheme } from './theme'
 
@@ -19,14 +19,16 @@ type InputProps = {
   /** Colour of the caption once there is a rating, and before. */
   color?: string
   hintColor?: string
+  /** For the page that turns around it: the figure over the stars, as large as it gets. */
+  prominent?: boolean
 }
 
 /**
  * The reader's own rating, in terracotta (ratings from elsewhere stay green): stars to rate with,
- * and the rating in words. Slide for half stars, past the start for none.
+ * and the rating in words. Slide for quarters of a star, past the start for none.
  * A tap gives whole stars; on the current rating, it clears it.
  */
-export function RatingInput({ value, onChange, size = 32, color, hintColor }: InputProps) {
+export function RatingInput({ value, onChange, size = 32, color, hintColor, prominent = false }: InputProps) {
   const theme = useTheme()
   // The rating under the finger. Undefined when not sliding: null is "no rating".
   const [sliding, setSliding] = useState<number | null | undefined>(undefined)
@@ -72,8 +74,22 @@ export function RatingInput({ value, onChange, size = 32, color, hintColor }: In
 
   const gesture = useExclusiveGestures(pan, tap)
 
+  const ink = shown === null ? (hintColor ?? theme.onSurfaceVariant) : (color ?? theme.primary)
   return (
     <View style={styles.input}>
+      {prominent ? (
+        <View style={styles.figure}>
+          {shown === null ? (
+            <Text variant="headlineSmall" color={ink}>
+              ¿Qué te pareció?
+            </Text>
+          ) : (
+            <Text variant="displayMedium" color={ink}>
+              {decimal(shown)}
+            </Text>
+          )}
+        </View>
+      ) : null}
       <GestureDetector gesture={gesture}>
         <View
           accessible
@@ -82,7 +98,7 @@ export function RatingInput({ value, onChange, size = 32, color, hintColor }: In
           accessibilityValue={{ text: value === null ? 'Sin puntuar' : `${ratingText(value)} estrellas` }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(event) => {
-            const next = (value ?? 0) + (event.nativeEvent.actionName === 'increment' ? 0.5 : -0.5)
+            const next = (value ?? 0) + (event.nativeEvent.actionName === 'increment' ? RATING_STEP : -RATING_STEP)
             if (next <= STARS.length && next >= 0) onChange(next === 0 ? null : next)
           }}
           style={[styles.row, { width }]}
@@ -100,16 +116,19 @@ export function RatingInput({ value, onChange, size = 32, color, hintColor }: In
         </View>
       </GestureDetector>
       <Text
-        variant="labelLarge"
-        color={shown === null ? (hintColor ?? theme.onSurfaceVariant) : (color ?? theme.primary)}
+        variant={prominent ? 'titleMedium' : 'labelLarge'}
+        color={ink}
       >
-        {ratingCaption(shown)}
+        {prominent && shown !== null ? ratingLabel(shown) : ratingCaption(shown)}
       </Text>
     </View>
   )
 }
 
 type StarProps = { star: number; size: number; target: number; fill: number; cascade: boolean }
+
+/** What the drawing of the star leaves empty at each side of its box: a quarter is one of the star, not of the box. */
+const STAR_MARGIN = 80 / 960
 
 /** Colour pours into the star from the left, and the star gives a small jump. */
 function Star({ star, size, target, fill, cascade }: StarProps) {
@@ -133,13 +152,16 @@ function Star({ star, size, target, fill, cascade }: StarProps) {
   }, [fill, cascade, star, reduceMotion, level, scale])
 
   const pulse = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }))
-  const filled = useAnimatedStyle(() => ({ width: size * Math.min(1, Math.max(0, level.get())) }))
+  const filled = useAnimatedStyle(() => {
+    const part = Math.min(1, Math.max(0, level.get()))
+    return { width: part === 0 ? 0 : size * (STAR_MARGIN + part * (1 - 2 * STAR_MARGIN)) }
+  })
 
   return (
     <View style={[styles.target, { width: target, height: target }]}>
       <Animated.View style={pulse}>
-        {/* Same colour as the fill: a grey outline would show around a chosen star. */}
-        <Icon name="star" size={size} color={fill > 0 ? theme.accent : theme.onSurfaceVariant} />
+        {/* Same colour as a full star, or a grey outline would show around it; on a part of one, that is what shows how much is missing. */}
+        <Icon name="star" size={size} color={fill === 1 ? theme.accent : theme.onSurfaceVariant} />
         <Animated.View style={[styles.fill, filled]}>
           <Icon name="star" size={size} filled color={theme.accent} />
         </Animated.View>
@@ -151,6 +173,8 @@ function Star({ star, size, target, fill, cascade }: StarProps) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   input: { alignItems: 'center', gap: spacing.xs },
+  // As tall with words as with a figure, so the stars stay under the finger.
+  figure: { minHeight: 58, justifyContent: 'center' },
   target: { alignItems: 'center', justifyContent: 'center' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' },
 })

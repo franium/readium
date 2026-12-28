@@ -95,11 +95,12 @@ describe('moveToShelf', () => {
 })
 
 describe('rateBook', () => {
-  it('stores a rating in whole or half stars', () => {
+  it('stores a rating in quarters of a star', () => {
     const rated = rateBook(newBook(info, 'read', T0), 4, T1)
     assert.equal(rated.rating, 4)
     assert.equal(rateBook(rated, 4.5, T1).rating, 4.5)
-    assert.equal(rateBook(rated, 0.5, T1).rating, 0.5)
+    assert.equal(rateBook(rated, 0.25, T1).rating, 0.25)
+    assert.equal(rateBook(rated, 3.75, T1).rating, 3.75)
     assert.equal(rated.updatedAt, T1)
   })
 
@@ -108,9 +109,9 @@ describe('rateBook', () => {
     assert.equal(rateBook(rated, null, T1).rating, null)
   })
 
-  it('rejects ratings outside 0.5..5 or not in half steps', () => {
+  it('rejects ratings outside 0.25..5 or not in quarters', () => {
     const book = newBook(info, 'read', T0)
-    for (const bad of [0, 5.5, 6, 2.3, Number.NaN]) {
+    for (const bad of [0, -1, 5.25, 6, 2.3, Number.NaN]) {
       assert.throws(() => rateBook(book, bad, T1), /rating/i)
     }
   })
