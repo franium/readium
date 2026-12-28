@@ -657,7 +657,27 @@ export function saveQuote(book: Book, quote: Quote, now: number, place = Infinit
 
 /** Leaves an empty list behind, which says they were removed here. */
 export function removeQuote(book: Book, id: string, now: number): Book {
-  return { ...book, quotes: (book.quotes ?? []).filter((quote) => quote.id !== id), updatedAt: now }
+  return removeQuotes(book, [id], now)
+}
+
+export function removeQuotes(book: Book, ids: readonly string[], now: number): Book {
+  return { ...book, quotes: (book.quotes ?? []).filter((quote) => !ids.includes(quote.id)), updatedAt: now }
+}
+
+/** Those of the passages the book does not have yet, as quotes to add. The same one with other punctuation is no new one. */
+export function newQuotes(book: Book, passages: readonly string[], now: number): Quote[] {
+  const quotes = book.quotes ?? []
+  const known = new Set(quotes.map(({ text }) => normalizeKey(text)))
+  // The id tells when it was added: each one gets a moment of its own, after those of before.
+  const from = Math.max(now, ...quotes.map(({ id }) => (Number(id.slice(1)) || 0) + 1))
+  return passages
+    .filter((text) => {
+      const key = normalizeKey(text)
+      if (key === '' || known.has(key)) return false
+      known.add(key)
+      return true
+    })
+    .map((text, index) => ({ id: `q${from + index}`, text, page: null }))
 }
 
 export type BookSort = 'date' | 'title' | 'author' | 'rating'

@@ -398,6 +398,18 @@ describe('quotes', () => {
     assert.deepEqual(store.get('v1')?.quotes?.map((q) => q.id), ['b'])
     assert.throws(() => store.saveQuote('v1', { id: 'c', text: ' ', page: null }), RangeError)
   })
+  it('adds many at once, only the new ones, and takes them back', () => {
+    const store = createLibraryStore(fakePort(), () => 100)
+    store.add(info, 'reading')
+    store.saveQuote('v1', { id: 'q100', text: '¿Quién anda ahí?', page: 3 })
+    const added = store.addQuotes('v1', ['Quién anda ahí', 'Uno', 'Dos', 'uno.', ' '])
+    assert.deepEqual(added, [{ id: 'q101', text: 'Uno', page: null }, { id: 'q102', text: 'Dos', page: null }])
+    assert.deepEqual(store.get('v1')?.quotes?.map((q) => q.text), ['¿Quién anda ahí?', 'Uno', 'Dos'])
+    assert.deepEqual(store.addQuotes('v1', ['Uno', 'Dos']), [])
+    store.removeQuotes('v1', added.map(({ id }) => id))
+    assert.deepEqual(store.get('v1')?.quotes?.map((q) => q.id), ['q100'])
+    assert.deepEqual(store.addQuotes('nope', ['Uno']), [])
+  })
 })
 
 describe('editDetails', () => {

@@ -6,7 +6,9 @@ import {
   newBook,
   rateBook,
   recordSession,
+  newQuotes,
   removeQuote,
+  removeQuotes,
   removeSession,
   saveQuote,
   setCurrentPage,
@@ -245,6 +247,17 @@ export function createLibraryStore(
     },
     removeQuote(id: string, quoteId: string) {
       update(id, (book) => removeQuote(book, quoteId, clock()))
+    },
+    /** Adds the passages the book does not have yet. Returns the quotes added, for undo. */
+    addQuotes(id: string, passages: readonly string[]): Quote[] {
+      const book = books.get(id)
+      if (!book) return []
+      const added = newQuotes(book, passages, clock())
+      if (added.length > 0) update(id, (current) => added.reduce((all, quote) => saveQuote(all, quote, clock()), current))
+      return added
+    },
+    removeQuotes(id: string, quoteIds: readonly string[]) {
+      update(id, (book) => removeQuotes(book, quoteIds, clock()))
     },
     /** Changes the cards of a book. Returns the ones it had, for undo. */
     editCards(id: string, change: (cards: BookCards) => BookCards): BookCards {
