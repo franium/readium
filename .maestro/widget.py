@@ -120,10 +120,13 @@ check("taken by the app in the background", marks() == "")
 check("the app is closed", close_app())
 tap(find("^He leído hoy$"))
 find("^Lectura de hoy registrada$")
-tap(find("^L$"))
+# And Monday, unless it is today: a second tap would take the mark back.
+monday = shell("date +%u").strip() == "1"
+if not monday:
+    tap(find("^L$"))
 time.sleep(3)
 shot("pressed")
-check("two days wait on the widget", len(re.findall(r":1", marks() or "")) == 2)
+check("the days wait on the widget", len(re.findall(r":1", marks() or "")) == (1 if monday else 2))
 check("Readium did not open", APP not in shell("dumpsys activity activities | grep -m1 topResumedActivity"))
 
 shell(f"am start -W -n {APP}/.MainActivity")
