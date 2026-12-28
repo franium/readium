@@ -6,13 +6,13 @@ import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import type { Book } from './book'
-import { SeriesSection, TopicsSection } from './BookClassification'
+import { SeriesSection } from './BookClassification'
 import { CollectionsSection } from './BookCollections'
 import { CopySection } from './BookCopy'
 import { filingSummary } from './filing'
 import { useCollectionList } from './LibraryProvider'
 
-/** How the book is filed: one line that says it, and the parts to change it once opened. Set once, so it starts folded. */
+/** How the book is filed, besides its topics, which are under the title: one line that says it, and the parts to change it once opened. Set once, so it starts folded. */
 export function FilingSection({ book }: { book: Book }) {
   const theme = useTheme()
   const collections = useCollectionList()
@@ -20,7 +20,7 @@ export function FilingSection({ book }: { book: Book }) {
   const inside = collections.filter(({ bookIds }) => bookIds.includes(book.id)).map(({ name }) => name)
   // Waiting on Por leer there is little to say about the copy, unless it is lent.
   const copy = book.shelf !== 'want' || book.lentTo !== undefined
-  const detail = filingSummary(book, inside) ?? (copy ? 'Serie, temas, colecciones y ejemplar' : 'Serie, temas y colecciones')
+  const detail = filingSummary(book, inside) ?? (copy ? 'Serie, colecciones y ejemplar' : 'Serie y colecciones')
   return (
     <>
       <PressableScale
@@ -46,7 +46,6 @@ export function FilingSection({ book }: { book: Book }) {
       {open ? (
         <>
           <SeriesSection book={book} />
-          <TopicsSection book={book} />
           <CollectionsSection bookId={book.id} />
           {copy ? <CopySection book={book} /> : null}
         </>

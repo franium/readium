@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Button } from '@/ui/Button'
+import { Dialog, dialogActions } from '@/ui/Dialog'
 import { FieldDialog } from '@/ui/FieldDialog'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
@@ -177,46 +178,75 @@ function PositionPicker({ position, onChange, onWrite }: PositionPickerProps) {
 /** The pills are 40dp tall: with this, a 48dp target. */
 const PILL_SLOP = { top: 4, bottom: 4 }
 
-/** The topics of a book; every topic to choose from while they are being changed. */
-export function TopicsSection({ book }: { book: Book }) {
-  const library = useLibrary()
-  const [editing, setEditing] = useState(false)
-  const topics = book.topics ?? []
-  const shown = editing ? TOPICS : topics
+/** The topics of a book, as quiet pills under its title. Tapping them opens the sheet to choose others. */
+export function TopicPills({ book }: { book: Book }) {
+  const theme = useTheme()
+  const [choosing, setChoosing] = useState(false)
+  const labels = (book.topics ?? []).map((topic) => TOPIC_LABEL[topic])
   return (
-    <Section
-      title="Temas"
-      trailing={
-        <Button
-          label={editing ? 'Listo' : topics.length > 0 ? 'Cambiar' : 'Elegir temas'}
-          accessibilityHint={!editing && topics.length > 0 ? 'Cambia los temas del libro' : undefined}
-          variant="text"
-          icon={editing ? 'check' : topics.length > 0 ? 'edit' : 'add'}
-          onPress={() => setEditing(!editing)}
-          style={sectionAction}
-        />
-      }
-    >
-      {shown.length > 0 ? (
-        <View style={styles.chips}>
-          {shown.map((topic) => {
-            const selected = topics.includes(topic)
-            return (
-              <FilterChip
-                key={topic}
-                role="checkbox"
-                label={TOPIC_LABEL[topic]}
-                selected={selected}
-                onPress={() => {
-                  if (!editing) return setEditing(true)
-                  library.setTopics(book.id, selected ? topics.filter((t) => t !== topic) : [...topics, topic])
-                }}
-              />
-            )
-          })}
-        </View>
-      ) : null}
-    </Section>
+    <>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={labels.length > 0 ? `Temas: ${labels.join(', ')}` : 'Añadir temas'}
+        accessibilityHint={labels.length > 0 ? 'Cambia los temas del libro' : undefined}
+        haptic
+        pressedScale={0.96}
+        onPress={() => setChoosing(true)}
+        style={styles.topics}
+      >
+        {labels.length > 0 ? (
+          labels.map((label) => (
+            <View key={label} style={[styles.topic, { backgroundColor: theme.surfaceContainerHigh, borderColor: theme.surfaceContainerHigh }]}>
+              <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+                {label}
+              </Text>
+            </View>
+          ))
+        ) : (
+          <View style={[styles.topic, { borderColor: theme.outlineVariant }]}>
+            <Icon name="add" size={18} color={theme.onSurfaceVariant} />
+            <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+              Añadir temas
+            </Text>
+          </View>
+        )}
+      </PressableScale>
+      {choosing ? <TopicsSheet book={book} onDismiss={() => setChoosing(false)} /> : null}
+    </>
+  )
+}
+
+/** Every topic to choose from; each tap is saved. */
+function TopicsSheet({ book, onDismiss }: { book: Book; onDismiss: () => void }) {
+  const theme = useTheme()
+  const library = useLibrary()
+  const { height } = useWindowDimensions()
+  const topics = book.topics ?? []
+  return (
+    // On the usual colour of a dialog, the chosen chips would hardly show.
+    <Dialog title="Temas" placement="sheet" color={theme.surface} onDismiss={onDismiss}>
+      {(leave) => (
+        <>
+          <ScrollView style={{ maxHeight: height * 0.6 }} contentContainerStyle={styles.chips} showsVerticalScrollIndicator={false}>
+            {TOPICS.map((topic) => {
+              const selected = topics.includes(topic)
+              return (
+                <FilterChip
+                  key={topic}
+                  role="checkbox"
+                  label={TOPIC_LABEL[topic]}
+                  selected={selected}
+                  onPress={() => library.setTopics(book.id, selected ? topics.filter((t) => t !== topic) : [...topics, topic])}
+                />
+              )
+            })}
+          </ScrollView>
+          <View style={dialogActions}>
+            <Button label="Listo" variant="text" onPress={() => leave(onDismiss)} />
+          </View>
+        </>
+      )}
+    </Dialog>
   )
 }
 
@@ -228,6 +258,9 @@ const styles = StyleSheet.create({
   picker: { gap: spacing.sm, paddingTop: spacing.md },
   positions: { flexDirection: 'row', gap: spacing.xs },
   position: { flex: 1, minHeight: 40, borderWidth: 1, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // 32dp pills in a 48dp target.
+  topics: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  topic: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: radius.full, paddingHorizontal: spacing.md },
   // Rows 16dp apart keep each 32dp chip a 48dp target.
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.lg, paddingVertical: spacing.sm },
 })

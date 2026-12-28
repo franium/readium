@@ -104,7 +104,7 @@ export function DialogFrame({ onDismiss, onShow, color, placement = 'center', un
   )
 }
 
-type Props = Omit<FrameProps, 'color'> & { title: string; supporting?: string }
+type Props = FrameProps & { title: string; supporting?: string }
 
 /** M3 basic dialog. */
 export function Dialog({ title, supporting, children, ...frame }: Props) {

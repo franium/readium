@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { authorsLine, findDuplicate, NOTES_MAX_LENGTH, plainDescription, SHELF_LABEL, type Book, type BookInfo, type Shelf } from '@/library/book'
 import { CardsSection } from '@/library/BookCards'
 import { BookHero, HERO_BAR, HERO_COVER_WIDTH } from '@/library/BookHero'
+import { TopicPills } from '@/library/BookClassification'
 import { FilingSection } from '@/library/BookFiling'
 import { FinishedWhen } from '@/library/FinishedWhen'
 import { QuotesSection } from '@/library/BookQuotes'
@@ -262,6 +263,7 @@ export default function BookScreen() {
               ) : null}
             </View>
           ) : null}
+          {saved ? <TopicPills key={`topics-${saved.id}`} book={saved} /> : null}
         </Appear>
 
         <Appear entering={enterUp(180)} style={styles.sections}>
