@@ -4,14 +4,12 @@ import { StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { scheduleOnRN } from 'react-native-worklets'
 import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg'
 import { Button } from '@/ui/Button'
 import { IconButton } from '@/ui/IconButton'
 import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
 import { motion, radius, spacing, useTheme } from '@/ui/theme'
-import { swipeStep } from '@/ui/useSideSwipe'
 import { largeCoverUrl, type Book } from './book'
 import { BOOK_SIZE, CARD_BOX, cardMap, curveBetween, CUT, HUB_BOX, linkCurve, NODE, shapeOf, shiftInto, type Point } from './card-map'
 import { NoteText } from './CardNotes'
@@ -33,17 +31,8 @@ const LABELLED_LINKS = 6
 /** And with more than this, the lines are drawn fainter. */
 const CLEAR_LINKS = 12
 
-type Props = {
-  book: Book
-  /** The card to open on. */
-  start?: string
-  onOpen: (card: string) => void
-  /** Swiped to the right with nothing more of the map on its left. */
-  onBack: () => void
-}
-
 /** The cards around their book, joined to their kind and to those their notes mention. Drag it, or pinch it. */
-export function CardMapView({ book, start, onOpen, onBack }: Props) {
+export function CardMapView({ book, start, onOpen }: { book: Book; /** The card to open on. */ start?: string; onOpen: (card: string) => void }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const reduceMotion = useReducedMotion()
@@ -66,29 +55,17 @@ export function CardMapView({ book, start, onOpen, onBack }: Props) {
   const y = useSharedValue(0)
   const zoom = useSharedValue(1)
 
-  const [middleX, middleY] = [frame.width / 2, (frame.height - PANEL_ROOM) / 2]
-  /** Whether the drag under way can leave the map: it began at its left edge, and with one finger. */
-  const leaves = useSharedValue(false)
   const pan = usePanGesture({
-    onActivate: () => {
-      'worklet'
-      leaves.set(middleX + x.get() - map.extent.x * fit * zoom.get() >= 0)
-    },
     onUpdate: (event) => {
       'worklet'
       x.set(x.get() + event.changeX)
       y.set(y.get() + event.changeY)
     },
-    onDeactivate: (event) => {
-      'worklet'
-      if (event.canceled || !leaves.get() || Math.abs(event.translationY) > Math.abs(event.translationX)) return
-      if (swipeStep(event) === -1) scheduleOnRN(onBack)
-    },
   })
+  const [middleX, middleY] = [frame.width / 2, (frame.height - PANEL_ROOM) / 2]
   const pinch = usePinchGesture({
     onUpdate: (event) => {
       'worklet'
-      leaves.set(false)
       const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, fit * zoom.get() * event.scaleChange))
       const ratio = next / (fit * zoom.get())
       // What is between the fingers stays between them.

@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CardMapView } from '@/library/CardMapView'
@@ -14,7 +13,6 @@ import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
 import { ButtonGroup } from '@/ui/ButtonGroup'
 import { EmptyState } from '@/ui/EmptyState'
-import { haptic } from '@/ui/haptics'
 import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { enterFromSide } from '@/ui/motion'
@@ -25,7 +23,6 @@ import { Section } from '@/ui/Section'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
-import { useSideSwipe } from '@/ui/useSideSwipe'
 
 type CardsView = 'list' | 'map'
 
@@ -50,10 +47,6 @@ export default function CardsScreen() {
     setSwitched(true)
     setView(next)
   }
-  const swipeTo = (next: CardsView) => {
-    haptic.tick()
-    show(next)
-  }
   const books = useBooks()
   /** The kind a card is being added to. */
   const [adding, setAdding] = useState<CardKind | null>(null)
@@ -66,10 +59,6 @@ export default function CardsScreen() {
   const open = (card: string) => router.push({ pathname: '/card/[id]', params: { id, card } })
 
   const cards = book?.cards ?? NO_CARDS
-  // Without cards there is no map to go to.
-  const swipe = useSideSwipe((step) => {
-    if (step === 1 && cards.cards.length > 0) swipeTo('map')
-  })
   const loose = notesOf(cards, null)
   const searching = query.trim() !== ''
   const found = new Set(searchCards(cards.cards, query))
@@ -104,58 +93,56 @@ export default function CardsScreen() {
         </View>
       ) : view === 'map' && cards.cards.length > 0 ? (
         <Appear key="map" entering={switched ? enterFromSide('forward') : undefined} style={styles.flex}>
-          <CardMapView book={book} start={start} onOpen={open} onBack={() => swipeTo('list')} />
+          <CardMapView book={book} start={start} onOpen={open} />
         </Appear>
       ) : (
-        <GestureDetector gesture={swipe}>
-          <Appear key="list" entering={switched ? enterFromSide('back') : undefined} style={styles.flex}>
-            <Animated.ScrollView
-              onScroll={onScroll}
-              scrollEventThrottle={16}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-            >
-              {cards.cards.length === 0 ? (
-                <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.intro}>
-                  Una ficha por cada personaje, lugar, suceso o idea que quieras recordar. Si en sus notas escribes @ y el nombre de otra, quedan unidas en el mapa.
-                </Text>
-              ) : null}
-              {cards.cards.length > SEARCH_FROM || searching ? <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar ficha" /> : null}
-              {searching && found.size === 0 ? (
-                <Text variant="bodyLarge" color={theme.onSurfaceVariant} accessibilityLiveRegion="polite" style={styles.intro}>
-                  Ninguna ficha con ese nombre.
-                </Text>
-              ) : null}
-              {groups.map(({ kind, inside }) =>
-                inside.length === 0 ? null : (
-                  <KindGroup key={kind.id} kind={kind} inside={inside} cards={cards} editing={editing} onAdd={() => setAdding(kind)} onEdit={() => setShaping(kind)} onOpen={open} />
-                ),
-              )}
-              {loose.length > 0 && !searching ? (
-                <Section title="Notas sin ficha">
-                  <NoteList notes={loose} cards={cards.cards} onOpen={setWriting} />
-                </Section>
-              ) : null}
-              {empty.length > 0 ? (
-                <View style={styles.group}>
-                  {cards.cards.length > 0 ? (
-                    <Text variant="titleMedium" color={theme.onSurfaceVariant} accessibilityRole="header">
-                      Sin fichas todavía
-                    </Text>
-                  ) : null}
-                  <EmptyKinds kinds={empty} editing={editing} onPress={editing ? setShaping : setAdding} />
-                </View>
-              ) : null}
-              {searching ? null : (
-                <View style={styles.kindActions}>
-                  <Button label="Nuevo tipo" variant="outlined" icon="add" onPress={() => setShaping('new')} />
-                  <Button label={editing ? 'Listo' : 'Editar tipos'} variant={editing ? 'filled' : 'outlined'} icon={editing ? 'check' : 'edit'} onPress={() => setEditing(!editing)} />
-                </View>
-              )}
-            </Animated.ScrollView>
-          </Appear>
-        </GestureDetector>
+        <Appear key="list" entering={switched ? enterFromSide('back') : undefined} style={styles.flex}>
+          <Animated.ScrollView
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+          >
+            {cards.cards.length === 0 ? (
+              <Text variant="bodyLarge" color={theme.onSurfaceVariant} style={styles.intro}>
+                Una ficha por cada personaje, lugar, suceso o idea que quieras recordar. Si en sus notas escribes @ y el nombre de otra, quedan unidas en el mapa.
+              </Text>
+            ) : null}
+            {cards.cards.length > SEARCH_FROM || searching ? <SearchBar value={query} onChangeText={setQuery} placeholder="Buscar ficha" /> : null}
+            {searching && found.size === 0 ? (
+              <Text variant="bodyLarge" color={theme.onSurfaceVariant} accessibilityLiveRegion="polite" style={styles.intro}>
+                Ninguna ficha con ese nombre.
+              </Text>
+            ) : null}
+            {groups.map(({ kind, inside }) =>
+              inside.length === 0 ? null : (
+                <KindGroup key={kind.id} kind={kind} inside={inside} cards={cards} editing={editing} onAdd={() => setAdding(kind)} onEdit={() => setShaping(kind)} onOpen={open} />
+              ),
+            )}
+            {loose.length > 0 && !searching ? (
+              <Section title="Notas sin ficha">
+                <NoteList notes={loose} cards={cards.cards} onOpen={setWriting} />
+              </Section>
+            ) : null}
+            {empty.length > 0 ? (
+              <View style={styles.group}>
+                {cards.cards.length > 0 ? (
+                  <Text variant="titleMedium" color={theme.onSurfaceVariant} accessibilityRole="header">
+                    Sin fichas todavía
+                  </Text>
+                ) : null}
+                <EmptyKinds kinds={empty} editing={editing} onPress={editing ? setShaping : setAdding} />
+              </View>
+            ) : null}
+            {searching ? null : (
+              <View style={styles.kindActions}>
+                <Button label="Nuevo tipo" variant="outlined" icon="add" onPress={() => setShaping('new')} />
+                <Button label={editing ? 'Listo' : 'Editar tipos'} variant={editing ? 'filled' : 'outlined'} icon={editing ? 'check' : 'edit'} onPress={() => setEditing(!editing)} />
+              </View>
+            )}
+          </Animated.ScrollView>
+        </Appear>
       )}
       {book && adding ? <CardSheet book={book} kind={adding} onClose={() => setAdding(null)} /> : null}
       {book && shaping ? <KindSheet book={book} kind={shaping === 'new' ? undefined : shaping} onClose={() => setShaping(null)} /> : null}
