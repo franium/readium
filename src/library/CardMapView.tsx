@@ -250,37 +250,41 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
   )
 }
 
-/** The book in the middle: its cover, round, in a scalloped frame; its title when there is no cover to show. */
+/** The book in the middle: its whole cover, on a circle of its own colours; its title when there is no cover to show. */
 function BookFigure({ book }: { book: Book }) {
   const theme = useTheme()
   const [failed, setFailed] = useState<readonly string[]>([])
   const cover = [largeCoverUrl(book.coverUrl), book.coverUrl].find((uri) => uri && !failed.includes(uri))
-  return (
-    <>
-      <View style={StyleSheet.absoluteFill}>
-        <ShapeView shape="cookie" size={BOOK_SIZE} color={theme.primary} />
-      </View>
-      {cover ? (
-        <Image
-          source={{ uri: cover }}
-          onError={() => setFailed((before) => [...before, cover])}
-          accessible
-          accessibilityLabel={book.title}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          style={styles.bookCover}
-        />
-      ) : (
+  if (!cover) {
+    return (
+      <>
+        <View style={StyleSheet.absoluteFill}>
+          <ShapeView shape="cookie" size={BOOK_SIZE} color={theme.primary} />
+        </View>
         <Text variant="figure" emphasized color={theme.onPrimary} numberOfLines={3} allowFontScaling={false} style={styles.bookTitle}>
           {book.title}
         </Text>
-      )}
-    </>
+      </>
+    )
+  }
+  return (
+    <View style={[styles.bookCircle, { backgroundColor: theme.surfaceContainerHighest, borderColor: theme.outline }]}>
+      <Image source={{ uri: cover }} blurRadius={24} contentFit="cover" cachePolicy="memory-disk" style={[StyleSheet.absoluteFill, styles.bookColors]} />
+      <Image
+        source={{ uri: cover }}
+        onError={() => setFailed((before) => [...before, cover])}
+        accessible
+        accessibilityLabel={book.title}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        style={styles.bookCover}
+      />
+    </View>
   )
 }
 
-/** The widest circle inside the lobes of the frame, with a little of it around. */
-const BOOK_COVER = 86
+/** The largest cover, at 2:3, whose corners stay inside the circle with a little room. */
+const BOOK_COVER = { width: 64, height: 96 }
 
 /** Room for the longest reason, centred on its line. */
 const REASON_WIDTH = 110
@@ -293,7 +297,11 @@ const styles = StyleSheet.create({
   window: { flex: 1 },
   canvas: { position: 'absolute' },
   book: { position: 'absolute', width: BOOK_SIZE, height: BOOK_SIZE, alignItems: 'center', justifyContent: 'center' },
-  bookCover: { width: BOOK_COVER, height: BOOK_COVER, borderRadius: BOOK_COVER / 2 },
+// A thin edge keeps the circle apart from the paper when the cover is as dark as it.
+  bookCircle: { width: BOOK_SIZE, height: BOOK_SIZE, borderRadius: BOOK_SIZE / 2, borderWidth: 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  // Larger than the circle, so that the blur has no pale rim.
+  bookColors: { transform: [{ scale: 1.2 }] },
+  bookCover: { ...BOOK_COVER, borderRadius: radius.xs, boxShadow: '0 2px 8px rgba(0, 0, 0, 0.45)' },
   bookTitle: { textAlign: 'center', paddingHorizontal: spacing.sm },
   hub: { position: 'absolute', ...HUB_BOX, alignItems: 'center' },
   pill: { height: HUB_BOX.height, maxWidth: HUB_BOX.width, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.full },

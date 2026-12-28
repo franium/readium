@@ -14,7 +14,8 @@ export const NODE = 52
 /** The room a card takes with its name under the shape, on two lines at most, and a kind's pill. */
 export const CARD_BOX = { width: 96, height: 92 }
 export const HUB_BOX = { width: 116, height: 34 }
-export const BOOK_SIZE = 104
+/** Wide enough for a whole cover inside the circle. */
+export const BOOK_SIZE = 128
 
 /** A phone is taller than wide: the rings are too. */
 const STRETCH = { x: 0.9, y: 1.3 }
