@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AppState, StyleSheet, TextInput, View } from 'react-native'
 import Animated, {
   Extrapolation,
@@ -165,17 +165,25 @@ export default function BookScreen() {
   const meta = [info.publishedYear, info.pageCount ? `${info.pageCount} páginas` : null].filter(Boolean).join(' · ')
 
   const waiting = !saved || saved.shelf === 'want'
-  // Before starting a book, first what it is about; while reading it, what is written every day. How it is filed is set once.
+  const done = saved?.shelf === 'read'
+  // Before starting a book, first what it is about; while reading it, what is written every day; once read, what the
+  // reader made of it, and the dates further down. How it is filed is set once.
   // Each has its key, to move with the shelf without losing what is being written.
   // What the reader thinks of the book, together. What happens in it goes on the cards.
   const review = (
-    <Section key="review" title="Tu puntuación">
+    <Section key="review" title="Tu puntuación" highlighted={done}>
       <View style={styles.rating}>
-        <RatingInput value={saved?.rating ?? null} onChange={setRating} size={36} />
+        <RatingInput
+          value={saved?.rating ?? null}
+          onChange={setRating}
+          size={36}
+          prominent={done}
+          {...(done && { color: theme.onPrimaryContainer, hintColor: theme.onPrimaryContainer })}
+        />
       </View>
       {saved ? (
         <View style={styles.review}>
-          <Text variant="titleMedium" accessibilityRole="header">
+          <Text variant="titleMedium" color={done ? theme.onPrimaryContainer : undefined} accessibilityRole="header">
             Tu reseña
           </Text>
           <Notes key={`notes-${saved.id}`} book={saved} />
@@ -183,12 +191,19 @@ export default function BookScreen() {
       ) : null}
     </Section>
   )
-  const happened = saved ? (
-    <Fragment key="happened">
-      <QuotesSection book={saved} />
-      <SessionsSection book={saved} />
-    </Fragment>
-  ) : null
+  // The widget asks for the page; the key lets it ask again on a book already open.
+  const reading = (
+    <ReadingSection
+      key={`reading-${note ?? 'idle'}`}
+      info={info}
+      saved={saved}
+      noting={note === '1'}
+      onNoted={note ? () => router.setParams({ note: undefined }) : undefined}
+    />
+  )
+  const cards = saved ? <CardsSection key="cards" book={saved} /> : null
+  const quotes = saved ? <QuotesSection key="quotes" book={saved} /> : null
+  const sessions = saved ? <SessionsSection key="sessions" book={saved} /> : null
   const filing = saved ? <FilingSection key={`filing-${saved.id}`} book={saved} /> : null
   const synopsis = info.description ? (
     <View key="synopsis" style={styles.synopsis}>
@@ -270,18 +285,11 @@ export default function BookScreen() {
             />
           </View>
 
-          {/* The widget asks for the page; the key lets it ask again on a book already open. */}
-          <ReadingSection
-            key={note ?? 'idle'}
-            info={info}
-            saved={saved}
-            noting={note === '1'}
-            onNoted={note ? () => router.setParams({ note: undefined }) : undefined}
-          />
-
-          {saved ? <CardsSection book={saved} /> : null}
-
-          {waiting ? [synopsis, filing, review, happened] : [review, happened, filing, synopsis]}
+          {waiting
+            ? [reading, cards, synopsis, filing, review, quotes, sessions]
+            : done
+              ? [review, cards, quotes, reading, sessions, filing, synopsis]
+              : [reading, cards, review, quotes, sessions, filing, synopsis]}
 
           {/* Rarely needed, so it waits at the end instead of beside the title. */}
           {saved ? (

@@ -13,6 +13,7 @@ import { radius, spacing, useTheme } from '@/ui/theme'
 import { useNow } from '@/ui/useNow'
 import { formatFinishDate, formatReadingDate, lastStartDate, pageCounter, readingProgress, type Book, type BookInfo } from './book'
 import { useFinishBook } from './FinishCelebration'
+import { readingDays } from './finish'
 import { forecastLine } from './pace'
 import { PageSheet } from './PageProgress'
 import { useLibrary } from './LibraryProvider'
@@ -100,7 +101,7 @@ export function ReadingSection({
     }
   }
 
-  const history = saved && saved.pastReads.length > 0 ? <PastReads book={saved} /> : null
+  const history = saved && saved.pastReads.length > 0 ? <PastReads book={saved} color={theme.onPrimaryContainer} /> : null
 
   if (!saved || saved.shelf === 'want') {
     return (
@@ -138,15 +139,28 @@ export function ReadingSection({
   }
 
   if (saved.shelf === 'read') {
+    // Done with: the rating leads the page, and this only keeps when it was. All of it is read, so no bar either.
+    const days = saved.startedAt !== null && saved.finishedAt !== null && !saved.finishedYearOnly ? readingDays(saved.startedAt, saved.finishedAt) : null
     return (
-      <ReadingCard book={{ ...saved, currentPage: saved.pageCount }}>
-        {history}
-        <View style={styles.pair}>
-          <DateTile label="Empezado" value={saved.startedAt === null ? null : formatReadingDate(saved.startedAt)} onPress={() => edit('start')} />
-          <DateTile label="Terminado" value={formatFinishDate(saved)} onPress={() => edit('finish')} />
+      <Section
+        title="Lectura"
+        trailing={
+          days === null ? null : (
+            <Text variant="figure" color={theme.onSurfaceVariant}>
+              {days === 1 ? 'En un día' : `En ${days} días`}
+            </Text>
+          )
+        }
+      >
+        <View style={styles.group}>
+          <View style={styles.pair}>
+            <DateTile label="Empezado" value={saved.startedAt === null ? null : formatReadingDate(saved.startedAt)} onPress={() => edit('start')} />
+            <DateTile label="Terminado" value={formatFinishDate(saved)} onPress={() => edit('finish')} />
+          </View>
+          {saved.pastReads.length > 0 ? <PastReads book={saved} color={theme.onSurfaceVariant} /> : null}
+          <Button label="Releer este libro" icon="replay" variant="text" onPress={startReading} />
         </View>
-        <Button label="Releer este libro" icon="replay" variant="text" onPress={startReading} style={{ backgroundColor: theme.inset }} />
-      </ReadingCard>
+      </Section>
     )
   }
 
@@ -229,12 +243,11 @@ function FootLink({ label, hint, onPress }: { label: string; hint?: string; onPr
 }
 
 /** Earlier readings of the same book, newest first. */
-function PastReads({ book }: { book: Book }) {
-  const theme = useTheme()
+function PastReads({ book, color }: { book: Book; color: string }) {
   const reads = [...book.pastReads].reverse()
   const dates = reads.map(formatFinishDate)
   return (
-    <Text variant="bodyMedium" color={theme.onPrimaryContainer} style={styles.history}>
+    <Text variant="bodyMedium" color={color} style={styles.history}>
       {dates.length === 1 ? `También lo leíste: terminado ${reads[0]?.finishedYearOnly ? 'en' : 'el'} ${dates[0]}` : `Lecturas anteriores: ${dates.join(' · ')}`}
     </Text>
   )
@@ -251,7 +264,7 @@ function DateTile({ label, value, onPress }: { label: string; value: string | nu
       onPress={onPress}
       pressedScale={0.98}
       rippleColor={theme.ripple}
-      style={[styles.tile, { backgroundColor: theme.inset }]}
+      style={[styles.tile, { backgroundColor: theme.surfaceContainerLowest }]}
     >
       <View style={styles.tileText}>
         <Text variant="bodySmall" color={theme.onSurfaceVariant}>
