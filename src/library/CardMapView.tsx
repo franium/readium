@@ -1,3 +1,4 @@
+import { Image } from 'expo-image'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
@@ -9,7 +10,7 @@ import { IconButton } from '@/ui/IconButton'
 import { PressableScale } from '@/ui/PressableScale'
 import { Text } from '@/ui/Text'
 import { motion, radius, spacing, useTheme } from '@/ui/theme'
-import type { Book } from './book'
+import { largeCoverUrl, type Book } from './book'
 import { BOOK_SIZE, CARD_BOX, cardMap, curveBetween, CUT, HUB_BOX, linkCurve, NODE, shapeOf, shiftInto, type Point } from './card-map'
 import { NoteText } from './CardNotes'
 import { cardLinks, kindLabel, kindOf, NO_CARDS, notesOf } from './cards'
@@ -169,12 +170,7 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
                 ))}
               </Svg>
               <View style={[styles.book, { left: middle.x - BOOK_SIZE / 2, top: middle.y - BOOK_SIZE / 2 }]}>
-                <View style={StyleSheet.absoluteFill}>
-                  <ShapeView shape="cookie" size={BOOK_SIZE} color={theme.primary} />
-                </View>
-                <Text variant="figure" emphasized color={theme.onPrimary} numberOfLines={3} allowFontScaling={false} style={styles.bookTitle}>
-                  {book.title}
-                </Text>
+                <BookFigure book={book} />
               </View>
               {map.hubs.map((hub) => (
                 <View
@@ -254,6 +250,38 @@ export function CardMapView({ book, start, onOpen }: { book: Book; /** The card 
   )
 }
 
+/** The book in the middle: its cover, round, in a scalloped frame; its title when there is no cover to show. */
+function BookFigure({ book }: { book: Book }) {
+  const theme = useTheme()
+  const [failed, setFailed] = useState<readonly string[]>([])
+  const cover = [largeCoverUrl(book.coverUrl), book.coverUrl].find((uri) => uri && !failed.includes(uri))
+  return (
+    <>
+      <View style={StyleSheet.absoluteFill}>
+        <ShapeView shape="cookie" size={BOOK_SIZE} color={theme.primary} />
+      </View>
+      {cover ? (
+        <Image
+          source={{ uri: cover }}
+          onError={() => setFailed((before) => [...before, cover])}
+          accessible
+          accessibilityLabel={book.title}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          style={styles.bookCover}
+        />
+      ) : (
+        <Text variant="figure" emphasized color={theme.onPrimary} numberOfLines={3} allowFontScaling={false} style={styles.bookTitle}>
+          {book.title}
+        </Text>
+      )}
+    </>
+  )
+}
+
+/** The widest circle inside the lobes of the frame, with a little of it around. */
+const BOOK_COVER = 86
+
 /** Room for the longest reason, centred on its line. */
 const REASON_WIDTH = 110
 const REASON_HEIGHT = 22
@@ -265,6 +293,7 @@ const styles = StyleSheet.create({
   window: { flex: 1 },
   canvas: { position: 'absolute' },
   book: { position: 'absolute', width: BOOK_SIZE, height: BOOK_SIZE, alignItems: 'center', justifyContent: 'center' },
+  bookCover: { width: BOOK_COVER, height: BOOK_COVER, borderRadius: BOOK_COVER / 2 },
   bookTitle: { textAlign: 'center', paddingHorizontal: spacing.sm },
   hub: { position: 'absolute', ...HUB_BOX, alignItems: 'center' },
   pill: { height: HUB_BOX.height, maxWidth: HUB_BOX.width, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.full },
