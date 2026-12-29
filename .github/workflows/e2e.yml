@@ -118,8 +118,8 @@ jobs:
           disable-animations: ${{ matrix.still }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            # The emulator's own launcher can hang and cover the app with its notice.
-            adb shell settings put global hide_error_dialogs 1
+            # The emulator's own launcher can hang and cover the app with its notice. Android may not take orders yet when it says it is ready.
+            timeout 120 sh -c 'until adb shell settings put global hide_error_dialogs 1; do sleep 3; done'
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
             ${{ inputs.cold_starts && 'bash .maestro/cold-starts.sh 10' || 'true' }}

@@ -69,6 +69,15 @@ night(False)
 start()
 check("behind, to light", False)
 
+# Something else changes along with the theme, so Android starts the activity again instead of telling it.
+for on in (True, False):
+    shell("input keyevent HOME")
+    time.sleep(2)
+    shell(f"settings put secure font_weight_adjustment {300 if on else 0}")
+    night(on)
+    start()
+    check(f"started again, to {'dark' if on else 'light'}", on)
+
 # The launcher keeps its own colours for the rest of the screen: the widget is what changes on it.
 shell("input keyevent HOME")
 time.sleep(3)

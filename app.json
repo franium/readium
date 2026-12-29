@@ -95,6 +95,7 @@
           "color": "#315345"
         }
       ],
+      "./plugins/with-theme-sync",
       "./plugins/without-gwp-asan",
       "./plugins/with-predictive-back",
       "./plugins/with-app-shortcuts",
