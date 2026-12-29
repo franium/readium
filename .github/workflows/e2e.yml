@@ -123,7 +123,7 @@ jobs:
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
             ${{ inputs.cold_starts && 'bash .maestro/cold-starts.sh 10' || 'true' }}
-            ${{ inputs.widget && 'maestro test .maestro/02-anotar-pagina.yaml && python3 .maestro/widget.py' || 'true' }}
+            ${{ inputs.widget && 'maestro test .maestro/02-anotar-pagina.yaml && python3 .maestro/widget.py && python3 .maestro/dark-mode.py' || 'true' }}
             maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
 
       - name: Say what was on screen

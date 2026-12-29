@@ -1,17 +1,110 @@
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+index 2122f9d44a9f33c4e9632ac96e227c17d9ebf998..7cf56bbb14d9d1ecc9db5f5c6856d448a195c964 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+@@ -80,6 +80,7 @@ import androidx.glance.appwidget.ProgressIndicatorDefaults
+ import androidx.glance.appwidget.RadioButtonDefaults
+ import androidx.glance.appwidget.SwitchDefaults
+ import androidx.glance.background
++import androidx.glance.color.ColorProvider as DayNightColorProvider
+ import androidx.glance.layout.Alignment
+ import androidx.glance.layout.ContentScale
+ import androidx.glance.layout.EmittableBox
+@@ -126,8 +127,59 @@ private class WidgetConverterContext(
+ 
+ internal fun ReadableMap.toPeekRoot(context: Context, source: InteractionSource, size: DpSize): Emittable {
+   val converterContext = WidgetConverterContext(context, size, source)
++  return createRoot(toPeekNodes(converterContext, source))
++}
++
++private fun createRoot(nodes: List<Emittable>): Emittable {
+   return EmittableColumn().also { root ->
+-    root.children += toPeekNodes(converterContext, source)
++    root.children += nodes
++  }
++}
++
++/**
++ * One tree out of the same layout evaluated for light and for dark, with both colors of each view.
++ * The launcher keeps the views it was given, and picks the color when the system theme changes.
++ */
++internal fun createDayNightRoot(
++  context: Context,
++  source: InteractionSource,
++  size: DpSize,
++  light: ReadableMap,
++  dark: ReadableMap
++): Emittable {
++  val converterContext = WidgetConverterContext(context, size, source)
++  val darkPass = ColorPass(null)
++  darkPass.run { dark.toPeekNodes(converterContext, source) }
++  val lightPass = ColorPass(darkPass.seen)
++  val nodes = lightPass.run { light.toPeekNodes(converterContext, source) }
++  if (lightPass.seen.size != darkPass.seen.size) {
++    // The layout itself changes with the theme, so its colors cannot be paired.
++    return (if (context.colorScheme() == "dark") dark else light).toPeekRoot(context, source, size)
++  }
++  return createRoot(nodes)
++}
++
++/** Colors are converted in the order of the layout, so the nth of one theme is the nth of the other. */
++private class ColorPass(private val night: List<Color?>?) {
++  val seen = mutableListOf<Color?>()
++
++  fun <T> run(block: () -> T): T {
++    current.set(this)
++    return try {
++      block()
++    } finally {
++      current.remove()
++    }
++  }
++
++  fun nightFor(day: Color?): Color? {
++    val color = night?.getOrNull(seen.size)
++    seen += day
++    return color
++  }
++
++  companion object {
++    val current = ThreadLocal<ColorPass>()
+   }
+ }
+ 
+@@ -491,7 +543,12 @@ private fun ContentPaddingRecord.toPeekModifier(): GlanceModifier {
+ }
+ 
+ private fun AndroidColor?.toGlanceColorProvider(): ColorProvider? {
+-  return colorToComposeColorOrNull(this)?.let(::ColorProvider)
++  val day = colorToComposeColorOrNull(this)
++  val night = ColorPass.current.get()?.nightFor(day)
++  if (day == null) {
++    return null
++  }
++  return if (night == null || night == day) ColorProvider(day) else DayNightColorProvider(day = day, night = night)
+ }
+ 
+ private fun LayoutProps.toPeekHorizontalAlignment(): Alignment.Horizontal {
 diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
-index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..1a17f3b12972bff9849d39dc257cf1b63a80c5a9 100644
+index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..a66df5123159a09a4c6115a6566ddf8e1967c6d4 100644
 --- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
 +++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
-@@ -25,7 +25,8 @@ internal class ExpoWidgetsPeekWidget(
+@@ -25,9 +25,12 @@ internal class ExpoWidgetsPeekWidget(
      val layout = WidgetsLayoutRegistry.layout(appContext, widgetName)
        ?: return createErrorRoot("No layout found for $widgetName")
      val props = WidgetsLayoutRegistry.props(appContext, widgetName)
 -    val environment = getWidgetEnvironment(appContext)
+-    val node = evaluateLayout(appContext, layout, props, environment)
 +    val environment = getWidgetEnvironment(appContext) +
 +      mapOf("width" to size.width.value.toDouble(), "height" to size.height.value.toDouble())
-     val node = evaluateLayout(appContext, layout, props, environment)
++    val source = InteractionSource.Widget(widgetName)
++    val light = evaluateLayout(appContext, layout, props, environment + ("colorScheme" to "light"))
++    val dark = evaluateLayout(appContext, layout, props, environment + ("colorScheme" to "dark"))
  
-     return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
+-    return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
++    return createDayNightRoot(appContext, source, size, light, dark)
+   }
+ }
 diff --git a/android/src/main/java/expo/modules/widgets/WidgetObject.kt b/android/src/main/java/expo/modules/widgets/WidgetObject.kt
 index 881ad3b1afaedcc3a6df829adfce51d3a1a35b7a..bbe714285cc64545596291e7443b5c7eb9d8b05d 100644
 --- a/android/src/main/java/expo/modules/widgets/WidgetObject.kt
@@ -41,6 +134,19 @@ index 05d6a9c3a3e0f2692ab8f38947441b5293120dad..66ef5802e275b402ae72c69a186fa2bf
        Function("updateSnapshot") { widget: WidgetObject, props: Map<String, Any?> ->
          widget.updateSnapshot(props)
        }
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetsUtils.kt b/android/src/main/java/expo/modules/widgets/WidgetsUtils.kt
+index 1ffad5e5a9b07c06e28269c53023d295f80a1396..aad7d5ec55153ad1e493320182ce8e56d05c5177 100644
+--- a/android/src/main/java/expo/modules/widgets/WidgetsUtils.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetsUtils.kt
+@@ -52,7 +52,7 @@ internal fun createErrorNode(message: String): ReadableMap {
+   )
+ }
+ 
+-private fun Context.colorScheme(): String {
++internal fun Context.colorScheme(): String {
+   val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+   return if (nightMode == Configuration.UI_MODE_NIGHT_YES) {
+     "dark"
 diff --git a/build/Widgets.d.ts b/build/Widgets.d.ts
 index fb37d5dd61d34768907ac397d4a6ddfce675bccb..d264157a5ce296122ac9294ad126ece99c180dc9 100644
 --- a/build/Widgets.d.ts
