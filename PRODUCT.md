@@ -35,6 +35,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Series and topics, found on their own in Open Library, named in Spanish when Wikidata knows how, and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
 - The volumes still missing from a series, on its page, from Hardcover when it is connected, else from Open Library.
+- Masterpieces: a mark for the few books above their five stars, with a gold crown on the cover and a page of their own in Perfil. The scale stays at five, so averages and other readers' ratings still compare.
 - Challenges for the year, three at most (finish a series, books that waited over a year, new authors, a topic, long books): proposed from the library and counted on their own from the books finished. In December they can be set for the next year. Unmet ones leave with their year, without a reproach. No points, levels or badges.
 - Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks. A dialog celebrates those from 7 on, a longest streak, a day of twice the usual pages and a record of pages: once a day at most, only for what is read today, and off from Perfil.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.

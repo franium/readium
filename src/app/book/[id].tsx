@@ -19,6 +19,7 @@ import { FinishedWhen } from '@/library/FinishedWhen'
 import { QuotesSection } from '@/library/BookQuotes'
 import { SessionsSection } from '@/library/BookSessions'
 import { useBook, useBooks, useLibrary } from '@/library/LibraryProvider'
+import { isMasterpiece, MASTERPIECE_RATING } from '@/library/masterpieces'
 import { ReadingSection } from '@/library/ReadingSection'
 import { useSharperCover } from '@/library/useSharperCover'
 import { seriesId, titleInSeries, volumeLabel } from '@/library/series'
@@ -35,7 +36,7 @@ import { Icon, type IconName } from '@/ui/Icon'
 import { FilterChip } from '@/ui/FilterChip'
 import { haptic } from '@/ui/haptics'
 import { IconButton } from '@/ui/IconButton'
-import { enterUp } from '@/ui/motion'
+import { enterUp, popIn } from '@/ui/motion'
 import { PressableScale } from '@/ui/PressableScale'
 import { RatingInput } from '@/ui/RatingInput'
 import { Section } from '@/ui/Section'
@@ -144,6 +145,10 @@ export default function BookScreen() {
     // Rating a book you have not saved means you read it.
     if (!saved) library.add(info, 'read')
     library.rate(info.id, rating)
+    // A slip of the finger must not cost the mark.
+    if (saved && isMasterpiece(saved) && rating !== MASTERPIECE_RATING) {
+      showSnackbar('Ya no es una obra maestra', { label: 'Deshacer', onPress: () => library.restore(saved) })
+    }
   }
 
   const remove = () => {
@@ -182,6 +187,11 @@ export default function BookScreen() {
           prominent={done}
           {...(done && { color: theme.onPrimaryContainer, hintColor: theme.onPrimaryContainer })}
         />
+        {saved?.rating === MASTERPIECE_RATING ? (
+          <Appear entering={popIn} style={styles.masterpiece}>
+            <FilterChip role="checkbox" icon="crown" label="Obra maestra" selected={isMasterpiece(saved)} onPress={() => library.setMasterpiece(saved.id, !isMasterpiece(saved))} />
+          </Appear>
+        ) : null}
       </View>
       {saved ? (
         <View style={styles.review}>
@@ -225,7 +235,7 @@ export default function BookScreen() {
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl }}
       >
-        <BookHero info={info} scrollY={scrollY} />
+        <BookHero info={info} masterpiece={saved ? isMasterpiece(saved) : false} scrollY={scrollY} />
         <Appear entering={enterUp(120)} style={styles.heroText}>
           {series ? (
             <PressableScale
@@ -426,6 +436,8 @@ const styles = StyleSheet.create({
   // A 32dp chip in a 48dp target.
   wanted: { alignItems: 'center', paddingTop: spacing.sm },
   rating: { alignItems: 'center' },
+  // A 32dp chip in a 48dp target.
+  masterpiece: { paddingTop: spacing.md, paddingBottom: spacing.sm },
   review: { gap: spacing.sm, paddingTop: spacing.md },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: spacing.xs },
   synopsis: { gap: spacing.sm, paddingHorizontal: spacing.xs, paddingTop: spacing.sm },

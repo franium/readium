@@ -18,6 +18,7 @@ import {
   setListened,
   setWanted,
   setLoan,
+  setMasterpiece,
   setNextUp,
   setNotes,
   setSessionMinutes,
@@ -161,6 +162,10 @@ export function createLibraryStore(
     },
     rate(id: string, rating: number | null) {
       update(id, (book) => (book.rating === rating ? book : rateBook(book, rating, clock())))
+    },
+    /** Sets a book above its five stars, or takes it back. */
+    setMasterpiece(id: string, masterpiece: boolean) {
+      update(id, (book) => ((book.masterpiece ?? false) === masterpiece ? book : setMasterpiece(book, masterpiece, clock())))
     },
     setStartedAt(id: string, date: number) {
       update(id, (book) => setStartedAt(book, date, clock()))

@@ -34,6 +34,10 @@ describe('yearSummary', () => {
     assert.deepEqual(summary.author, { name: 'A', books: 2 })
     assert.deepEqual([summary.daysRead, summary.longestStreak], [4, 3])
   })
+  it('puts a masterpiece before the other five stars', () => {
+    const five = (id: string, extra: Partial<Book> = {}) => read(id, at(2026, 1, 5), { rating: 5, ...extra })
+    assert.deepEqual(yearSummary([five('a'), five('b', { masterpiece: true })], [], 2026).favourites.map((b) => b.id), ['b', 'a'])
+  })
   it('names no best month or author when they tie, and stands an empty year', () => {
     const tied = yearSummary([read('a', at(2026, 1, 5)), read('b', at(2026, 2, 5), { authors: ['B'] })], [], 2026)
     assert.deepEqual([tied.bestMonth, tied.author], [null, null])

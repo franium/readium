@@ -5,6 +5,8 @@ import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native
 import { authorsLine, homeSummary, type Book } from '@/library/book'
 import { bookCount } from '@/library/group'
 import { finishLabel, historyBalance, historyMonths, historyYears, readingHistory, type HistoryEntry, type HistoryMonth } from '@/library/history'
+import { MasterpieceBadge } from '@/library/MasterpieceBadge'
+import { isMasterpiece } from '@/library/masterpieces'
 import { useBooks } from '@/library/LibraryProvider'
 import { Appear } from '@/ui/Appear'
 import { Button } from '@/ui/Button'
@@ -196,6 +198,7 @@ function EntryCard({ entry }: { entry: HistoryEntry }) {
         finish,
         book.notes ? 'con reseña' : null,
         book.rating !== null ? ratingText(book.rating) : null,
+        isMasterpiece(book) ? 'obra maestra' : null,
       ]
         .filter(Boolean)
         .join(', ')}
@@ -205,7 +208,10 @@ function EntryCard({ entry }: { entry: HistoryEntry }) {
       rippleColor={theme.ripple}
       style={[styles.card, { backgroundColor: theme.surfaceContainerLow }]}
     >
-      <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={64} />
+      <View>
+        <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={64} />
+        {isMasterpiece(book) ? <MasterpieceBadge size={24} /> : null}
+      </View>
       <View style={styles.text}>
         <Text variant="titleLarge" numberOfLines={2}>
           {book.title}

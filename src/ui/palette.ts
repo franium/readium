@@ -22,6 +22,9 @@ export type ColorRoles = {
   onTertiaryContainer: string
   /** Terracotta: the period of the wordmark and the reader's own stars; at night, the streak too. */
   accent: string
+  /** Gold: the crown of a masterpiece, and nothing else. */
+  award: string
+  onAward: string
   /** Round buttons over the blurred cover. */
   overImage: string
   surface: string
@@ -57,6 +60,8 @@ export const light: ColorRoles = {
   tertiaryContainer: '#F0D8CF',
   onTertiaryContainer: '#45190D',
   accent: '#A23E18',
+  award: '#D9A441',
+  onAward: '#2E1F00',
   overImage: '#FFFEFB',
   surface: '#FBF9F4',
   surfaceContainerLowest: '#FFFEFB',
@@ -91,6 +96,8 @@ export const dark: ColorRoles = {
   tertiaryContainer: '#553428',
   onTertiaryContainer: '#F7DCD2',
   accent: '#E8906C',
+  award: '#E0B252',
+  onAward: '#2E1F00',
   overImage: 'rgba(27, 28, 25, 0.85)',
   surface: '#131411',
   surfaceContainerLowest: '#0E0F0C',

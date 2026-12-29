@@ -6,6 +6,8 @@ import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { Tick } from '@/ui/Tick'
 import { authorsLine, largeCoverUrl, type Book } from './book'
+import { MasterpieceBadge } from './MasterpieceBadge'
+import { isMasterpiece } from './masterpieces'
 import { titleInSeries } from './series'
 
 /** Covers per row on a phone; wider screens fit more of about the same size. */
@@ -38,13 +40,14 @@ export function GridItem({ book, width, byline = false, onLongPress, checked, on
     <PressableScale
       accessibilityRole={choosing ? 'checkbox' : 'button'}
       accessibilityState={choosing ? { checked } : undefined}
-      accessibilityLabel={[book.title, byline === true ? authorsLine(book.authors) : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[book.title, byline === true ? authorsLine(book.authors) : null, isMasterpiece(book) ? 'obra maestra' : null].filter(Boolean).join(', ')}
       onPress={choosing ? onToggle : () => open(book)}
       onLongPress={onLongPress}
       style={[styles.item, { width }]}
     >
       <View>
         <Cover ref={coverRef} uri={largeCoverUrl(book.coverUrl)} fallbackUri={book.coverUrl} title={book.title} width={width} />
+        {isMasterpiece(book) ? <MasterpieceBadge size={28} /> : null}
         {checked ? <View style={[styles.chosen, { borderColor: theme.primary }]} /> : null}
         {choosing ? (
           <View style={[styles.tick, { backgroundColor: theme.surface }]}>

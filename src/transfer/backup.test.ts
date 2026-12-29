@@ -254,6 +254,7 @@ describe('everything the reader owns', () => {
     format: 'ebook',
     lentTo: { name: 'Elena', at: 6 },
     wanted: true,
+    masterpiece: true,
     duration: 600,
     listened: 200,
   }

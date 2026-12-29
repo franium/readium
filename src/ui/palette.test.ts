@@ -58,6 +58,7 @@ const PAIRS: [Role, Role[], number][] = [
   ['primary', ['tertiaryContainer'], 4.5],
   ['inverseOnSurface', ['inverseSurface'], 4.5],
   ['inversePrimary', ['inverseSurface'], 4.5],
+  ['onAward', ['award'], 4.5],
   ['outline', PAGE, 3],
   ['accent', [...PAGE, 'tertiaryContainer'], 3],
 ]

@@ -7,11 +7,13 @@ import { Text } from '@/ui/Text'
 import { Tick } from '@/ui/Tick'
 import { spacing, useTheme } from '@/ui/theme'
 import { authorsLine, type Book, type BookInfo } from './book'
+import { MasterpieceBadge } from './MasterpieceBadge'
+import { isMasterpiece } from './masterpieces'
 import { titleInSeries } from './series'
 
 type Props = {
   /** A search result has no series: its title stays whole. */
-  book: BookInfo & Pick<Partial<Book>, 'series'>
+  book: BookInfo & Pick<Partial<Book>, 'series' | 'rating' | 'masterpiece'>
   /** Extra line under the authors (progress, shelf). */
   meta?: ReactNode
   /** What `meta` says, for screen readers: the row is read as a single label. */
@@ -34,7 +36,7 @@ export function BookRow({ book, meta, metaLabel, trailing, titleLines = 2, onLon
       <PressableScale
         accessibilityRole={choosing ? 'checkbox' : 'button'}
         accessibilityState={choosing ? { checked } : undefined}
-        accessibilityLabel={[book.title, authorsLine(book.authors), metaLabel].filter(Boolean).join(', ')}
+        accessibilityLabel={[book.title, authorsLine(book.authors), isMasterpiece(book) ? 'obra maestra' : null, metaLabel].filter(Boolean).join(', ')}
         accessibilityHint={choosing ? undefined : 'Abre el detalle del libro'}
         onPress={choosing ? onToggle : () => open(book)}
         onLongPress={onLongPress}
@@ -42,7 +44,10 @@ export function BookRow({ book, meta, metaLabel, trailing, titleLines = 2, onLon
         rippleColor={theme.ripple}
         style={styles.main}
       >
-        <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={56} />
+        <View>
+          <Cover ref={coverRef} uri={book.coverUrl} title={book.title} width={56} />
+          {isMasterpiece(book) ? <MasterpieceBadge size={24} /> : null}
+        </View>
         <View style={styles.text}>
           <Text variant="titleMedium" numberOfLines={titleLines}>
             {titleInSeries(book.title, book.series)}

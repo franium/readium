@@ -1,4 +1,5 @@
 import type { Book } from './book.ts'
+import { isMasterpiece } from './masterpieces.ts'
 import { historyBalance, readingHistory } from './history.ts'
 
 export type YearSummary = {
@@ -9,7 +10,7 @@ export type YearSummary = {
   months: number[]
   /** The month with the most, 0 to 11; null when several share it. */
   bestMonth: number | null
-  /** The best rated, up to five. */
+  /** The best rated, up to five, masterpieces first. */
   favourites: Book[]
   longest: Book | null
   /** The author read the most; null when none was read twice, or several share it. */
@@ -62,7 +63,7 @@ export function yearSummary(books: readonly Book[], readDays: readonly string[],
     bestMonth: onlyMax(months),
     favourites: read
       .filter((book) => book.rating !== null)
-      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || Number(isMasterpiece(b)) - Number(isMasterpiece(a)))
       .slice(0, MAX_FAVOURITES),
     longest: read.reduce<Book | null>((long, book) => ((book.pageCount ?? 0) > (long?.pageCount ?? 0) ? book : long), null),
     author: top && top[1] > 1 ? { name: top[0], books: top[1] } : null,

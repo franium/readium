@@ -60,6 +60,8 @@ export type Book = BookInfo & {
   lentTo?: Loan
   /** The reader wants it but has no copy yet: the wish list of Por leer. */
   wanted?: true
+  /** Above its five stars, for the reader: see `isMasterpiece`. */
+  masterpiece?: true
   /** Length of the audiobook in minutes, when the copy is one. */
   duration?: number
   /** Minutes of the audiobook listened to in the current reading. */
@@ -164,7 +166,16 @@ export function rateBook(book: Book, rating: number | null, now: number): Book {
   if (rating !== null && !isValidRating(rating)) {
     throw new RangeError(`Invalid rating ${rating}: expected quarters of a star up to 5`)
   }
-  return { ...book, rating, updatedAt: now }
+  const { masterpiece, ...rest } = book
+  return { ...rest, rating, updatedAt: now, ...(masterpiece && rating === 5 && { masterpiece }) }
+}
+
+/** Sets a book with five stars above the others that have them, or takes it back. The rating stays. */
+export function setMasterpiece(book: Book, masterpiece: boolean, now: number): Book {
+  const { masterpiece: _masterpiece, ...rest } = book
+  if (!masterpiece) return { ...rest, updatedAt: now }
+  if (book.rating !== 5) throw new RangeError('Only a book with five stars can be a masterpiece')
+  return { ...rest, masterpiece: true, updatedAt: now }
 }
 
 function assertNotFuture(date: number, now: number) {

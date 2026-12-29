@@ -11,6 +11,7 @@ import { wishList } from '@/library/wish-list'
 import { WishListShareSheet } from '@/library/WishListShare'
 import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
+import { masterpieces } from '@/library/masterpieces'
 import { readingWeek } from '@/library/month'
 import { useAppearance, useBooks, useChallengeList, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
 import { useHardcoverConnected } from '@/search/hardcover-auth'
@@ -59,6 +60,7 @@ export default function ProfileScreen() {
   const wished = useMemo(() => wishList(books).length, [books])
   const longLent = lentList.filter((b) => b.lentTo && isLongLoan(b.lentTo.at, now)).length
   const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
+  const best = masterpieces(books).length
   const { streak } = readingWeek(settings.readDays(), now)
   const dared = useChallengeList().filter((challenge) => challenge.year >= new Date(now).getFullYear()).length
   const habits =
@@ -93,6 +95,9 @@ export default function ProfileScreen() {
           />
           <Row icon="bar_chart" label="Estadísticas" detail="Cómo lees, año a año" onPress={() => router.push('/stats')} />
           <Row icon="local_fire_department" label="Hábitos y retos" detail={habits} onPress={() => router.push('/habits')} />
+          {best > 0 ? (
+            <Row icon="crown" label="Obras maestras" detail={best === 1 ? '1 libro por encima de sus 5 estrellas' : `${best} libros por encima de sus 5 estrellas`} onPress={() => router.push('/masterpieces')} />
+          ) : null}
           {lent > 0 ? (
             <Row
               icon="book_2"

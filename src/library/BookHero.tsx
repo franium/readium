@@ -17,6 +17,7 @@ import { Cover } from '@/ui/Cover'
 import { takeCoverLaunch, type Rect } from '@/ui/cover-flight'
 import { motion, radius, TOP_BAR_HEIGHT, useTheme } from '@/ui/theme'
 import { largeCoverUrl, type BookInfo } from './book'
+import { MasterpieceBadge } from './MasterpieceBadge'
 
 export const HERO_COVER_WIDTH = 168
 const HERO_COVER_HEIGHT = HERO_COVER_WIDTH * 1.5
@@ -30,14 +31,14 @@ const MAX_COVER_DRIFT = 12
 
 type Flight = { from: Rect; to: Rect }
 
-type Props = { info: BookInfo; scrollY: SharedValue<number> }
+type Props = { info: BookInfo; masterpiece: boolean; scrollY: SharedValue<number> }
 
 /**
  * The cover on a tonal backdrop made from itself. Opened from a cover on screen, the cover
  * flies from there into place (M3 container transform); the backdrop drifts slower than the
  * page as it scrolls.
  */
-export function BookHero({ info, scrollY }: Props) {
+export function BookHero({ info, masterpiece, scrollY }: Props) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const reduceMotion = useReducedMotion()
@@ -125,6 +126,7 @@ export function BookHero({ info, scrollY }: Props) {
       <Animated.View style={coverDrift}>
         <View ref={coverRef} collapsable={false} onLayout={measureTarget} style={{ opacity: landed ? 1 : 0 }}>
           <Cover uri={uri} fallbackUri={info.coverUrl} title={info.title} width={HERO_COVER_WIDTH} style={styles.cover} />
+          {masterpiece ? <MasterpieceBadge size={44} /> : null}
         </View>
       </Animated.View>
 

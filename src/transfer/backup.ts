@@ -136,6 +136,7 @@ function toBook(raw: unknown, index: number): Book {
   if (!(b.format === undefined || (FORMATS as readonly unknown[]).includes(b.format))) fail('format')
   if (!(b.lentTo === undefined || isLoan(b.lentTo))) fail('lentTo')
   if (!(b.wanted === undefined || b.wanted === true)) fail('wanted')
+  if (!(b.masterpiece === undefined || b.masterpiece === true)) fail('masterpiece')
   if (!(b.duration === undefined || isNumber(b.duration))) fail('duration')
   if (!(b.listened === undefined || isNumber(b.listened))) fail('listened')
   if (!(b.quotes === undefined || (Array.isArray(b.quotes) && b.quotes.every(isQuote)))) fail('quotes')
@@ -175,6 +176,7 @@ function toBook(raw: unknown, index: number): Book {
     ...(b.nextUp !== undefined && { nextUp: b.nextUp as number }),
     ...(b.format !== undefined && { format: b.format as BookFormat }),
     ...(b.wanted === true && { wanted: true as const }),
+    ...(b.masterpiece === true && { masterpiece: true as const }),
     ...(b.duration !== undefined && { duration: b.duration as number }),
     ...(b.listened !== undefined && { listened: b.listened as number }),
     ...(b.lentTo !== undefined && { lentTo: { name: (b.lentTo as Loan).name, at: (b.lentTo as Loan).at } }),
