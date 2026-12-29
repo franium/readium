@@ -11,7 +11,8 @@ import { wishList } from '@/library/wish-list'
 import { WishListShareSheet } from '@/library/WishListShare'
 import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
-import { useAppearance, useBooks, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
+import { readingWeek } from '@/library/month'
+import { useAppearance, useBooks, useChallengeList, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
 import { useHardcoverConnected } from '@/search/hardcover-auth'
 import { pickReminderTime, requestReminderPermission } from '@/library/reading-notifications'
 import { formatReminderTime, parseReminderTime, REMINDER_KEY } from '@/library/reminder'
@@ -58,6 +59,11 @@ export default function ProfileScreen() {
   const wished = useMemo(() => wishList(books).length, [books])
   const longLent = lentList.filter((b) => b.lentTo && isLongLoan(b.lentTo.at, now)).length
   const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
+  const { streak } = readingWeek(settings.readDays(), now)
+  const dared = useChallengeList().filter((challenge) => challenge.year >= new Date(now).getFullYear()).length
+  const habits =
+    [streak > 0 ? `Racha de ${streak === 1 ? '1 día' : `${streak} días`}` : null, dared > 0 ? (dared === 1 ? '1 reto' : `${dared} retos`) : null].filter(Boolean).join(' · ') ||
+    'Tu racha, tus días de lectura y tus retos'
   const hardcover = useHardcoverConnected()
   const [appearance, setAppearance] = useAppearance()
   const [searchRatings, setSearchRatings] = useSearchRatings()
@@ -86,6 +92,7 @@ export default function ProfileScreen() {
             onPress={() => router.push('/history')}
           />
           <Row icon="bar_chart" label="Estadísticas" detail="Cómo lees, año a año" onPress={() => router.push('/stats')} />
+          <Row icon="local_fire_department" label="Hábitos y retos" detail={habits} onPress={() => router.push('/habits')} />
           {lent > 0 ? (
             <Row
               icon="book_2"

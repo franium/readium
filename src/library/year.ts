@@ -27,7 +27,7 @@ function onlyMax(counts: readonly number[]): number | null {
 }
 
 /** Days in a row, from sorted local dates ("2026-12-17"). */
-function longestRun(days: readonly string[]): number {
+export function longestRun(days: readonly string[]): number {
   let longest = 0
   let run = 0
   let previous = NaN

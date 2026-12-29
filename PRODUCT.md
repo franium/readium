@@ -51,7 +51,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Summary of a year, from Inicio and the history, with every day of it shaded by how much was read; it can be shared as a picture.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
-- Tabs: Inicio, Buscar (new books, online), Biblioteca, Grupos (series and collections). Perfil (all-time reading, yearly goal, reading history and every setting) opens from the reader's picture on Inicio. The "+" on Biblioteca opens Buscar ready to type.
+- Tabs: Inicio, Buscar (new books, online), Biblioteca, Grupos (series and collections). Perfil (all-time reading, yearly goal, reading history, habits and challenges, and every setting) opens from the reader's picture on Inicio. The "+" on Biblioteca opens Buscar ready to type.
 - Theme: follows the system, or fixed to light or dark in Perfil.
 - Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder: a copy for each of the last five days with changes, to choose from (restore merges, never deletes). Optional Hardcover connection, only for catalogue data (community ratings, and the volumes missing from a series, before Open Library): Readium does not read the user's Hardcover library or progress. Two-way sync is out of scope until there is a real multi-device need.
 

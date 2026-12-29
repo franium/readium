@@ -8,7 +8,7 @@ import { challengeProgress } from '@/library/challenges'
 import { useBooks, useChallengeList, useReadDays } from '@/library/LibraryProvider'
 import { yearSummary, type YearSummary } from '@/library/year'
 import { yearDays } from '@/library/year-days'
-import { DaysLegend, YearDaysGrid } from '@/library/YearDaysGrid'
+import { YearDaysSection } from '@/library/YearDaysGrid'
 import { YearShareSheet } from '@/library/YearShare'
 import { EmptyState } from '@/ui/EmptyState'
 import { Figure } from '@/ui/Figure'
@@ -85,21 +85,7 @@ export default function YearScreen() {
             </Section>
           ) : null}
 
-          {days.read > 0 ? (
-            <Section
-              title="Día a día"
-              trailing={
-                <Text variant="figure" color={theme.primary}>
-                  {plural(days.read, 'día leyendo', 'días leyendo')}
-                </Text>
-              }
-            >
-              <View accessible accessibilityLabel={daysSpoken(days.months)} style={styles.days}>
-                <YearDaysGrid days={days} color={theme.primary} ink={theme.onSurfaceVariant} height={11} gap={2} />
-                {days.shaded ? <DaysLegend color={theme.primary} ink={theme.onSurfaceVariant} /> : null}
-              </View>
-            </Section>
-          ) : null}
+          <YearDaysSection days={days} title="Día a día" />
 
           {challenges.length > 0 ? (
             <Section title="Tus retos">
@@ -157,12 +143,6 @@ export default function YearScreen() {
   )
 }
 
-const daysSpoken = (months: readonly (readonly (number | null)[])[]) =>
-  `Días de lectura cada mes: ${months
-    .map((month) => month.filter((level) => level).length)
-    .flatMap((count, month) => (count > 0 ? [`${monthName(month)}, ${count}`] : []))
-    .join('; ')}`
-
 /** Only what there is something to say about. */
 function factsOf({ bestMonth, months, author, longest, longestStreak }: YearSummary): { label: string; value: string }[] {
   return [
@@ -212,7 +192,6 @@ const styles = StyleSheet.create({
   months: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   month: { flex: 1, alignItems: 'center', gap: spacing.xs },
   bar: { alignSelf: 'stretch', borderRadius: radius.xs },
-  days: { gap: spacing.md },
   facts: { gap: spacing.md },
   favourites: { gap: spacing.sm, paddingTop: spacing.sm },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 2 },
