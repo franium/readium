@@ -124,14 +124,16 @@ export function seriesGroups(books: readonly Book[]): SeriesGroup[] {
   return [...groups.values()].sort((a, b) => byName.compare(a.name, b.name))
 }
 
+/** Opened at least once, whether or not it was finished. */
+const isBegun = ({ shelf, pastReads }: Book) => shelf !== 'want' || pastReads.length > 0
+
 /**
- * Where the reader is with a series: `waiting`, found on its own from a single book on "Por leer";
- * `upToDate`, with every book of it in the library read; or `following`, anywhere in between.
+ * Where the reader is with a series: `waiting`, with no volume opened yet, however many there are;
+ * `upToDate`, with every book of it in the library read; or `begun`, anywhere in between.
  */
-export function seriesStage({ books }: { books: readonly Book[] }): 'following' | 'waiting' | 'upToDate' {
+export function seriesStage({ books }: { books: readonly Book[] }): 'begun' | 'waiting' | 'upToDate' {
   if (books.every((b) => b.shelf === 'read')) return 'upToDate'
-  const [only, ...others] = books
-  return others.length === 0 && only?.shelf === 'want' && only.pastReads.length === 0 ? 'waiting' : 'following'
+  return books.some(isBegun) ? 'begun' : 'waiting'
 }
 
 export type SeriesProgress = {

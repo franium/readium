@@ -44,7 +44,7 @@ const VIEWS = {
 
 /** The parts of the list of series, in order. */
 const STAGES = [
-  { stage: 'following', heading: 'Las que sigues' },
+  { stage: 'begun', heading: 'Empezadas' },
   { stage: 'waiting', heading: 'Por empezar' },
   { stage: 'upToDate', heading: 'Al día' },
 ] as const

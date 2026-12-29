@@ -12,10 +12,10 @@ export const latestKey = (seriesKey: string) => `saga:latest:${seriesKey}`
 export type Latest = { last: number; at: number }
 export type SagaNews = { seriesKey: string; group: string; name: string; position: number; title: string; at: number }
 
-/** The sagas worth watching: those being followed or read up to date, with a catalogue key to ask by. */
+/** The sagas worth watching: those begun, read up to date or with several volumes saved, with a catalogue key to ask by. */
 export function watchedSagas(books: readonly Book[]): (SeriesGroup & { key: string })[] {
   return seriesGroups(books).flatMap((group) =>
-    group.key && seriesStage(group) !== 'waiting' ? [{ ...group, key: group.key }] : [],
+    group.key && (group.books.length > 1 || seriesStage(group) !== 'waiting') ? [{ ...group, key: group.key }] : [],
   )
 }
 

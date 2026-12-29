@@ -176,14 +176,14 @@ describe('withCatalogFacts', () => {
 
 describe('seriesStage', () => {
   const stage = (...books: Book[]) => seriesStage({ books })
-  it('waits only with a single book not read yet', () => {
+  it('waits until a volume is opened, however many there are', () => {
     assert.equal(stage(book('a', vol(1))), 'waiting')
-    assert.equal(stage(book('a', vol(1)), book('b', vol(2))), 'following')
-    for (const shelf of ['reading', 'dropped'] as const) assert.equal(stage(book('a', vol(1), { shelf })), 'following')
-    assert.equal(stage(book('a', vol(1), { pastReads: [{ startedAt: null, finishedAt: 1 }] })), 'following')
+    assert.equal(stage(book('a', vol(1)), book('b', vol(2))), 'waiting')
+    for (const shelf of ['reading', 'dropped'] as const) assert.equal(stage(book('a', vol(1), { shelf })), 'begun')
+    assert.equal(stage(book('a', vol(1), { pastReads: [{ startedAt: null, finishedAt: 1 }] })), 'begun')
   })
   it('is up to date with all its books read, until another comes', () => {
     assert.equal(stage(book('a', vol(1), read), book('b', vol(2), read)), 'upToDate')
-    assert.equal(stage(book('a', vol(1), read), book('b', vol(2), read), book('c', vol(3))), 'following')
+    assert.equal(stage(book('a', vol(1), read), book('b', vol(2), read), book('c', vol(3))), 'begun')
   })
 })
