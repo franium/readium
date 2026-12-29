@@ -11,6 +11,8 @@ import { radius, spacing, useTheme } from '@/ui/theme'
 import { Wordmark } from '@/ui/Wordmark'
 import { largeCoverUrl, type Book } from './book'
 import type { YearSummary } from './year'
+import type { YearDays } from './year-days'
+import { YearDaysGrid } from './YearDaysGrid'
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
 /** On screen, in dp; the picture comes out at 1080 × 1350, which chats and social networks show whole. */
@@ -19,7 +21,7 @@ const HEIGHT = WIDTH * 1.25
 const PICTURE_WIDTH = 1080
 
 /** Shows the year as a picture before it is shared. Only figures and titles: nothing private is in it. */
-export function YearShareSheet({ year, summary, onClose }: { year: number; summary: YearSummary; onClose: () => void }) {
+export function YearShareSheet({ year, summary, days, onClose }: { year: number; summary: YearSummary; days: YearDays; onClose: () => void }) {
   const card = useRef<ComponentRef<typeof View>>(null)
   const showSnackbar = useSnackbar()
   const [busy, setBusy] = useState(false)
@@ -51,7 +53,7 @@ export function YearShareSheet({ year, summary, onClose }: { year: number; summa
           <View style={styles.preview}>
             <View style={styles.rounded}>
               <View ref={card} collapsable={false}>
-                <YearCard year={year} summary={summary} />
+                <YearCard year={year} summary={summary} days={days} />
               </View>
             </View>
           </View>
@@ -69,6 +71,8 @@ const MONTH_NAME = new Intl.DateTimeFormat('es-ES', { month: 'long' })
 const INITIALS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 const BAR_HEIGHT = 36
 const COVERS = 4
+/** With fewer, the months say more than an empty grid. */
+const DAYS_WORTH_SHOWING = 30
 const COVER_WIDTH = 56
 
 /** The two most telling things there are to say, besides the figures. */
@@ -84,12 +88,14 @@ function highlights({ author, bestMonth, longestStreak, longest }: YearSummary):
 }
 
 /** Its text does not follow the system size: it is a picture of a fixed size. */
-function YearCard({ year, summary }: { year: number; summary: YearSummary }) {
+function YearCard({ year, summary, days }: { year: number; summary: YearSummary; days: YearDays }) {
   const theme = useTheme()
   const { finished, pages, averageRating, months, bestMonth, favourites } = summary
   const ink = theme.onPrimaryContainer
   const most = Math.max(...months)
-  const facts = highlights(summary)
+  const dayByDay = days.read >= DAYS_WORTH_SHOWING
+  // The days take the room of the facts.
+  const facts = dayByDay ? [] : highlights(summary)
   return (
     <View
       accessible
@@ -128,7 +134,14 @@ function YearCard({ year, summary }: { year: number; summary: YearSummary }) {
         </View>
       </View>
 
-      {most > 0 ? (
+      {dayByDay ? (
+        <View style={styles.block}>
+          <Text variant="labelMedium" color={ink} allowFontScaling={false}>
+            {days.read} días leyendo
+          </Text>
+          <YearDaysGrid days={days} color={ink} height={6} gap={2} />
+        </View>
+      ) : most > 0 ? (
         <View style={styles.months}>
           {months.map((count, month) => (
             <View key={month} style={styles.month}>

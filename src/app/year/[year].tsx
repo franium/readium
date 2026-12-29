@@ -3,8 +3,12 @@ import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { BookRow } from '@/library/BookRow'
-import { useBooks, useReadDays } from '@/library/LibraryProvider'
+import { ChallengeRow } from '@/library/ChallengeRow'
+import { challengeProgress } from '@/library/challenges'
+import { useBooks, useChallengeList, useReadDays } from '@/library/LibraryProvider'
 import { yearSummary, type YearSummary } from '@/library/year'
+import { yearDays } from '@/library/year-days'
+import { DaysLegend, YearDaysGrid } from '@/library/YearDaysGrid'
 import { YearShareSheet } from '@/library/YearShare'
 import { EmptyState } from '@/ui/EmptyState'
 import { Figure } from '@/ui/Figure'
@@ -16,6 +20,7 @@ import { Section } from '@/ui/Section'
 import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
+import { useNow } from '@/ui/useNow'
 
 const NUMBER_FORMAT = new Intl.NumberFormat('es-ES', { useGrouping: true })
 const MONTH_NAME = new Intl.DateTimeFormat('es-ES', { month: 'long' })
@@ -37,6 +42,10 @@ export default function YearScreen() {
   const books = useBooks()
   const [readDays] = useReadDays()
   const summary = useMemo(() => yearSummary(books, readDays, year), [books, readDays, year])
+  const now = useNow()
+  const days = useMemo(() => yearDays(books, readDays, year, now), [books, readDays, year, now])
+  const all = useChallengeList()
+  const challenges = useMemo(() => all.filter((c) => c.year === year).map((challenge) => ({ challenge, progress: challengeProgress(challenge, books) })), [all, books, year])
   const { finished, pages, averageRating, favourites } = summary
   const facts = factsOf(summary)
   const [sharing, setSharing] = useState(false)
@@ -73,6 +82,30 @@ export default function YearScreen() {
           {summary.months.some((count) => count > 0) ? (
             <Section title="Mes a mes">
               <Months summary={summary} />
+            </Section>
+          ) : null}
+
+          {days.read > 0 ? (
+            <Section
+              title="Día a día"
+              trailing={
+                <Text variant="figure" color={theme.primary}>
+                  {plural(days.read, 'día leyendo', 'días leyendo')}
+                </Text>
+              }
+            >
+              <View accessible accessibilityLabel={daysSpoken(days.months)} style={styles.days}>
+                <YearDaysGrid days={days} color={theme.primary} ink={theme.onSurfaceVariant} height={11} gap={2} />
+                {days.shaded ? <DaysLegend color={theme.primary} ink={theme.onSurfaceVariant} /> : null}
+              </View>
+            </Section>
+          ) : null}
+
+          {challenges.length > 0 ? (
+            <Section title="Tus retos">
+              {challenges.map(({ challenge, progress }) => (
+                <ChallengeRow key={challenge.id} challenge={challenge} progress={progress} onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })} />
+              ))}
             </Section>
           ) : null}
 
@@ -119,18 +152,23 @@ export default function YearScreen() {
         </Animated.ScrollView>
       )}
       <PageNavigationBar active="index" />
-      {sharing ? <YearShareSheet year={year} summary={summary} onClose={() => setSharing(false)} /> : null}
+      {sharing ? <YearShareSheet year={year} summary={summary} days={days} onClose={() => setSharing(false)} /> : null}
     </View>
   )
 }
 
+const daysSpoken = (months: readonly (readonly (number | null)[])[]) =>
+  `Días de lectura cada mes: ${months
+    .map((month) => month.filter((level) => level).length)
+    .flatMap((count, month) => (count > 0 ? [`${monthName(month)}, ${count}`] : []))
+    .join('; ')}`
+
 /** Only what there is something to say about. */
-function factsOf({ bestMonth, months, author, longest, daysRead, longestStreak }: YearSummary): { label: string; value: string }[] {
+function factsOf({ bestMonth, months, author, longest, longestStreak }: YearSummary): { label: string; value: string }[] {
   return [
     bestMonth === null ? null : { label: 'Tu mes más lector', value: `${monthName(bestMonth)}, ${plural(months[bestMonth] ?? 0, 'libro', 'libros')}` },
     author && { label: 'A quien más leíste', value: `${author.name}, ${plural(author.books, 'libro', 'libros')}` },
     longest?.pageCount ? { label: 'El más largo', value: `${longest.title}, ${plural(longest.pageCount, 'página', 'páginas')}` } : null,
-    daysRead > 0 ? { label: 'Días de lectura marcados', value: plural(daysRead, 'día', 'días') } : null,
     longestStreak > 1 ? { label: 'Tu mejor racha', value: `${longestStreak} días seguidos` } : null,
   ].filter((fact) => fact !== null)
 }
@@ -174,6 +212,7 @@ const styles = StyleSheet.create({
   months: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   month: { flex: 1, alignItems: 'center', gap: spacing.xs },
   bar: { alignSelf: 'stretch', borderRadius: radius.xs },
+  days: { gap: spacing.md },
   facts: { gap: spacing.md },
   favourites: { gap: spacing.sm, paddingTop: spacing.sm },
   rating: { flexDirection: 'row', alignItems: 'center', gap: 2 },
