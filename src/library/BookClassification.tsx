@@ -15,6 +15,7 @@ import type { Book } from './book'
 import { useBooks, useLibrary } from './LibraryProvider'
 import { positionChoices, respelledSeries, SERIES_NAME_MAX, seriesId } from './series'
 import { TOPIC_LABEL, TOPICS } from './topics'
+import { useCoverTint } from './useCoverTint'
 
 const parsePosition = (text: string): number | null => (text.trim() === '' ? null : Number(text.trim().replace(',', '.')))
 const positionText = (position: number) => String(position).replace('.', ',')
@@ -178,11 +179,13 @@ function PositionPicker({ position, onChange, onWrite }: PositionPickerProps) {
 /** The pills are 40dp tall: with this, a 48dp target. */
 const PILL_SLOP = { top: 4, bottom: 4 }
 
-/** The topics of a book, as quiet pills under its title. Tapping them opens the sheet to choose others. */
+/** The topics of a book, as quiet pills under its title, in the colour of its cover. Tapping them opens the sheet to choose others. */
 export function TopicPills({ book }: { book: Book }) {
   const theme = useTheme()
   const [choosing, setChoosing] = useState(false)
   const labels = (book.topics ?? []).map((topic) => TOPIC_LABEL[topic])
+  const tint = useCoverTint(labels.length > 0 ? book.coverUrl : null)
+  const { background, ink } = (theme.isDark ? tint?.dark : tint?.light) ?? { background: theme.surfaceContainerHigh, ink: theme.onSurfaceVariant }
   return (
     <>
       <PressableScale
@@ -196,8 +199,8 @@ export function TopicPills({ book }: { book: Book }) {
       >
         {labels.length > 0 ? (
           labels.map((label) => (
-            <View key={label} style={[styles.topic, { backgroundColor: theme.surfaceContainerHigh, borderColor: theme.surfaceContainerHigh }]}>
-              <Text variant="labelLarge" color={theme.onSurfaceVariant}>
+            <View key={label} style={[styles.topic, { backgroundColor: background, borderColor: background }]}>
+              <Text variant="labelLarge" color={ink}>
                 {label}
               </Text>
             </View>

@@ -1,9 +1,6 @@
 import { decode } from 'jpeg-js'
 
-/**
- * The widget's colours out of a cover: its strongest hue, at a fixed depth, so that white text
- * always reads on it.
- */
+/** Colours out of a cover: its strongest hue, at fixed depths, so that text always reads on them. */
 
 type Rgb = readonly [number, number, number]
 
@@ -51,11 +48,8 @@ const HUES = 12
 const MIN_CHROMA = 0.05
 const MAX_SATURATION = 0.65
 
-export type Tint = { surface: string; muted: string; track: string; button: string; onButton: string }
-
-/** Null without pixels to look at. */
-export function tintOf(pixels: readonly Rgb[]): Tint | null {
-  if (pixels.length === 0) return null
+/** The hue that weighs the most in some pixels, and how vivid it is: not at all on a grey cover. */
+function strongest(pixels: readonly Rgb[]): { hue: number; saturation: number } {
   const colours = pixels.map(colourOf)
   const grey = colours.reduce((sum, c) => sum + c.chroma, 0) / colours.length < MIN_CHROMA
   // The hue that weighs the most, not the average: red and green would give brown.
@@ -70,11 +64,36 @@ export function tintOf(pixels: readonly Rgb[]): Tint | null {
   // Around the best one, so that reds on both sides of zero do not cancel out.
   const hue = (best + near.reduce((sum, c) => sum + (((c.hue - best + 1.5) % 1) - 0.5) * c.chroma, 0) / total + 1) % 1
   const saturation = grey ? 0 : Math.min(MAX_SATURATION, near.reduce((sum, c) => sum + c.saturation * c.chroma, 0) / total)
+  return { hue, saturation }
+}
+
+/** The widget's: white text on a deep tone. */
+export type Tint = { surface: string; muted: string; track: string; button: string; onButton: string }
+
+/** Null without pixels to look at. */
+export function tintOf(pixels: readonly Rgb[]): Tint | null {
+  if (pixels.length === 0) return null
+  const { hue, saturation } = strongest(pixels)
   return {
     surface: tone(hue, saturation, 0.05),
     muted: tone(hue, saturation * 0.4, 0.62),
     track: tone(hue, saturation, 0.11),
     button: tone(hue, saturation * 0.6, 0.66),
     onButton: tone(hue, saturation, 0.025),
+  }
+}
+
+type Pill = { background: string; ink: string }
+/** For small pills over the page, by day and by night. */
+export type PillTint = { light: Pill; dark: Pill }
+
+/** Quiet tones that do not compete with the title; null when the cover has no colour to give. */
+export function pillTintOf(pixels: readonly Rgb[]): PillTint | null {
+  if (pixels.length === 0) return null
+  const { hue, saturation } = strongest(pixels)
+  if (saturation === 0) return null
+  return {
+    light: { background: tone(hue, saturation, 0.7), ink: tone(hue, saturation, 0.05) },
+    dark: { background: tone(hue, saturation * 0.8, 0.045), ink: tone(hue, saturation * 0.6, 0.62) },
   }
 }

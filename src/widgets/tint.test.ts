@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { jpegPixels, tintOf } from './tint.ts'
+import { jpegPixels, pillTintOf, tintOf } from './tint.ts'
 
 type Rgb = readonly [number, number, number]
 const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as unknown as Rgb
@@ -46,4 +46,22 @@ describe('tintOf', () => {
     assert.equal(new Set(channels(tintOf([[0.5, 0.5, 0.5], [0.9, 0.9, 0.91]])!.surface)).size, 1)
     assert.equal(tintOf([]), null)
   })
+})
+
+describe('pillTintOf', () => {
+  it('reads well by day and by night, and stands out from the page', () => {
+    const steps = [0, 0.25, 0.5, 0.75, 1]
+    for (const r of steps) for (const g of steps) for (const b of steps) {
+      const tint = pillTintOf([[r, g, b]])
+      if (r === g && g === b) {
+        assert.equal(tint, null)
+        continue
+      }
+      assert.ok(tint)
+      for (const { background, ink } of [tint.light, tint.dark]) assert.ok(contrast(ink, background) >= 4.5, [r, g, b].join())
+      assert.ok(contrast(tint.light.background, '#FBF9F4') >= 1.2)
+      assert.ok(contrast(tint.dark.background, '#131411') >= 1.2)
+    }
+  })
+  it('has nothing to give without a cover', () => assert.equal(pillTintOf([]), null))
 })
