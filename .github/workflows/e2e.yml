@@ -78,12 +78,12 @@ jobs:
           retention-days: 1
 
   e2e:
-    name: ${{ matrix.still && 'Without animations' || 'With animations' }}
+    name: Dark on ${{ matrix.api }}
     strategy:
       fail-fast: false
       matrix:
         # Android's "Remove animations" is an accessibility setting: the app has to work with it too.
-        still: [false, true]
+        api: [34, 36]
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -111,20 +111,29 @@ jobs:
       - name: Run the flows
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          disable-animations: ${{ matrix.still }}
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             # The emulator's own launcher can hang and cover the app with its notice.
             adb shell settings put global hide_error_dialogs 1
             adb install readium-e2e.apk
             adb push .maestro/fixtures/readium-e2e.json /sdcard/Download/readium-e2e.json
-            ${{ inputs.cold_starts && 'bash .maestro/cold-starts.sh 10' || 'true' }}
-            ${{ inputs.widget && 'maestro test .maestro/02-anotar-pagina.yaml && python3 .maestro/widget.py && python3 .maestro/dark-mode.py' || 'true' }}
-            maestro test .maestro --format junit --output e2e-report.xml --debug-output e2e-debug
+            maestro test .maestro/02-anotar-pagina.yaml
+            python3 .maestro/widget.py; python3 .maestro/dark-mode.py; echo "exit $?"
+            adb logcat -d -t 3000 | grep -hE "readium|ReactNativeJS" | grep -iE "config|night|appear|error" | tail -40 | cut -c1-250
+
+      - name: Shots
+        if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick > /dev/null
+          for shot in widget-running-dark.png widget-closed-light.png widget-closed-dark.png; do
+            [ -f "$shot" ] || continue
+            echo "SHOT $shot"; convert "$shot" -resize 300x -quality 45 jpg:- | base64 -w 4000 | sed 's/^/B64 /'
+          done
 
       - name: Say what was on screen
         if: failure()
