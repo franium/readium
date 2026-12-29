@@ -39,6 +39,8 @@
 
 **Mantener la racha.** Un recordatorio diario si lo quieres, tu racha de lectura, mensajes de ánimo y un objetivo anual, en Inicio y en un widget para la pantalla de inicio.
 
+**Ponerte retos.** Terminar una serie, rescatar libros que llevan más de un año esperando o conocer autores nuevos: Readium te propone los que encajan con tu biblioteca y lleva la cuenta solo.
+
 **Seguir tus series.** Se reconocen solas y con su nombre en español. Readium te propone el siguiente tomo, te enseña los que te faltan y te avisa cuando sale uno nuevo.
 
 **Decidir qué leer.** ¿No sabes por cuál seguir? Readium te propone uno de tus pendientes según el tema, la longitud o el formato que te apetezca.

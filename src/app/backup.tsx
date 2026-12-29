@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { formatDateTime } from '@/library/book'
-import { useBackupTimes, useCollections, useLibrary, useSettings } from '@/library/LibraryProvider'
+import { useBackupTimes, useChallenges, useCollections, useLibrary, useSettings } from '@/library/LibraryProvider'
 import { backupFileName, parseBackup, personalData, restoreKept, serializeBackup } from '@/transfer/backup'
 import { books } from '@/transfer/books-count'
 import { createDriveClient, DRIVE_VERSIONS, DriveError, type RemoteBackup } from '@/transfer/drive'
@@ -25,6 +25,7 @@ export default function BackupScreen() {
   const library = useLibrary()
   const settings = useSettings()
   const collections = useCollections()
+  const challenges = useChallenges()
   const backupTimes = useBackupTimes()
   /** The time of the copy just shared, until the reader says whether it was saved. */
   const [shared, setShared] = useState<number | null>(null)
@@ -51,12 +52,14 @@ export default function BackupScreen() {
     const { added, updated } = library.merge(backup.books, { complete: backup.complete })
     const goals = settings.restoreGoals(backup.goals)
     const collected = collections.merge(backup.collections ?? [])
+    const dared = challenges.merge(backup.challenges ?? [])
     const profile = settings.restoreProfile(backup.profile ?? {})
     const days = settings.restoreReadDays(backup.readDays ?? [])
     restoreKept(settings, backup.kept ?? {})
     return [
       `Copia restaurada: ${books(added, 'nuevo')} y ${books(updated, 'actualizado')}.`,
       goals > 0 ? `${goals === 1 ? 'Se recuperó 1 meta anual' : `Se recuperaron ${goals} metas anuales`}.` : null,
+      dared > 0 ? `${dared === 1 ? 'Se recuperó 1 reto' : `Se recuperaron ${dared} retos`}.` : null,
       collected > 0 ? `${collected === 1 ? 'Se recuperó 1 colección' : `Se recuperaron ${collected} colecciones`}.` : null,
       days > 0 ? `${days === 1 ? 'Se recuperó 1 día de lectura' : `Se recuperaron ${days} días de lectura`}.` : null,
       profile ? 'Tu perfil ha vuelto.' : null,

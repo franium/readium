@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Appearance as SystemAppearance } from 'react-native'
 import type { Book } from './book'
+import { createChallenges, type Challenge, type Challenges } from './challenges'
 import { createCollections, type Collection, type Collections } from './collections'
 import { createLibraryStore, type LibraryStore } from './library-store'
 import { BACKUP_SNOOZE_KEY, createSettingsStore, LAST_BACKUP_KEY, type LibraryView, type Appearance, type SettingsStore } from './settings-store'
@@ -11,6 +12,7 @@ type LibraryContextValue = {
   store: LibraryStore
   settings: SettingsStore
   collections: Collections
+  challenges: Challenges
   health: StorageHealth
   ready: boolean
 }
@@ -26,7 +28,7 @@ function inMemoryStores(): LibraryContextValue {
     remove: async () => {},
   })
   const settings = createSettingsStore({ loadAll: async () => ({}), set: async () => {}, remove: async () => {} })
-  return { store, settings, collections: createCollections(settings), health, ready: true }
+  return { store, settings, collections: createCollections(settings), challenges: createChallenges(settings), health, ready: true }
 }
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
@@ -42,7 +44,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         await Promise.all([store.load(), settings.load()])
         // Before the first frame, so a chosen theme never flashes the system one.
         if (settings.appearance() !== 'auto') SystemAppearance.setColorScheme(settings.appearance())
-        if (!cancelled) setState({ store, settings, collections: createCollections(settings), health, ready: true })
+        if (!cancelled) setState({ store, settings, collections: createCollections(settings), challenges: createChallenges(settings), health, ready: true })
       })
       .catch((error: unknown) => {
         console.warn('[library] failed to open database', error)
@@ -166,6 +168,16 @@ export function useCollections(): Collections {
 export function useCollectionList(): readonly Collection[] {
   const { settings, collections } = useStores()
   return useSyncExternalStore(settings.subscribe, collections.all)
+}
+
+/** The store of challenges; pair it with `useChallengeList` to follow its changes. */
+export function useChallenges(): Challenges {
+  return useStores().challenges
+}
+
+export function useChallengeList(): readonly Challenge[] {
+  const { settings, challenges } = useStores()
+  return useSyncExternalStore(settings.subscribe, challenges.all)
 }
 
 /** Last backup export and reminder snooze, with setters. */

@@ -9,8 +9,9 @@ import { Text } from '@/ui/Text'
 import { radius, spacing, useTheme } from '@/ui/theme'
 import { largeCoverUrl, type Book } from './book'
 import { CelebrationStage } from './CelebrationStage'
+import { challengeNews } from './challenges'
 import { finishLine } from './finish'
-import { useBooks, useLibrary, useSettings } from './LibraryProvider'
+import { useBooks, useChallengeList, useLibrary, useSettings } from './LibraryProvider'
 import { dayKey } from './month'
 import { activeSession, FORGOTTEN_MINUTES, minutesOf, SESSION_KEY } from './session'
 
@@ -64,7 +65,7 @@ export function FinishProvider({ children }: { children: ReactNode }) {
       {children}
       {before ? (
         <Celebration
-          id={before.id}
+          before={before}
           onClose={() => setBefore(null)}
           onUndo={() => {
             library.restore(before)
@@ -79,13 +80,16 @@ export function FinishProvider({ children }: { children: ReactNode }) {
   )
 }
 
-function Celebration({ id, onClose, onUndo }: { id: string; onClose: () => void; onUndo: () => void }) {
+function Celebration({ before, onClose, onUndo }: { before: Book; onClose: () => void; onUndo: () => void }) {
   const theme = useTheme()
   const library = useLibrary()
   const books = useBooks()
+  const challenges = useChallengeList()
+  const { id } = before
   const book = books.find((b) => b.id === id)
   if (!book) return null
   const ink = theme.onTertiaryContainer
+  const news = challengeNews(challenges, books.map((b) => (b.id === id ? before : b)), books)
   return (
     <DialogFrame color={theme.tertiaryContainer} onDismiss={onClose}>
       {(leave) => (
@@ -101,6 +105,11 @@ function Celebration({ id, onClose, onUndo }: { id: string; onClose: () => void;
           <Text variant="bodyLarge" color={ink} style={styles.center}>
             {finishLine(book, books)}
           </Text>
+          {news ? (
+            <Text variant="titleMedium" color={ink} style={styles.center}>
+              {news}
+            </Text>
+          ) : null}
           <View style={styles.rating}>
             <Text variant="labelLarge" color={ink}>
               ¿Qué te pareció?

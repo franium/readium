@@ -35,6 +35,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Series and topics, found on their own in Open Library, named in Spanish when Wikidata knows how, and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
 - Books left unfinished (Dejados), with the page reached.
 - The volumes still missing from a series, on its page, from Hardcover when it is connected, else from Open Library.
+- Challenges for the year, three at most (finish a series, books that waited over a year, new authors, a topic, long books): proposed from the library and counted on their own from the books finished. In December they can be set for the next year. Unmet ones leave with their year, without a reproach. No points, levels or badges.
 - Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks. A dialog celebrates those from 7 on, a longest streak, a day of twice the usual pages and a record of pages: once a day at most, only for what is read today, and off from Perfil.
 - Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - "¿Qué leo ahora?": one waiting book at a time, by lot, by topic, length or format; only those at home, and never skipping a volume. It opens from Por leer, and from Inicio while no book is being read.
@@ -47,7 +48,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Every quote together, searchable, from Perfil.
 - When the book in hand will be finished, at the pace of the last two weeks.
 - Home screen widget: the book in hand, its page, the streak while it holds and the week, as on Inicio. A tap marks a day as read, or takes the mark back, without opening Readium; another button notes the page. Its colours can come from the cover (Perfil, off by default).
-- Summary of a year, from Inicio and the history, which can be shared as a picture.
+- Summary of a year, from Inicio and the history, with every day of it shaded by how much was read; it can be shared as a picture.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
 - Tabs: Inicio, Buscar (new books, online), Biblioteca, Grupos (series and collections). Perfil (all-time reading, yearly goal, reading history and every setting) opens from the reader's picture on Inicio. The "+" on Biblioteca opens Buscar ready to type.

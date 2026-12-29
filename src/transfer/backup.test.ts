@@ -275,11 +275,16 @@ describe('everything the reader owns', () => {
       assert.throws(() => parseBackup(text), BackupError, JSON.stringify(broken))
     }
   })
-  it('keeps goals, collections, profile, days read and the choices made by hand', () => {
+  it('leaves out a challenge it does not know instead of losing the copy', () => {
+    const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [], challenges: [{ id: 'x', kind: 'walk', year: 2030, createdAt: 1, updatedAt: 1 }] })
+    assert.deepEqual(parseBackup(text).challenges, [])
+  })
+  it('keeps goals, challenges, collections, profile, days read and the choices made by hand', () => {
     const personal = {
       collections: [{ id: 'c1', name: 'Releer', bookIds: ['v1'], createdAt: 1, updatedAt: 2 }],
       profile: { name: 'Fran', photo: 'AAAA' },
       readDays: ['2026-12-17'],
+      challenges: [{ id: 'r1', kind: 'topic' as const, topic: 'poetry' as const, target: 3, year: 2027, createdAt: 1, updatedAt: 2 }],
       kept: { seriesNames: ['OL1L'], covers: ['v1'] },
     }
     const backup = parseBackup(serializeBackup([full], NOW, { 2026: 30 }, personal))
