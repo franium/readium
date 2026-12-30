@@ -121,6 +121,7 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="what-next" />
         <Stack.Screen name="habits" />
         <Stack.Screen name="masterpieces" />
+        <Stack.Screen name="wish-list" />
         <Stack.Screen name="session" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="scan" options={{ animation: 'slide_from_bottom' }} />
       </Stack>

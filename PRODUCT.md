@@ -43,6 +43,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Reading sessions timed by hand, on a full-screen clock with a pause, with the app closed too, where a silent notification leads back to it: the pages an hour of a book and the time left. Past three hours the clock was most likely forgotten, and the minutes are asked. Each book lists its sessions, to correct or delete them, and the statistics add them up.
 - Quotes of each book, with their page, apart from the private review; each can be shared as a picture or as text.
 - The next book to read, chosen on its page; else the oldest waiting.
+- Wish list: the books of Por leer without a copy yet, on a page of their own from Perfil, to share as a picture or as text with ISBNs.
 - Each copy's format (paper, ebook, audiobook). No loans: tried and taken out (user decision, 2026-12-30).
 - Statistics over the years: books and pages a year, topics, authors, formats, pace.
 - The library search also looks in notes, quotes and series, and says where it found the book.

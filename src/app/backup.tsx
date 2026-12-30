@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { formatDateTime } from '@/library/book'
@@ -20,8 +21,9 @@ const JSON_TYPES = ['application/json', 'text/plain', 'application/octet-stream'
 
 const FOUND_COPY = 'Este Google Drive ya tiene una copia de Readium. Elige abajo qué hacer con ella.'
 
-/** Keeps the library safe: the automatic copy in Google Drive, and copies in a file. */
+/** Keeps the library safe: the automatic copy in Google Drive, and copies in a file. Also the way to a Goodreads export. */
 export default function BackupScreen() {
+  const router = useRouter()
   const library = useLibrary()
   const settings = useSettings()
   const collections = useCollections()
@@ -166,6 +168,10 @@ export default function BackupScreen() {
           <Button label="Exportar" variant="tonal" icon="save" onPress={exportBackup} style={cardStyles.button} />
           <Button label="Restaurar" variant="outlined" icon="import_export" onPress={restoreBackup} style={cardStyles.button} />
         </View>
+      </Section>
+
+      <Section title="¿Vienes de Goodreads?" body="Trae tus estantes, puntuaciones y fechas de lectura." busy={false}>
+        <Button label="Importar de Goodreads" variant="text" onPress={() => router.push('/goodreads-import')} style={cardStyles.alignStart} />
       </Section>
 
       {replacing ? (

@@ -7,7 +7,6 @@ import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native
 import { Avatar } from '@/library/Avatar'
 import { formatDateTime, librarySince, readerStats, type Book } from '@/library/book'
 import { wishList } from '@/library/wish-list'
-import { WishListShareSheet } from '@/library/WishListShare'
 import { bookCount } from '@/library/group'
 import { masterpieces } from '@/library/masterpieces'
 import { readingWeek } from '@/library/month'
@@ -57,7 +56,6 @@ export default function ProfileScreen() {
   const [appearance, setAppearance] = useAppearance()
   const [searchRatings, setSearchRatings] = useSearchRatings()
   const [choosingTheme, setChoosingTheme] = useState(false)
-  const [sharingWishes, setSharingWishes] = useState(false)
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.surface }]}>
@@ -96,12 +94,11 @@ export default function ProfileScreen() {
           {wished > 0 ? (
             <SettingRow
               icon="redeem"
-              label="Compartir lista de deseos"
-              detail={wished === 1 ? '1 libro, para quien te pregunte qué regalarte' : `${wished} libros, para quien te pregunte qué regalarte`}
-              onPress={() => setSharingWishes(true)}
+              label="Lista de deseos"
+              detail={wished === 1 ? '1 libro que quieres conseguir' : `${wished} libros que quieres conseguir`}
+              onPress={() => router.push('/wish-list')}
             />
           ) : null}
-          {sharingWishes ? <WishListShareSheet books={books} onClose={() => setSharingWishes(false)} /> : null}
           <SettingRow
             icon="edit_note"
             label="Citas"
@@ -166,12 +163,6 @@ export default function ProfileScreen() {
             }
             tone={!drive.account || drive.lastError !== null || drive.foundAt !== null ? 'warning' : undefined}
             onPress={() => router.push('/backup')}
-          />
-          <SettingRow
-            icon="import_export"
-            label="Importar de Goodreads"
-            detail="Estantes, puntuaciones y fechas"
-            onPress={() => router.push('/goodreads-import')}
           />
           <SettingRow icon="shield" label="Privacidad" detail="Qué guarda Readium y dónde" onPress={() => openPage(PRIVACY_POLICY)} />
           <SettingRow
