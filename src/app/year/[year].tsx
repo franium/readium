@@ -3,9 +3,7 @@ import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { BookRow } from '@/library/BookRow'
-import { ChallengeRow } from '@/library/ChallengeRow'
-import { challengeProgress } from '@/library/challenges'
-import { useBooks, useChallengeList, useReadDays } from '@/library/LibraryProvider'
+import { useBooks, useReadDays } from '@/library/LibraryProvider'
 import { yearSummary, type YearSummary } from '@/library/year'
 import { yearDays } from '@/library/year-days'
 import { YearDaysSection } from '@/library/YearDaysGrid'
@@ -44,8 +42,6 @@ export default function YearScreen() {
   const summary = useMemo(() => yearSummary(books, readDays, year), [books, readDays, year])
   const now = useNow()
   const days = useMemo(() => yearDays(books, readDays, year, now), [books, readDays, year, now])
-  const all = useChallengeList()
-  const challenges = useMemo(() => all.filter((c) => c.year === year).map((challenge) => ({ challenge, progress: challengeProgress(challenge, books) })), [all, books, year])
   const { finished, pages, averageRating, favourites } = summary
   const facts = factsOf(summary)
   const [sharing, setSharing] = useState(false)
@@ -86,14 +82,6 @@ export default function YearScreen() {
           ) : null}
 
           <YearDaysSection days={days} title="Día a día" />
-
-          {challenges.length > 0 ? (
-            <Section title="Tus retos">
-              {challenges.map(({ challenge, progress }) => (
-                <ChallengeRow key={challenge.id} challenge={challenge} progress={progress} onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })} />
-              ))}
-            </Section>
-          ) : null}
 
           {facts.length > 0 ? (
             <Section title="Para recordar">

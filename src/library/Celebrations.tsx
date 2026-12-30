@@ -44,7 +44,7 @@ export function Celebrations() {
       }
       waiting = null
       if (!settings.cheers() || settings.cheeredOn() === day) return
-      const [first, ...rest] = cheersFor(library.getSnapshot(), settings.readDays(), now)
+      const [first, ...rest] = cheersFor(library.getSnapshot(), settings.readDays(), now, settings.habits().streak ?? null)
       if (!first) return
       settings.setCheeredOn(day)
       haptic.confirm()
@@ -78,7 +78,7 @@ export function Celebrations() {
 /** Terracotta for the streak, as everywhere; green for the pages. */
 function CheerDialog({ cheer, words, onClose }: Shown & { onClose: () => void }) {
   const theme = useTheme()
-  const streak = cheer.kind === 'milestone' || cheer.kind === 'streak-record'
+  const streak = cheer.kind === 'milestone' || cheer.kind === 'streak-record' || cheer.kind === 'streak-goal'
   const [paper, ink, shape, onShape] = streak
     ? [theme.tertiaryContainer, theme.onTertiaryContainer, theme.accent, theme.tertiaryContainer]
     : [theme.primaryContainer, theme.onPrimaryContainer, theme.primary, theme.onPrimary]

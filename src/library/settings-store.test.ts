@@ -208,3 +208,16 @@ describe('days read', () => {
     assert.deepEqual(store.readDays(), ['2026-12-15', '2026-12-17'])
   })
 })
+
+describe('daily goals', () => {
+  it('keeps each on its own, and a backup only brings the ones not set', () => {
+    const store = createSettingsStore(fakePort())
+    assert.deepEqual(store.habits(), {})
+    store.setHabit('pages', 20)
+    assert.equal(store.restoreHabits({ pages: 50, streak: 30 }), 1)
+    assert.deepEqual(store.habits(), { streak: 30, pages: 20 })
+    store.setHabit('pages', null)
+    assert.deepEqual(store.habits(), { streak: 30 })
+    assert.throws(() => store.setHabit('streak', 1), RangeError)
+  })
+})

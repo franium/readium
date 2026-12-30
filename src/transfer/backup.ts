@@ -1,7 +1,7 @@
 import { FORMATS, isValidGoal, isValidRating, SHELVES, type Book, type BookFormat, type Loan, type PageNote, type PastRead, type Quote, type ReadingSession, type Shelf } from '../library/book.ts'
 import { parseCards } from '../library/cards.ts'
-import { createChallenges, isChallenge, type Challenge } from '../library/challenges.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
+import { HABITS, isHabitGoal, type Habits } from '../library/habits.ts'
 import { keepCover, keptCovers } from '../library/sharper-cover.ts'
 import { isSeries } from '../library/series.ts'
 import type { Profile, SettingsStore } from '../library/settings-store.ts'
@@ -11,7 +11,7 @@ import { keepSeriesName, keptSeriesNames } from './translate-series.ts'
 const FORMAT = 'readium-backup'
 /**
  * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
- * series, topics, daily pages, timed sittings, quotes, cards, challenges, format, loans, the next book, the wish list and audiobook time came later as optional fields, so the app versions that do not know them still
+ * series, topics, daily pages, timed sittings, quotes, cards, daily goals, format, loans, the next book, the wish list and audiobook time came later as optional fields, so the app versions that do not know them still
  * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
@@ -28,7 +28,7 @@ export type Goals = Record<string, number>
 /** The choices that stop Readium from changing something on its own: series named and covers chosen by hand. */
 export type Kept = { seriesNames?: string[]; covers?: string[] }
 
-export type Personal = { collections?: Collection[]; profile?: Profile; readDays?: string[]; challenges?: Challenge[]; kept?: Kept }
+export type Personal = { collections?: Collection[]; profile?: Profile; readDays?: string[]; habits?: Habits; kept?: Kept }
 
 export type Backup = {
   books: Book[]
@@ -45,14 +45,14 @@ export function personalData(settings: SettingsStore): Personal {
   const collections = createCollections(settings).all()
   const profile = settings.profile()
   const readDays = settings.readDays()
-  const challenges = createChallenges(settings).all()
+  const habits = settings.habits()
   const seriesNames = keptSeriesNames(settings)
   const covers = keptCovers(settings)
   return {
     ...(collections.length > 0 && { collections: [...collections] }),
     ...(Object.keys(profile).length > 0 && { profile }),
     ...(readDays.length > 0 && { readDays }),
-    ...(challenges.length > 0 && { challenges: [...challenges] }),
+    ...(Object.keys(habits).length > 0 && { habits }),
     ...((seriesNames.length > 0 || covers.length > 0) && {
       kept: { ...(seriesNames.length > 0 && { seriesNames }), ...(covers.length > 0 && { covers }) },
     }),
@@ -272,10 +272,16 @@ function toReadDays(raw: unknown): string[] {
   return raw as string[]
 }
 
-/** One of a kind this version does not know is left behind: it is not worth losing the copy for. */
-function toChallenges(raw: unknown): Challenge[] {
-  if (!Array.isArray(raw)) throw new BackupError('The challenges are invalid')
-  return raw.filter(isChallenge)
+function toHabits(raw: unknown): Habits {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new BackupError('The daily goals are invalid')
+  const habits: Habits = {}
+  for (const habit of HABITS) {
+    const goal = (raw as Json)[habit]
+    if (goal === undefined) continue
+    if (!isHabitGoal(habit, goal)) throw new BackupError(`Invalid daily goal: ${habit}`)
+    habits[habit] = goal
+  }
+  return habits
 }
 
 /** Parses a backup file. Anything invalid rejects the whole file, so nothing partial is restored. */
@@ -289,7 +295,7 @@ export function parseBackup(text: string): Backup {
   if (typeof doc !== 'object' || doc === null || (doc as Json).format !== FORMAT) {
     throw new BackupError('The file is not a Readium backup')
   }
-  const { version, complete, books, goals, collections, profile, readDays, challenges, kept } = doc as Json
+  const { version, complete, books, goals, collections, profile, readDays, habits, kept } = doc as Json
   if (!SUPPORTED.includes(version as number)) throw new BackupError(`Unsupported backup version ${String(version)}`)
   if (!Array.isArray(books)) throw new BackupError('The backup has no book list')
   return {
@@ -299,7 +305,7 @@ export function parseBackup(text: string): Backup {
     ...(collections !== undefined && { collections: toCollections(collections) }),
     ...(profile !== undefined && { profile: toProfile(profile) }),
     ...(readDays !== undefined && { readDays: toReadDays(readDays) }),
-    ...(challenges !== undefined && { challenges: toChallenges(challenges) }),
+    ...(habits !== undefined && { habits: toHabits(habits) }),
     ...(kept !== undefined && { kept: toKept(kept) }),
   }
 }

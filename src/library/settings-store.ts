@@ -1,4 +1,5 @@
 import { isValidGoal } from './book.ts'
+import { HABITS, isHabitGoal, type Habit, type Habits } from './habits.ts'
 
 /** Persistence port for small key/value settings. */
 export type SettingsPort = {
@@ -23,6 +24,8 @@ export type LibraryView = 'grid' | 'list'
 
 /** A day the reader said they read on, by its local date ("2026-12-17"). */
 const DAY_READ_PREFIX = 'day-read:'
+
+const HABIT_PREFIX = 'habit:'
 
 const APPEARANCE_KEY = 'appearance'
 const LIBRARY_VIEW_KEY = 'library:view'
@@ -85,6 +88,21 @@ export function createSettingsStore(
       .filter((key) => key.startsWith(DAY_READ_PREFIX))
       .map((key) => key.slice(DAY_READ_PREFIX.length))
       .sort()
+
+  function habits(): Habits {
+    const set: Habits = {}
+    for (const habit of HABITS) {
+      const goal = Number(values.get(HABIT_PREFIX + habit))
+      if (isHabitGoal(habit, goal)) set[habit] = goal
+    }
+    return set
+  }
+
+  function setHabit(habit: Habit, goal: number | null) {
+    if (goal === null) return clear(HABIT_PREFIX + habit)
+    if (!isHabitGoal(habit, goal)) throw new RangeError(`Invalid goal ${goal}`)
+    setText(HABIT_PREFIX + habit, String(goal))
+  }
 
   /** A blank name forgets it. */
   function setReaderName(name: string) {
@@ -190,6 +208,16 @@ export function createSettingsStore(
       if (useName && name) setReaderName(name)
       if (usePhoto && photo) setReaderPhoto(photo)
       return useName || usePhoto
+    },
+    /** The goals of every day that are set. */
+    habits,
+    setHabit,
+    /** Takes from a backup only the ones not set here. Returns how many. */
+    restoreHabits(goals: Habits): number {
+      const known = habits()
+      const added = HABITS.filter((habit) => known[habit] === undefined && goals[habit] !== undefined)
+      for (const habit of added) setHabit(habit, goals[habit] ?? null)
+      return added.length
     },
     /** The days marked as read, oldest first. */
     readDays: (): string[] => daysRead(),

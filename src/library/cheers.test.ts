@@ -60,6 +60,11 @@ describe('cheersFor', () => {
     assert.deepEqual(cheersFor([], [...run(9), ...past], NOW), [{ kind: 'streak-record', count: 9, before: 8 }])
     assert.deepEqual([kinds([], [...run(8), ...past]), kinds([], [...run(10), ...past]), kinds([], [...run(5), ...run(4, 40)])], [[], [], []])
   })
+  it('celebrates the streak set as a goal on the day it is met, instead of its round number', () => {
+    const of = (days: number, goal: number) => cheersFor([], run(days), NOW, goal).map((cheer) => cheer.kind)
+    assert.deepEqual([of(10, 10), of(11, 10), of(30, 30), of(30, 40)], [['streak-goal'], [], ['streak-goal'], ['milestone']])
+    assert.ok(cheerWords([{ kind: 'streak-goal', count: 10 }], NOW).body.includes('10'))
+  })
   it('puts the rarest first', () => {
     assert.deepEqual(kinds([reading(20, 20, 20, 20, 20, 40)], run(7)), ['milestone', 'big-day'])
     assert.deepEqual(kinds([reading(20, 20, 20, 20, 20, 20, 20, 60)], run(7)), ['page-record', 'milestone'])

@@ -8,6 +8,8 @@ export type Cheer =
   | { kind: 'big-day'; count: number; usual: number }
   /** More pages than on any day before. */
   | { kind: 'page-record'; count: number; before: number }
+  /** The days in a row the reader set out to read. */
+  | { kind: 'streak-goal'; count: number }
   /** A round number of days in a row. */
   | { kind: 'milestone'; count: number }
   /** More days in a row than ever. */
@@ -74,10 +76,14 @@ function streaks(readDays: readonly string[], now: number): { current: number; l
 }
 
 /** All that today is worth celebrating for, the rarest first. */
-export function cheersFor(books: readonly Book[], readDays: readonly string[], now: number): Cheer[] {
+export function cheersFor(books: readonly Book[], readDays: readonly string[], now: number, streakGoal: number | null = null): Cheer[] {
   const cheers: Cheer[] = []
   const { current, longest } = streaks(readDays, now)
-  if (current >= 100 && isMilestone(current)) cheers.push({ kind: 'milestone', count: current })
+  const goalMet = streakGoal !== null && current === streakGoal
+  if (goalMet) cheers.push({ kind: 'streak-goal', count: current })
+  // The goal has said the number already.
+  const milestone = isMilestone(current) && !goalMet
+  if (current >= 100 && milestone) cheers.push({ kind: 'milestone', count: current })
 
   const today = dayKey(now)
   const days = pagesByDay(books)
@@ -93,7 +99,7 @@ export function cheersFor(books: readonly Book[], readDays: readonly string[], n
 
   // Only the day it is beaten: from then on each one would be a record.
   if (longest >= STREAK_MIN && current === longest + 1) cheers.push({ kind: 'streak-record', count: current, before: longest })
-  if (current < 100 && isMilestone(current)) cheers.push({ kind: 'milestone', count: current })
+  if (current < 100 && milestone) cheers.push({ kind: 'milestone', count: current })
   const bigDay = cheers.findIndex(({ kind }) => kind === 'big-day')
   return bigDay < 0 ? cheers : [...cheers.filter((_, i) => i !== bigDay), ...cheers.slice(bigDay, bigDay + 1)]
 }
@@ -120,6 +126,11 @@ const STREAK_RECORD: ((days: number, before: number) => Words)[] = [
   (n, b) => ['Aquí no habías estado nunca', `${n} días seguidos, uno más que los ${b} de tu marca. Las vistas son buenas.`],
   (n, b) => ['Has dejado atrás a tu mejor versión', `Se plantó en ${b} días. Hoy tú sumas ${n}.`],
 ]
+const STREAK_GOAL: ((days: number) => Words)[] = [
+  (n) => ['Lo dijiste y lo has hecho', `Querías ${n} días seguidos y aquí están, uno detrás de otro.`],
+  (n) => ['Meta tachada de la lista', `${n} días seguidos, tal y como te propusiste. ¿Subimos el listón?`],
+  (n) => ['Promesa cumplida', `Te prometiste ${n} días de lectura y no te has fallado ni uno.`],
+]
 const MILESTONE: Record<number, Words> = {
   7: ['Siete de siete', 'El lunes lo intentó, pero tampoco pudo contigo.'],
   14: ['Quince días menos uno', 'Dos semanas sin faltar. Tu libro ya te guarda el sitio.'],
@@ -134,6 +145,7 @@ const MILESTONE: Record<number, Words> = {
 const ALSO: Record<Cheer['kind'], (count: number) => string> = {
   'big-day': (n) => `Y encima, ${n} páginas en un solo día.`,
   'page-record': (n) => `Y encima, tu récord de páginas: ${n}.`,
+  'streak-goal': () => 'Y es la meta que te habías puesto.',
   milestone: (n) => `Y ya son ${n} días seguidos.`,
   'streak-record': () => 'Y es la racha más larga que has tenido.',
 }
@@ -150,6 +162,8 @@ export function cheerWords([main, next]: readonly [Cheer, ...Cheer[]], now: numb
         ? pick(PAGE_RECORD, main.before)
         : main.kind === 'streak-record'
           ? pick(STREAK_RECORD, main.before)
-          : (MILESTONE[main.count] ?? [`${main.count} días`, 'A estas alturas, son los libros los que te llevan la cuenta a ti.'])
+          : main.kind === 'streak-goal'
+            ? pick(STREAK_GOAL, 0)
+            : (MILESTONE[main.count] ?? [`${main.count} días`, 'A estas alturas, son los libros los que te llevan la cuenta a ti.'])
   return { title, body, also: next ? ALSO[next.kind](next.count) : null }
 }

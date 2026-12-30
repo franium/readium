@@ -5,11 +5,10 @@ import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, t
 import { Avatar } from '@/library/Avatar'
 import { authorsLine, goalStatus, homeGreeting, homeSummary, largeCoverUrl, type Book, type Shelf } from '@/library/book'
 import { GridItem, useGridColumns } from '@/library/BookGrid'
-import { ChallengeRow } from '@/library/ChallengeRow'
-import { challengeProgress, yearsWithRoom } from '@/library/challenges'
 import { useFinishBook } from '@/library/FinishCelebration'
 import { GoalDialog } from '@/library/GoalDialog'
-import { useBackupTimes, useBooks, useChallengeList, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
+import { HabitGoals } from '@/library/HabitGoals'
+import { useBackupTimes, useBooks, useGoal, useLibrary, useReadDays } from '@/library/LibraryProvider'
 import { NextInSeries } from '@/library/NextInSeries'
 import { SagaNewsCard } from '@/library/SagaNews'
 import { dayKey, monthFigures, monthSummary, readingWeek, streakCheer, type MonthSummary } from '@/library/month'
@@ -142,8 +141,6 @@ export default function HomeScreen() {
             undated={summary.undatedRead}
           />
         </Appear>
-
-        <ChallengesCard books={books} year={year} now={now} />
 
         {summary.lastRead.length > 0 ? <LastRead books={summary.lastRead} /> : null}
 
@@ -412,6 +409,7 @@ function MonthCard({ summary, active, now }: { summary: MonthSummary; /** Books 
           </Text>
         </Appear>
       ) : null}
+      <HabitGoals streak={streak} now={now} onlySet />
       <View style={[styles.figures, { borderTopColor: theme.outlineVariant }]}>
         <Text variant="figure" style={styles.flex}>
           {figures.books}
@@ -430,37 +428,6 @@ const PACE_TEXT: Record<'done' | 'ahead' | 'on-track' | 'behind', (by: number) =
   ahead: (by) => `Vas ${plural(by, 'libro', 'libros')} por delante del ritmo`,
   'on-track': () => 'Vas al ritmo justo',
   behind: (by) => `Te ${by === 1 ? 'falta' : 'faltan'} ${plural(by, 'libro', 'libros')} para ir al ritmo`,
-}
-
-/** This year's challenges, and those prepared for the next. A year that ends takes its own with it, met or not. */
-function ChallengesCard({ books, year, now }: { books: readonly Book[]; year: number; now: number }) {
-  const router = useRouter()
-  const theme = useTheme()
-  const all = useChallengeList()
-  const challenges = useMemo(
-    () => all.filter((challenge) => challenge.year >= year).map((challenge) => ({ challenge, progress: challengeProgress(challenge, books) })),
-    [all, books, year],
-  )
-  if (challenges.length === 0) return null
-  return (
-    <View style={[styles.year, { backgroundColor: theme.surfaceContainerLow }]}>
-      <View style={styles.yearHeader}>
-        <Text variant="titleLarge" accessibilityRole="header" style={styles.flex}>
-          Tus retos
-        </Text>
-        {yearsWithRoom(all, now).length > 0 ? <IconButton icon="add" variant="tonal" accessibilityLabel="Ponerme otro reto" onPress={() => router.push('/new-challenge')} /> : null}
-      </View>
-      {challenges.map(({ challenge, progress }) => (
-        <ChallengeRow
-          key={challenge.id}
-          challenge={challenge}
-          progress={progress}
-          upcoming={challenge.year > year}
-          onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })}
-        />
-      ))}
-    </View>
-  )
 }
 
 function YearCard({
@@ -482,7 +449,6 @@ function YearCard({
   const router = useRouter()
   const theme = useTheme()
   const [goal] = useGoal(year)
-  const dared = useChallengeList().some((challenge) => challenge.year >= year)
   const [editing, setEditing] = useState(false)
   const status = goal === null ? null : goalStatus(goal, read, now)
   const strong = (text: string) => (
@@ -574,10 +540,6 @@ function YearCard({
           style={[styles.alignStart, styles.textAction]}
         />
       ) : null}
-      {/* Once there is one, they have a card of their own. */}
-      {dared ? null : (
-        <Button label="Ponerme un reto" variant="text" trailingIcon="arrow_forward" onPress={() => router.push('/new-challenge')} style={[styles.alignStart, styles.textAction]} />
-      )}
       <View style={styles.yearLinks}>
         <Button label="Historial" variant="tonal" size="small" icon="history" onPress={() => router.push('/history')} style={styles.yearLink} />
         <Button label="Estadísticas" variant="tonal" size="small" icon="bar_chart" onPress={() => router.push('/stats')} style={styles.yearLink} />
