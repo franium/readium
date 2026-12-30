@@ -1,5 +1,6 @@
 import { normalizeKey, type Book, type BookInfo } from '../library/book.ts'
 import { bareTitle, type CatalogFacts, type Series } from '../library/series.ts'
+import { numberSeries, ownPlace, type CatalogueVolume, type Numbering, type OwnedVolume } from '../library/series-numbering.ts'
 import { topicsFromSubjects } from '../library/topics.ts'
 import { toIsbn13 } from './isbn.ts'
 
@@ -7,7 +8,7 @@ import { toIsbn13 } from './isbn.ts'
 export type GetJson = (url: string) => Promise<unknown>
 
 const HOST = 'https://openlibrary.org'
-const FIELDS = 'key,title,author_name,subject,series_key,series_name,series_position,editions,editions.title'
+const FIELDS = 'key,title,author_name,subject,series_key,series_name,series_position,first_publish_year,number_of_pages_median,editions,editions.title'
 
 type Doc = {
   key?: string
@@ -17,6 +18,8 @@ type Doc = {
   series_key?: string[]
   series_name?: string[]
   series_position?: string[]
+  first_publish_year?: number
+  number_of_pages_median?: number
   editions?: { docs?: { title?: string }[] }
 }
 
@@ -96,10 +99,13 @@ async function inSpanish(doc: Doc, getJson: GetJson): Promise<BookInfo | null> {
   }
 }
 
-/** The volume that follows `position` in a series, in Spanish when there is such an edition; null after the last. */
-export async function fetchNextVolume(seriesKey: string, position: number, getJson: GetJson): Promise<BookInfo | null> {
+/** The volume that follows `position` in a series, counted with `numbering`, in Spanish when there is such an edition; null after the last. */
+export async function fetchNextVolume(seriesKey: string, position: number, getJson: GetJson, numbering: Numbering | null = null): Promise<BookInfo | null> {
   const next = (await searchDocs(getJson, `series_key:${seriesKey}`, 100))
-    .map((doc) => ({ doc, at: positionOf(doc.series_position?.[0]) }))
+    .map((doc) => {
+      const at = positionOf(doc.series_position?.[seriesIndex(doc, seriesKey)])
+      return { doc, at: at === null ? null : ownPlace(numbering, at) }
+    })
     .filter(({ at }) => at !== null && at > position && at <= position + 1)
     .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))[0]?.doc
   return next ? inSpanish(next, getJson) : null
@@ -112,26 +118,44 @@ export type MissingVolumes = {
   volumes: { position: number; book: BookInfo }[]
   /** Volumes announced but not out yet, apart from `total`; only Hardcover lists them. */
   upcoming?: number
+  /** The series counts from 1 instead of as the catalogue does. */
+  numbering?: Numbering
+  /** Where each of the reader's books goes, in the order they were given; only with `numbering`. */
+  places?: (number | null)[]
 }
 
 /** Works in two sagas list both: where this one is among them. */
 export const seriesIndex = (doc: Pick<Doc, 'series_key'>, seriesKey: string): number => Math.max(0, doc.series_key?.indexOf(seriesKey) ?? 0)
 
-/** The place of a work in one series. Stories in between and omnibuses do not count. */
-function volumeIn(doc: Doc, seriesKey: string): number | null {
+/** The place of a work in one series, "0.5" included; an omnibus ("1-3") has none. */
+function placeIn(doc: Doc, seriesKey: string): number | null {
   const text = doc.series_position?.[seriesIndex(doc, seriesKey)]?.trim() ?? ''
-  return /^[1-9]\d*$/.test(text) ? Number(text) : null
+  return /^\d+(\.\d+)?$/.test(text) ? Number(text) : null
 }
 
-/** Every whole-numbered volume Open Library knows of a series, with its title: one request, no lookups per volume. */
-export async function fetchSeriesVolumes(seriesKey: string, getJson: GetJson): Promise<Map<number, string>> {
-  const volumes = new Map<number, string>()
-  for (const doc of await searchDocs(getJson, `series_key:${seriesKey}`, 100)) {
-    const position = volumeIn(doc, seriesKey)
-    if (position !== null && doc.title && !volumes.has(position)) volumes.set(position, doc.title)
+const isWhole = (position: number) => Number.isInteger(position) && position >= 1
+
+/** Works are often duplicated: the first one is the most relevant, and the others fill in what it does not say. */
+function listed(docs: readonly Doc[], seriesKey: string): CatalogueVolume[] {
+  const volumes = new Map<number, CatalogueVolume>()
+  for (const doc of docs) {
+    const position = placeIn(doc, seriesKey)
+    if (position === null || !doc.title) continue
+    const known = volumes.get(position)
+    volumes.set(position, {
+      position,
+      year: known?.year ?? doc.first_publish_year ?? null,
+      pages: known?.pages ?? doc.number_of_pages_median ?? null,
+      titles: [...(known?.titles ?? []), ...titlesOf(doc)],
+      isbns: [],
+    })
   }
-  return volumes
+  return [...volumes.values()]
 }
+
+/** Every volume Open Library knows of a series, the ones in between included: one request, no lookups per volume. */
+export const fetchSeriesVolumes = async (seriesKey: string, getJson: GetJson): Promise<CatalogueVolume[]> =>
+  listed(await searchDocs(getJson, `series_key:${seriesKey}`, 100), seriesKey)
 
 /** Volumes looked up at once: Open Library turns away longer bursts. */
 const AT_ONCE = 5
@@ -139,15 +163,19 @@ const AT_ONCE = 5
 /** The volumes of a series that are not among the `owned` ones; only the first `limit` are looked up in full. */
 export async function fetchMissingVolumes(
   seriesKey: string,
-  owned: readonly number[],
+  owned: readonly OwnedVolume[],
   getJson: GetJson,
   limit: number,
+  stored: Numbering | null = null,
 ): Promise<MissingVolumes> {
+  const docs = await searchDocs(getJson, `series_key:${seriesKey}`, 100)
+  const { numbering, places } = numberSeries(owned, listed(docs, seriesKey), stored)
   const missing = new Map<number, Doc>()
-  for (const doc of await searchDocs(getJson, `series_key:${seriesKey}`, 100)) {
-    const position = volumeIn(doc, seriesKey)
-    // Works are often duplicated: the first one is the most relevant.
-    if (position !== null && doc.title && doc.key && !owned.includes(position) && !missing.has(position)) missing.set(position, doc)
+  for (const doc of docs) {
+    const place = placeIn(doc, seriesKey)
+    const position = place === null ? null : ownPlace(numbering, place)
+    // Stories in between do not count. Works are often duplicated: the first one is the most relevant.
+    if (position !== null && isWhole(position) && doc.title && doc.key && !places.includes(position) && !missing.has(position)) missing.set(position, doc)
   }
   const inOrder = [...missing].sort(([a], [b]) => a - b)
   const wanted = inOrder.slice(0, limit)
@@ -156,5 +184,5 @@ export async function fetchMissingVolumes(
     const some = wanted.slice(from, from + AT_ONCE)
     volumes.push(...(await Promise.all(some.map(async ([position, doc]) => ({ position, book: await inSpanish(doc, getJson) })))))
   }
-  return { total: inOrder.length, volumes: volumes.flatMap(({ position, book }) => (book ? [{ position, book }] : [])) }
+  return { total: inOrder.length, volumes: volumes.flatMap(({ position, book }) => (book ? [{ position, book }] : [])), ...(numbering && { numbering, places }) }
 }

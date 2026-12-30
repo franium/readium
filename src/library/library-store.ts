@@ -286,6 +286,15 @@ export function createLibraryStore(
     setSeries(id: string, series: Series | null) {
       update(id, (book) => ({ ...book, series, updatedAt: clock() }))
     },
+    /** Moves books to their place in a series counted another way, unless their number changed meanwhile; not a user edit. */
+    renumber(moves: readonly { id: string; from: number | null; to: number | null }[]) {
+      putMany(
+        moves.flatMap(({ id, from, to }) => {
+          const book = books.get(id)
+          return book?.series && from !== to && book.series.position === from ? [{ ...book, series: { ...book.series, position: to } }] : []
+        }),
+      )
+    },
     /** Renames a series in every book that belongs to it. */
     renameSeries(group: string, name: string) {
       const now = clock()

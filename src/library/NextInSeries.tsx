@@ -10,6 +10,7 @@ import { radius, spacing, useTheme } from '@/ui/theme'
 import { findDuplicate, type Book, type BookInfo } from './book'
 import { BookRow } from './BookRow'
 import { useSettings } from './LibraryProvider'
+import { storedNumbering } from './series-numbering'
 import { seriesProgress, type SeriesProgress } from './series'
 
 const MAX_SHOWN = 3
@@ -43,10 +44,11 @@ export function NextInSeries({ books, now, children }: { books: Book[]; now: num
     .find((series) => !series.next && series.key && now - (answerOf(series)?.at ?? 0) > STALE_MS)
   const unknownKey = unknown?.key
   const unknownPosition = unknown?.position
+  const unknownId = unknown?.id
   useEffect(() => {
-    if (unknownKey === undefined || unknownPosition === undefined) return
+    if (unknownKey === undefined || unknownPosition === undefined || unknownId === undefined) return
     let current = true
-    fetchNextVolume(unknownKey, unknownPosition, getJson).then(
+    fetchNextVolume(unknownKey, unknownPosition, getJson, storedNumbering(settings, { id: unknownId, key: unknownKey })).then(
       (book) => {
         settings.setText(`series:next:${unknownKey}:${unknownPosition}`, JSON.stringify({ at: Date.now(), book } satisfies Answer))
         if (current) refresh((n) => n + 1)
@@ -57,7 +59,7 @@ export function NextInSeries({ books, now, children }: { books: Book[]; now: num
     return () => {
       current = false
     }
-  }, [unknownKey, unknownPosition, settings])
+  }, [unknownKey, unknownPosition, unknownId, settings])
 
   const suggestions = visible
     .flatMap((series): Suggestion[] => {

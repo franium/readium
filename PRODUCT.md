@@ -33,6 +33,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Three shelves: Reading ("Leyendo"), Want to read ("Por leer"), Read ("Leídos").
 - Rate books 1 to 5.
 - Series and topics, found on their own in Open Library, named in Spanish when Wikidata knows how, and corrected by hand (the volume number in one tap, the order of a series by dragging); the next volume of a saga is suggested on Inicio.
+- A series whose catalogue puts whole books before its first volume (0.5, 0.75) is counted from 1, as Spanish editions do; loose stories keep their decimals, and a number set by hand stays.
 - Books left unfinished (Dejados), with the page reached.
 - The volumes still missing from a series, on its page, from Hardcover when it is connected, else from Open Library.
 - Masterpieces: a mark for the few books above their five stars, with a gold crown on the cover and a page of their own in Perfil. The scale stays at five, so averages and other readers' ratings still compare.

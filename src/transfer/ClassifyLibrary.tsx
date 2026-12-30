@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { useLibrary, useSettings } from '@/library/LibraryProvider'
+import { numberedFacts } from '@/library/series-numbering'
 import { fetchBookFacts } from '@/search/book-facts'
 import { hardcoverSession } from '@/search/hardcover-auth'
 import { createHardcoverSeriesClient } from '@/search/hardcover-series'
@@ -38,7 +39,7 @@ export function ClassifyLibrary() {
         await ratingClient.prefetch(library.getSnapshot(), active).catch(() => {
           // Offline or quota: each page asks for its own.
         })
-        await classifyLibrary(library, { fetchFacts: (book) => fetchBookFacts(book, getJson, hardcover.work), active })
+        await classifyLibrary(library, { fetchFacts: async (book) => numberedFacts(settings, await fetchBookFacts(book, getJson, hardcover.work)), active })
         await translateSeries(library, settings, { fetchNames: (key) => fetchSeriesNames(key, getJson), active })
         running = false
       }, SETTLE_MS)

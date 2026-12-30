@@ -117,6 +117,14 @@ describe('createHardcoverSeriesClient', () => {
     assert.deepEqual(found?.volumes.map((v) => v.book.title), ['Palabras radiantes'])
     assert.deepEqual(queries, ['query SeriesByIsbn', 'query SeriesVolumes'])
   })
+  it('counts from 1 a series with a book before its first volume, that one included', async () => {
+    const at = (position: number, year: number, title: string) => ({ ...volume(position, title), book: { ...volume(position, title).book, release_year: year } })
+    const saga = { series: [{ book_series: [at(0.5, 1993, 'The Last Wish'), at(0.75, 1992, 'Sword of Destiny'), at(1, 1994, 'Blood of Elves')] }] }
+    const { fetchFn } = fake([{ editions: [{ isbn_13: '978', book: { book_series: [{ position: 1, series: { id: 42 } }] } }] }, saga])
+    const found = await createHardcoverSeriesClient(fetchFn, token).missing([owned(1, '978', 'Blood of Elves')], 5)
+    assert.deepEqual(found?.volumes.map((v) => [v.position, v.book.title]), [[1, 'The Last Wish'], [2, 'Sword of Destiny']])
+    assert.deepEqual(found?.places, [3])
+  })
   it('searches by title when no ISBN is known', async () => {
     const hits = { search: { results: { hits: [{ document: { id: 7, title: 'El camino de los reyes', author_names: ['Brandon Sanderson'] } }] } } }
     const { fetchFn, queries } = fake([hits, { books: [{ book_series: [{ position: 1, series: { id: 42 } }] }] }, series])

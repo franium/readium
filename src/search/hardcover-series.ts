@@ -1,5 +1,6 @@
 import { normalizeKey, type BookInfo } from '../library/book.ts'
 import { bareTitle, titleParts, type Series } from '../library/series.ts'
+import { cataloguePlace, numberSeries, ownPlace, type CatalogueVolume, type Numbering, type OwnedVolume } from '../library/series-numbering.ts'
 import type { MissingVolumes } from './catalog-facts.ts'
 import { normalizeTitle, type HardcoverTokens } from './community-rating.ts'
 import { toIsbn13 } from './isbn.ts'
@@ -93,8 +94,7 @@ type VolumeEntry = {
 }
 type SearchHit = { document?: { id?: string | number; title?: string; alternative_titles?: string[]; author_names?: string[] } }
 
-/** What the reader has of the series: each volume's place, and the ISBN and title to find it by. */
-export type OwnedVolume = { position: number | null; isbn: string | null; title: string; authors: string[] }
+export type { OwnedVolume }
 
 /** What Hardcover says of a book: the work's own title, usually the original one, and its series. */
 export type HardcoverWork = { title: string | null; series: Series | null }
@@ -149,6 +149,20 @@ export function missingFrom(entries: readonly VolumeEntry[], owned: readonly num
   const upcoming = missing.length - out.length
   return { total: out.length, volumes: out.slice(0, limit), ...(upcoming > 0 && { upcoming }) }
 }
+
+/** The volumes as the numbering needs them, by the year of the work and with every title they go by. */
+const listed = (entries: readonly VolumeEntry[]): CatalogueVolume[] =>
+  entries.flatMap(({ position, book }) =>
+    typeof position !== 'number' || !book?.title
+      ? []
+      : [{
+          position,
+          year: book.release_year ?? null,
+          pages: book.pages ?? null,
+          titles: [book.title, ...(book.editions ?? []).flatMap((e) => e.title ?? [])],
+          isbns: (book.editions ?? []).flatMap((e) => toIsbn13(e.isbn_13 ?? undefined) ?? []),
+        }],
+  )
 
 /** The search hit that is this book: same author, and its title or one of its other titles. */
 export function bookIdFromSearch(hits: readonly SearchHit[], volume: Pick<OwnedVolume, 'title' | 'authors'>): number | null {
@@ -259,16 +273,22 @@ export function createHardcoverSeriesClient(fetchFn: FetchLike, tokens: Hardcove
      * The volumes the reader lacks; null when Hardcover is not connected or does not know the series.
      * Rejects when Hardcover fails, so the answer is not remembered.
      */
-    async missing(owned: readonly OwnedVolume[], limit: number): Promise<MissingVolumes | null> {
+    async missing(owned: readonly OwnedVolume[], limit: number, stored: Numbering | null = null): Promise<MissingVolumes | null> {
       const token = await tokens.accessToken()
       if (!token) return null
-      const id = await seriesId(token, owned)
+      const id = await seriesId(token, owned.map((v) => ({ ...v, position: v.position === null ? null : cataloguePlace(stored, v.position) })))
       if (!id) return null
       const data = await query<{ series?: { book_series?: VolumeEntry[] }[] }>(token, VOLUMES, { id })
       const entries = data.series?.[0]?.book_series ?? []
       if (entries.length === 0) return null
-      const places = owned.flatMap((v) => (v.position === null ? [] : [v.position]))
-      return missingFrom(entries, places, limit, new Date().getFullYear())
+      const { numbering, places } = numberSeries(owned, listed(entries), stored)
+      const counted = entries
+        .map((e) => ({ ...e, position: typeof e.position === 'number' ? ownPlace(numbering, e.position) : null }))
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      return {
+        ...missingFrom(counted, places.flatMap((p) => p ?? []), limit, new Date().getFullYear()),
+        ...(numbering && { numbering, places }),
+      }
     },
   }
 }

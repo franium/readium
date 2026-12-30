@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { fetchCatalogFacts, fetchMissingVolumes, type MissingVolumes } from '@/search/catalog-facts'
 import { hardcoverSession, useHardcoverConnected } from '@/search/hardcover-auth'
-import { createHardcoverSeriesClient, type OwnedVolume } from '@/search/hardcover-series'
+import { createHardcoverSeriesClient } from '@/search/hardcover-series'
 import { getJson } from '@/search/open-library-client'
 import { searchClient } from '@/search/useBookSearch'
 import { Button } from '@/ui/Button'
@@ -20,6 +20,7 @@ import { bookCount } from './group'
 import { BookRow } from './BookRow'
 import { useBooks, useLibrary, useSettings } from './LibraryProvider'
 import { volumeLabel, type SeriesGroup } from './series'
+import { adoptNumbering, numberedFacts, storedNumbering, type Numbering, type OwnedVolume } from './series-numbering'
 
 const MAX_SHOWN = 5
 /** For adding them all; no series is this long. */
@@ -55,8 +56,8 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
   const settings = useSettings()
   const now = useNow()
   const connected = useHardcoverConnected()
-  // v2: the first answers had the volumes' titles in English. v3: they counted volumes not out yet.
-  const hardcoverAs = `series:hardcover:v3:${group.id}`
+  // v2: the first answers had the volumes' titles in English. v3: they counted volumes not out yet. v4: they left out those before the first.
+  const hardcoverAs = `series:hardcover:v4:${group.id}`
   const [hardcoverFailed, setHardcoverFailed] = useState(false)
   const withHardcover = connected === true && !hardcoverFailed && !hardcoverUnknown(read(settings.text(hardcoverAs)), now)
   const key = group.key
@@ -76,7 +77,7 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
       for (const book of candidates) {
         if (!current) return
         try {
-          library.classify(book.id, await fetchCatalogFacts(book, getJson))
+          library.classify(book.id, numberedFacts(settings, await fetchCatalogFacts(book, getJson)))
         } catch {
           // Offline: tried again the next time the page opens.
           return
@@ -90,11 +91,10 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
     }
     // The books, not each change to them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ids, library, connected, withHardcover])
+  }, [key, ids, library, settings, connected, withHardcover])
 
   if (connected === null) return null
   if (withHardcover) {
-    const owned: OwnedVolume[] = group.books.map((b) => ({ position: b.series?.position ?? null, isbn: b.isbn, title: b.title, authors: b.authors }))
     return (
       <MissingInSeries
         key={`hardcover:${group.id}`}
@@ -102,7 +102,7 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
         source="Hardcover"
         storedAs={hardcoverAs}
         seriesKey={key}
-        fetchMissing={(_places, limit) => hardcoverSeries.missing(owned, limit)}
+        fetchMissing={hardcoverSeries.missing}
         // Unknown there, or Hardcover failed (its limits, an expired sign-in): Open Library takes over.
         onUnavailable={() => setHardcoverFailed(true)}
       />
@@ -113,9 +113,9 @@ export function SeriesSuggestions({ group }: { group: SeriesGroup }) {
       key={key}
       group={group}
       source="Open Library"
-      storedAs={`series:missing:${key}`}
+      storedAs={`series:missing:v2:${key}`}
       seriesKey={key}
-      fetchMissing={(places, limit) => fetchMissingVolumes(key, places, getJson, limit)}
+      fetchMissing={(owned, limit, numbering) => fetchMissingVolumes(key, owned, getJson, limit, numbering)}
     />
   ) : null
 }
@@ -132,9 +132,12 @@ type MissingProps = {
   /** Open Library's id of the series, given to the volumes added from here. */
   seriesKey: string | undefined
   /** Null when the source does not know the series; rejects when it fails. */
-  fetchMissing: (owned: number[], limit: number) => Promise<MissingVolumes | null>
+  fetchMissing: (owned: OwnedVolume[], limit: number, numbering: Numbering | null) => Promise<MissingVolumes | null>
   onUnavailable?: () => void
 }
+
+const ownedOf = (group: SeriesGroup): OwnedVolume[] =>
+  group.books.map((b) => ({ position: b.series?.position ?? null, isbn: b.isbn, title: b.title, authors: b.authors }))
 
 /** The volumes of a series that are not in the library, one tap away from Por leer. Looked up once and remembered. */
 export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissing, onUnavailable }: MissingProps) {
@@ -149,9 +152,9 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
   const [about, setAbout] = useState(false)
   const [adding, setAdding] = useState(false)
   // The latest ones, without asking again because the page drew itself anew.
-  const ask = useRef({ fetchMissing, onUnavailable })
+  const ask = useRef({ fetchMissing, onUnavailable, group })
   useEffect(() => {
-    ask.current = { fetchMissing, onUnavailable }
+    ask.current = { fetchMissing, onUnavailable, group }
   })
 
   const positions = group.books.flatMap((book) => book.series?.position ?? [])
@@ -160,9 +163,17 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
     const known = read(settings.text(storedAs))
     if (known && !known.unknown && known.owned === owned && now - known.at < STALE_MS) return
     let current = true
-    ask.current.fetchMissing(owned === '' ? [] : owned.split(',').map(Number), MAX_SHOWN).then(
+    const asked = ask.current.group
+    const stored = storedNumbering(settings, asked)
+    ask.current.fetchMissing(ownedOf(asked), MAX_SHOWN, stored).then(
       (found) => {
-        const next: Answer = found ? { ...found, at: Date.now(), owned } : { total: 0, volumes: [], at: Date.now(), owned, unknown: true }
+        if (found?.numbering && !stored) {
+          adoptNumbering(library, settings, asked, found.numbering, asked.books.map((b, i) => {
+            const from = b.series?.position ?? null
+            return { id: b.id, from, to: found.places?.[i] ?? from }
+          }))
+        }
+        const next: Answer = found ? { total: found.total, volumes: found.volumes, ...(found.upcoming && { upcoming: found.upcoming }), at: Date.now(), owned } : { total: 0, volumes: [], at: Date.now(), owned, unknown: true }
         settings.setText(storedAs, JSON.stringify(next))
         if (!current) return
         setAnswer(next)
@@ -176,7 +187,7 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
     return () => {
       current = false
     }
-  }, [settings, storedAs, owned, now])
+  }, [library, settings, storedAs, owned, now])
 
   // A volume may be here without its number, or not known to belong to the series.
   const isHere = ({ position, book }: MissingVolumes['volumes'][number], books: readonly Book[]) =>
@@ -193,7 +204,7 @@ export function MissingInSeries({ group, source, storedAs, seriesKey, fetchMissi
     setAdding(true)
     try {
       // Only the first ones are shown: the rest are looked up now.
-      const all = total > missing.length ? ((await fetchMissing(positions, ALL))?.volumes ?? missing) : missing
+      const all = total > missing.length ? ((await fetchMissing(ownedOf(group), ALL, storedNumbering(settings, group)))?.volumes ?? missing) : missing
       const added = library.addVolumes(
         all.filter((volume) => !isHere(volume, library.getSnapshot())),
         { name: group.name, key: seriesKey },

@@ -19,6 +19,7 @@ import {
   type Latest,
 } from './saga-news'
 import { volumeLabel } from './series'
+import { adoptNumbering, cataloguePlace, numberSeries, ownPlace, storedNumbering } from './series-numbering'
 
 const CHECKED_KEY = 'saga:checked'
 
@@ -41,13 +42,24 @@ export function SagaWatcher() {
         let news = parseNews(settings.text(NEWS_KEY))
         let failed = false
         for (const saga of watchedSagas(library.getSnapshot())) {
-          const owned = saga.books.flatMap((b) => b.series?.position ?? [])
           try {
-            const catalogue = await fetchSeriesVolumes(saga.key, getJson)
+            const volumes = await fetchSeriesVolumes(saga.key, getJson)
+            const used = storedNumbering(settings, saga)
+            const { numbering, places } = numberSeries(
+              saga.books.map((b) => ({ position: b.series?.position ?? null, isbn: b.isbn, title: b.title, authors: b.authors })),
+              volumes,
+              used,
+            )
+            if (numbering && !used) {
+              adoptNumbering(library, settings, saga, numbering, saga.books.map((b, i) => ({ id: b.id, from: b.series?.position ?? null, to: places[i] ?? null })))
+            }
+            // Compared by the catalogue's numbers, which never move, and told by the reader's.
+            const owned = places.flatMap((p) => (p === null ? [] : [cataloguePlace(numbering, p)]))
+            const catalogue = new Map(volumes.flatMap((v) => (Number.isInteger(v.position) && v.position >= 1 ? [[v.position, v.titles[0] ?? ''] as const] : [])))
             const stored = settings.text(latestKey(saga.key))
             const latest = stored ? (JSON.parse(stored) as Latest) : null
             const now = Date.now()
-            const found = newVolumes(latest, catalogue, owned)
+            const found = newVolumes(latest, catalogue, owned).map((f) => ({ ...f, position: ownPlace(numbering, f.position) }))
             news = [
               ...news.filter((n) => !(n.seriesKey === saga.key && found.some((f) => f.position === n.position))),
               ...found.map((f) => ({ seriesKey: saga.key, group: saga.id, name: saga.name, ...f, at: now })),
