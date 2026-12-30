@@ -35,6 +35,14 @@ export async function planReminders(dates: readonly number[]): Promise<void> {
   }
 }
 
+/** Older versions planned a notice for each book lent, up to two months ahead: without this they would still arrive. */
+export async function cancelLoanNotices(): Promise<void> {
+  for (const { identifier: id } of await Notifications.getAllScheduledNotificationsAsync()) {
+    if (id.startsWith('loans:')) await Notifications.cancelScheduledNotificationAsync(id)
+  }
+  await Notifications.deleteNotificationChannelAsync('loans')
+}
+
 const DEFAULT_TIME: ReminderTime = { hour: 21, minute: 30 }
 
 /** Opens the native time dialog; null when dismissed. */

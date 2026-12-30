@@ -77,7 +77,7 @@ export default function WhatNextScreen() {
           <EmptyState
             icon="bookmark"
             title="No hay nada que proponerte"
-            body="Aquí salen los libros de Por leer que ya tienes en casa. Los de tu lista de deseos y los prestados no cuentan."
+            body="Aquí salen los libros de Por leer que ya tienes en casa. Los de tu lista de deseos no cuentan."
             action={<Button label="Buscar libros" variant="tonal" icon="search" onPress={() => router.dismissTo(newSearch())} />}
           />
         ) : (

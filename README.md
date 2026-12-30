@@ -47,7 +47,7 @@
 
 **Recordar lo que lees.** Puntuación con cuartos de estrella, tu reseña privada, tus citas favoritas (también las que subrayas en Kindle, desde el PDF que exporta), fichas de personajes, lugares, sucesos e ideas que se unen en un mapa, relecturas, todo tu historial y estadísticas año a año, con tu año o una cita en una imagen para compartir.
 
-**Cuidar tus ejemplares.** En papel, ebook o audiolibro, una lista de deseos con los que quieres conseguir, y a quién le prestaste cada libro, con un aviso si lleva demasiado tiempo fuera.
+**Cuidar tus ejemplares.** En papel, ebook o audiolibro, y una lista de deseos con los que quieres conseguir.
 
 **Leer de día y de noche.** Modo claro y oscuro, según tenga el móvil.
 
@@ -155,7 +155,7 @@ Para probar una build en el móvil, lanza a mano **Android release bundle** desd
 
 **Remember what you read.** Quarter-star ratings, your private review, favourite quotes (Kindle highlights too, from the PDF it exports), cards for characters, places, events and ideas joined in a map, re-reads, your full history and statistics year by year, with your year or a quote as a picture to share.
 
-**Look after your own copies.** Paper, ebook or audiobook, a wish list of books you want to get, and who you lent each book to, with a reminder when it has been away too long.
+**Look after your own copies.** Paper, ebook or audiobook, and a wish list of books you want to get.
 
 **Read by day and by night.** Light and dark mode, following the phone.
 

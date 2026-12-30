@@ -11,7 +11,7 @@ const ids = (books: Book[]) => books.map((b) => b.id)
 
 describe('readyToRead', () => {
   it('leaves out what is not waiting at home', () => {
-    assert.deepEqual(ids(readyToRead([book('a'), book('b', 'read'), book('c', 'want', { wanted: true }), book('d', 'want', { lentTo: { name: 'Ana', at: 1 } })])), ['a'])
+    assert.deepEqual(ids(readyToRead([book('a'), book('b', 'read'), book('c', 'want', { wanted: true })])), ['a'])
   })
   it('does not skip a volume of a series that waits or is being read', () => {
     const volume = (id: string, position: number, shelf: Shelf = 'want') => book(id, shelf, { series: { name: 'Dune', position } })

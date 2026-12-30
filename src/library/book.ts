@@ -56,8 +56,6 @@ export type Book = BookInfo & {
   nextUp?: number
   /** The copy the reader has: on paper, as an ebook or as an audiobook. */
   format?: BookFormat
-  /** Who has the reader's copy, and since when. */
-  lentTo?: Loan
   /** The reader wants it but has no copy yet: the wish list of Por leer. */
   wanted?: true
   /** Above its five stars, for the reader: see `isMasterpiece`. */
@@ -91,9 +89,6 @@ export type PageNote = { at: number; from: number; to: number }
 export const FORMATS = ['paper', 'ebook', 'audio'] as const
 export type BookFormat = (typeof FORMATS)[number]
 export const FORMAT_LABEL: Record<BookFormat, string> = { paper: 'Papel', ebook: 'Ebook', audio: 'Audiolibro' }
-
-export type Loan = { name: string; at: number }
-export const LOAN_NAME_MAX = 60
 
 /** A passage of the book; `page` is null when the reader did not say. */
 export type Quote = { id: string; text: string; page: number | null }
@@ -584,13 +579,13 @@ export function setFormat(book: Book, format: BookFormat | null, now: number): B
   }
 }
 
-/** Puts the book on the wish list (no copy yet, so no format and nobody holding it), or takes it off. */
+/** Puts the book on the wish list (no copy yet, so no format), or takes it off. */
 export function setWanted(book: Book, wanted: boolean, now: number): Book {
   if (!wanted) {
     const { wanted: _wanted, ...rest } = book
     return { ...rest, updatedAt: now }
   }
-  const { format: _format, lentTo: _lentTo, duration: _duration, listened: _listened, ...rest } = book
+  const { format: _format, duration: _duration, listened: _listened, ...rest } = book
   return { ...rest, wanted: true, updatedAt: now }
 }
 
@@ -643,14 +638,6 @@ export function progressLine(book: ProgressFields, compact = false): string | nu
   if (unit === 'percent') return `${Math.round((readingProgress(book) ?? 0) * 100)} % leído`
   if (!book.pageCount) return page > 0 ? `Página ${page}` : null
   return compact ? `${page} / ${book.pageCount} pág.` : `Página ${page} de ${book.pageCount}`
-}
-
-/** Lends the reader's copy to someone, or (null) has it back. */
-export function setLoan(book: Book, name: string | null, now: number): Book {
-  const { lentTo: _lentTo, ...rest } = book
-  const trimmed = name?.trim() ?? ''
-  if (name !== null && (trimmed === '' || trimmed.length > LOAN_NAME_MAX)) throw new RangeError('Invalid name')
-  return { ...rest, ...(name !== null && { lentTo: { name: trimmed, at: now } }), updatedAt: now }
 }
 
 export const NOTES_MAX_LENGTH = 5000
@@ -715,7 +702,7 @@ const fold = (text: string) =>
     .toLowerCase()
 
 /** What a search finds in a book besides its title and authors: a line of the reader's own. */
-export type BookMatch = { where: 'notes' | 'quote' | 'card' | 'series' | 'loan'; text: string }
+export type BookMatch = { where: 'notes' | 'quote' | 'card' | 'series'; text: string }
 
 const SNIPPET = 60
 
@@ -730,13 +717,12 @@ function around(text: string, needle: string): string {
   return `${start > 0 ? '…' : ''}${piece}${start + SNIPPET < flat.length ? '…' : ''}`
 }
 
-/** Where the query is in the reader's notes, quotes, cards, series or loan, or null. */
+/** Where the query is in the reader's notes, quotes, cards or series, or null. */
 export function bookMatch(book: Book, query: string): BookMatch | null {
   const needle = fold(query.trim())
   if (needle === '') return null
   const has = (text: string | null | undefined) => text !== null && text !== undefined && fold(text).includes(needle)
   if (book.series && has(book.series.name)) return { where: 'series', text: book.series.name }
-  if (book.lentTo && has(book.lentTo.name)) return { where: 'loan', text: book.lentTo.name }
   if (has(book.notes)) return { where: 'notes', text: around(book.notes ?? '', needle) }
   const quote = book.quotes?.find((q) => has(q.text))
   if (quote) return { where: 'quote', text: around(quote.text, needle) }
@@ -744,7 +730,7 @@ export function bookMatch(book: Book, query: string): BookMatch | null {
   return found === undefined ? null : { where: 'card', text: around(found, needle) }
 }
 
-/** Books whose title, authors, notes, quotes, cards, series or loan contain the query, ignoring case and accents. */
+/** Books whose title, authors, notes, quotes, cards or series contain the query, ignoring case and accents. */
 export function filterBooks(books: readonly Book[], query: string): Book[] {
   const needle = fold(query.trim())
   if (needle === '') return [...books]

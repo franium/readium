@@ -21,7 +21,6 @@ import { LibraryProvider, useLibraryReady } from '@/library/LibraryProvider'
 import { ReadingReminder } from '@/library/ReadingReminder'
 import { SessionNotice } from '@/library/SessionNotice'
 import { SagaWatcher } from '@/library/SagaNews'
-import { LoanReminders } from '@/library/LoanReminders'
 import { ClassifyLibrary } from '@/transfer/ClassifyLibrary'
 import { DriveAutoBackup } from '@/transfer/DriveAutoBackup'
 import { BackdropTarget } from '@/ui/Backdrop'
@@ -86,7 +85,6 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
       <ClassifyLibrary />
       <DriveAutoBackup />
       <ReadingReminder />
-      <LoanReminders />
       <SessionNotice />
       <SagaWatcher />
       <Celebrations />
@@ -115,7 +113,6 @@ function AppStack({ fontsLoaded }: { fontsLoaded: boolean }) {
         <Stack.Screen name="cards/[id]" />
         <Stack.Screen name="card/[id]" />
         <Stack.Screen name="stats" />
-        <Stack.Screen name="lent" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="edit-book" />
         <Stack.Screen name="backup" />

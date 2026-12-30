@@ -252,7 +252,6 @@ describe('everything the reader owns', () => {
     },
     nextUp: 5,
     format: 'ebook',
-    lentTo: { name: 'Elena', at: 6 },
     wanted: true,
     masterpiece: true,
     duration: 600,
@@ -279,6 +278,10 @@ describe('everything the reader owns', () => {
   it('restores a copy that still has the challenges of an older version', () => {
     const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [], challenges: [{ id: 'x', kind: 'long', target: 1, year: 2026, createdAt: 1, updatedAt: 1 }] })
     assert.deepEqual(parseBackup(text), { books: [], goals: {} })
+  })
+  it('restores a copy that still has the loans of an older version, without them', () => {
+    const text = JSON.stringify({ format: 'readium-backup', version: 2, books: [{ ...book, lentTo: { name: 'Elena', at: 6 } }] })
+    assert.deepEqual(parseBackup(text).books, [book])
   })
   it('keeps goals, daily goals, collections, profile, days read and the choices made by hand', () => {
     const personal = {

@@ -16,9 +16,6 @@ describe('filingSummary', () => {
   it('counts the collections when there are several', () => {
     assert.equal(filingSummary(book(), ['A', 'B', 'C']), '3\u00a0colecciones')
   })
-  it('says who has the book, which must not stay hidden', () => {
-    assert.equal(filingSummary(book({ format: 'paper', lentTo: { name: 'Marta', at: 1 } }), []), 'Papel · Prestado a Marta')
-  })
   it('is null when nothing is filed yet', () => {
     assert.equal(filingSummary(book({ series: null }), []), null)
   })

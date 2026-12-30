@@ -18,11 +18,11 @@ function lengthOf({ pageCount }: Book): Length | null {
 }
 
 /**
- * The books of Por leer that could be started today: at home, so neither wished for nor lent, and
+ * The books of Por leer that could be started today: at home, so not wished for, and
  * without skipping an earlier volume of their series that also waits or is being read.
  */
 export const readyToRead = (books: readonly Book[]): Book[] =>
-  books.filter((b) => b.shelf === 'want' && !b.wanted && !b.lentTo && firstToRead(b, books) === b)
+  books.filter((b) => b.shelf === 'want' && !b.wanted && firstToRead(b, books) === b)
 
 export const fitsMood = (book: Book, { topic, length, format }: Mood): boolean =>
   (topic === null || (book.topics?.includes(topic) ?? false)) &&

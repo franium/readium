@@ -43,9 +43,9 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Reading sessions timed by hand, on a full-screen clock with a pause, with the app closed too, where a silent notification leads back to it: the pages an hour of a book and the time left. Past three hours the clock was most likely forgotten, and the minutes are asked. Each book lists its sessions, to correct or delete them, and the statistics add them up.
 - Quotes of each book, with their page, apart from the private review; each can be shared as a picture or as text.
 - The next book to read, chosen on its page; else the oldest waiting.
-- Each copy's format (paper, ebook, audiobook) and to whom it is lent, with the list of books lent in Perfil.
+- Each copy's format (paper, ebook, audiobook). No loans: tried and taken out (user decision, 2026-12-30).
 - Statistics over the years: books and pages a year, topics, authors, formats, pace.
-- The library search also looks in notes, quotes, series and loans, and says where it found the book.
+- The library search also looks in notes, quotes and series, and says where it found the book.
 - Every quote together, searchable, from Perfil.
 - When the book in hand will be finished, at the pace of the last two weeks.
 - Home screen widget: the book in hand, its page, the streak while it holds and the week, as on Inicio. A tap marks a day as read, or takes the mark back, without opening Readium; another button notes the page. Its colours can come from the cover (Perfil, off by default).

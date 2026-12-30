@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { useSettings } from './LibraryProvider'
-import { planReminders } from './reading-notifications'
+import { cancelLoanNotices, planReminders } from './reading-notifications'
 import { parseReminderTime, REMINDER_KEY, reminderDates } from './reminder'
 
 /**
@@ -10,6 +10,10 @@ import { parseReminderTime, REMINDER_KEY, reminderDates } from './reminder'
  */
 export function ReadingReminder() {
   const settings = useSettings()
+
+  useEffect(() => {
+    cancelLoanNotices().catch((error: unknown) => console.warn('[loans] could not cancel', error))
+  }, [])
 
   useEffect(() => {
     // Nothing is touched on a phone that never turned it on.

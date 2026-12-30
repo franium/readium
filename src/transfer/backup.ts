@@ -1,4 +1,4 @@
-import { FORMATS, isValidGoal, isValidRating, SHELVES, type Book, type BookFormat, type Loan, type PageNote, type PastRead, type Quote, type ReadingSession, type Shelf } from '../library/book.ts'
+import { FORMATS, isValidGoal, isValidRating, SHELVES, type Book, type BookFormat, type PageNote, type PastRead, type Quote, type ReadingSession, type Shelf } from '../library/book.ts'
 import { parseCards } from '../library/cards.ts'
 import { createCollections, isCollection, type Collection } from '../library/collections.ts'
 import { HABITS, isHabitGoal, type Habits } from '../library/habits.ts'
@@ -11,7 +11,7 @@ import { keepSeriesName, keptSeriesNames } from './translate-series.ts'
 const FORMAT = 'readium-backup'
 /**
  * v2 adds yearly goals, past readings and ISBN; v1 files still restore. Collections, the profile,
- * series, topics, daily pages, timed sittings, quotes, cards, daily goals, format, loans, the next book, the wish list and audiobook time came later as optional fields, so the app versions that do not know them still
+ * series, topics, daily pages, timed sittings, quotes, cards, daily goals, format, the next book, the wish list and audiobook time came later as optional fields, so the app versions that do not know them still
  * read the books. Those versions do reject a file with books left unfinished.
  */
 const VERSION = 2
@@ -33,7 +33,7 @@ export type Personal = { collections?: Collection[]; profile?: Profile; readDays
 export type Backup = {
   books: Book[]
   goals: Goals
-  /** Its app knew of formats and loans: a book without them has none. Older copies just do not say. */
+  /** Its app knew of formats: a book without one has none. Older copies just do not say. */
   complete?: true
 } & Personal
 
@@ -134,7 +134,6 @@ function toBook(raw: unknown, index: number): Book {
   if (!(b.sessions === undefined || (Array.isArray(b.sessions) && b.sessions.every(isSession)))) fail('sessions')
   if (!(b.nextUp === undefined || isNumber(b.nextUp))) fail('nextUp')
   if (!(b.format === undefined || (FORMATS as readonly unknown[]).includes(b.format))) fail('format')
-  if (!(b.lentTo === undefined || isLoan(b.lentTo))) fail('lentTo')
   if (!(b.wanted === undefined || b.wanted === true)) fail('wanted')
   if (!(b.masterpiece === undefined || b.masterpiece === true)) fail('masterpiece')
   if (!(b.duration === undefined || isNumber(b.duration))) fail('duration')
@@ -179,7 +178,6 @@ function toBook(raw: unknown, index: number): Book {
     ...(b.masterpiece === true && { masterpiece: true as const }),
     ...(b.duration !== undefined && { duration: b.duration as number }),
     ...(b.listened !== undefined && { listened: b.listened as number }),
-    ...(b.lentTo !== undefined && { lentTo: { name: (b.lentTo as Loan).name, at: (b.lentTo as Loan).at } }),
     ...(b.quotes !== undefined && {
       quotes: (b.quotes as Quote[]).map(({ id, text, page }) => ({ id, text, page })),
     }),
@@ -211,12 +209,6 @@ function isPageNote(v: unknown): v is PageNote {
 
 function isSession(v: unknown): v is ReadingSession {
   return isPageNote(v) && isNumber((v as Json).minutes)
-}
-
-function isLoan(v: unknown): v is Loan {
-  if (typeof v !== 'object' || v === null) return false
-  const { name, at } = v as Json
-  return isString(name) && name.trim() !== '' && isNumber(at)
 }
 
 function isQuote(v: unknown): v is Quote {

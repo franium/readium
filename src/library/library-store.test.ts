@@ -471,16 +471,15 @@ describe('upgradeCover', () => {
   })
 })
 
-describe('merging a loan or a format taken back', () => {
-  it('takes them off with a complete copy, and keeps them with one that may not know of them', () => {
+describe('merging a format taken back', () => {
+  it('takes it off with a complete copy, and keeps it with one that may not know of it', () => {
     for (const complete of [true, false]) {
       const store = createLibraryStore(fakePort(), () => 100)
       store.add(info, 'read')
       const bare = store.get('v1') as Book
       store.setFormat('v1', 'paper')
-      store.setLoan('v1', 'Ana')
       store.merge([{ ...bare, updatedAt: 9999 }], { complete })
-      assert.deepEqual([store.get('v1')?.format, store.get('v1')?.lentTo?.name], complete ? [undefined, undefined] : ['paper', 'Ana'])
+      assert.equal(store.get('v1')?.format, complete ? undefined : 'paper')
     }
   })
 })

@@ -18,8 +18,8 @@ export function FilingSection({ book }: { book: Book }) {
   const collections = useCollectionList()
   const [open, setOpen] = useState(false)
   const inside = collections.filter(({ bookIds }) => bookIds.includes(book.id)).map(({ name }) => name)
-  // Waiting on Por leer there is little to say about the copy, unless it is lent.
-  const copy = book.shelf !== 'want' || book.lentTo !== undefined
+  // Waiting on Por leer there is little to say about the copy.
+  const copy = book.shelf !== 'want'
   const detail = filingSummary(book, inside) ?? (copy ? 'Serie, colecciones y ejemplar' : 'Serie y colecciones')
   return (
     <>

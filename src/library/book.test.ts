@@ -38,7 +38,6 @@ import {
   type BookInfo,
   bookMatch,
   setFormat,
-  setLoan,
   setNextUp,
   type Shelf,
 } from './book.ts'
@@ -759,7 +758,7 @@ describe('formatDateTime', () => {
   })
 })
 
-describe('nextUp, format and loans', () => {
+describe('nextUp and format', () => {
   const now = new Date(2026, 11, 17, 12).getTime()
   const make = (id: string, shelf: Shelf, extra: Partial<Book> = {}) => ({ ...newBook({ id, title: id, authors: ['A'], coverUrl: null, publishedYear: null, pageCount: null, description: null }, shelf, 1), ...extra })
   it('puts the chosen one first on Inicio, the latest choice winning', () => {
@@ -776,20 +775,16 @@ describe('nextUp, format and loans', () => {
     assert.equal(moveToShelf(chosen, 'reading', 9).nextUp, undefined)
     assert.throws(() => setNextUp(make('r', 'read'), true, 7), RangeError)
   })
-  it('keeps the format and the loan', () => {
+  it('keeps the format', () => {
     assert.equal(setFormat(make('a', 'read'), 'audio', 2).format, 'audio')
     assert.equal(setFormat(setFormat(make('a', 'read'), 'audio', 2), null, 3).format, undefined)
-    assert.deepEqual(setLoan(make('a', 'read'), '  Elena ', 4).lentTo, { name: 'Elena', at: 4 })
-    assert.equal(setLoan(setLoan(make('a', 'read'), 'Elena', 4), null, 5).lentTo, undefined)
-    assert.throws(() => setLoan(make('a', 'read'), ' ', 4), RangeError)
   })
-  it('finds a book by its notes, quotes, series or loan, and says where', () => {
-    const book = make('a', 'read', { notes: 'Me recordó a un verano en Cádiz con mis primos', quotes: [{ id: 'q', text: 'El miedo mata la mente.', page: 1 }], series: { name: 'Dune', position: 1 }, lentTo: { name: 'Elena', at: 1 } })
+  it('finds a book by its notes, quotes or series, and says where', () => {
+    const book = make('a', 'read', { notes: 'Me recordó a un verano en Cádiz con mis primos', quotes: [{ id: 'q', text: 'El miedo mata la mente.', page: 1 }], series: { name: 'Dune', position: 1 } })
     assert.deepEqual(filterBooks([book], 'cadiz').map((b) => b.id), ['a'])
     assert.deepEqual(bookMatch(book, 'cádiz'), { where: 'notes', text: 'Me recordó a un verano en Cádiz con mis primos' })
     assert.equal(bookMatch(book, 'MIEDO')?.where, 'quote')
     assert.equal(bookMatch(book, 'dune')?.where, 'series')
-    assert.equal(bookMatch(book, 'elena')?.where, 'loan')
     assert.equal(bookMatch(book, 'a'.repeat(3)), null)
     const long = make('l', 'read', { notes: `${'palabra '.repeat(20)}la parte que busco y ${'más '.repeat(20)}` })
     assert.match(bookMatch(long, 'busco')?.text ?? '', /^…la parte que busco.*…$/)

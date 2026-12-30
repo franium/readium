@@ -10,7 +10,6 @@ import {
   setCurrentPage,
   setFormat,
   setListened,
-  setLoan,
   setWanted,
   type Book,
 } from './book.ts'
@@ -19,12 +18,10 @@ const book = (shelf: Book['shelf'], pageCount: number | null = 300): Book =>
   newBook({ id: 'a', title: 'A', authors: [], coverUrl: null, publishedYear: null, pageCount, description: null }, shelf, 1)
 
 describe('wish list', () => {
-  it('has no copy: no format and nobody holding it', () => {
-    const lent = setLoan(setFormat(book('want'), 'paper', 2), 'Elena', 3)
-    const wanted = setWanted(lent, true, 4)
+  it('has no copy: no format', () => {
+    const wanted = setWanted(setFormat(book('want'), 'paper', 2), true, 4)
     assert.equal(wanted.wanted, true)
     assert.equal(wanted.format, undefined)
-    assert.equal(wanted.lentTo, undefined)
     assert.equal(setWanted(wanted, false, 5).wanted, undefined)
   })
   it('ends with a format, or once reading it', () => {
