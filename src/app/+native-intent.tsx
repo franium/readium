@@ -5,7 +5,7 @@
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
   try {
     const { hostname, pathname, search } = new URL(path, 'readium://')
-    if (hostname === 'oauth' || pathname.startsWith('/oauth/')) return initial ? '/hardcover' : null
+    if (hostname === 'oauth' || pathname.startsWith('/oauth/')) return initial ? '/profile' : null
     // Text shared from another app ("Compartir con Readium") arrives as readium://expo-sharing.
     if (hostname === 'expo-sharing') return '/shared'
     // The widget and the app's shortcut open Buscar ready to type.

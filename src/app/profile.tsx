@@ -14,14 +14,15 @@ import { bookCount } from '@/library/group'
 import { masterpieces } from '@/library/masterpieces'
 import { readingWeek } from '@/library/month'
 import { useAppearance, useBooks, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
-import { useHardcoverConnected } from '@/search/hardcover-auth'
+import { connectHardcover, disconnectHardcover, useHardcoverConnected } from '@/search/hardcover-auth'
 import { pickReminderTime, requestReminderPermission } from '@/library/reading-notifications'
 import { formatReminderTime, parseReminderTime, REMINDER_KEY } from '@/library/reminder'
 import { driveStatus } from '@/transfer/drive-backup'
 import { Button } from '@/ui/Button'
 import { ChoiceDialog } from '@/ui/ChoiceDialog'
-import { Dialog, dialogActions } from '@/ui/Dialog'
+import { ConfirmDialog, Dialog, dialogActions } from '@/ui/Dialog'
 import { Figure } from '@/ui/Figure'
+import { haptic } from '@/ui/haptics'
 import { Icon, type IconName } from '@/ui/Icon'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { PressableScale } from '@/ui/PressableScale'
@@ -62,7 +63,6 @@ export default function ProfileScreen() {
   const quotes = useMemo(() => books.reduce((sum, book) => sum + (book.quotes?.length ?? 0), 0), [books])
   const best = masterpieces(books).length
   const { streak } = readingWeek(settings.readDays(), now)
-  const hardcover = useHardcoverConnected()
   const [appearance, setAppearance] = useAppearance()
   const [searchRatings, setSearchRatings] = useSearchRatings()
   const [choosingTheme, setChoosingTheme] = useState(false)
@@ -123,19 +123,11 @@ export default function ProfileScreen() {
         </Section>
 
         <Section title="Ajustes">
-          <ReminderRow />
           <Row
             icon="contrast"
             label="Tema"
             detail={APPEARANCES.find(({ value }) => value === appearance)?.label ?? ''}
             onPress={() => setChoosingTheme(true)}
-          />
-          <Row
-            icon="local_fire_department"
-            label="Celebraciones"
-            detail="Tus rachas y tus días de muchas páginas"
-            checked={settings.cheers()}
-            onPress={() => settings.setCheers(!settings.cheers())}
           />
           <Row
             icon="palette"
@@ -144,19 +136,13 @@ export default function ProfileScreen() {
             checked={settings.widgetTint()}
             onPress={() => settings.setWidgetTint(!settings.widgetTint())}
           />
+          <ReminderRow />
           <Row
-            icon="star"
-            label="Hardcover"
-            detail={hardcover ? 'Conectado' : 'Valoraciones de otros lectores'}
-            tone={hardcover ? 'active' : undefined}
-            onPress={() => router.push('/hardcover')}
-          />
-          <Row
-            icon="search"
-            label="Valoraciones al buscar"
-            detail="La nota de otros lectores en cada resultado"
-            checked={searchRatings}
-            onPress={() => setSearchRatings(!searchRatings)}
+            icon="local_fire_department"
+            label="Celebraciones"
+            detail="Tus rachas y tus días de muchas páginas"
+            checked={settings.cheers()}
+            onPress={() => settings.setCheers(!settings.cheers())}
             last
           />
           {choosingTheme ? (
@@ -168,6 +154,18 @@ export default function ProfileScreen() {
               onDismiss={() => setChoosingTheme(false)}
             />
           ) : null}
+        </Section>
+
+        <Section title="Valoraciones">
+          <HardcoverRow />
+          <Row
+            icon="search"
+            label="Valoraciones al buscar"
+            detail="La nota de otros lectores en cada resultado"
+            checked={searchRatings}
+            onPress={() => setSearchRatings(!searchRatings)}
+            last
+          />
         </Section>
 
         <Section title="Datos y privacidad">
@@ -272,6 +270,77 @@ function ReminderRow() {
             </View>
           )}
         </Dialog>
+      ) : null}
+    </>
+  )
+}
+
+/** The optional Hardcover connection: switching it on opens its sign-in; off asks first, since coming back needs another one. */
+function HardcoverRow() {
+  const connected = useHardcoverConnected()
+  const showSnackbar = useSnackbar()
+  const [busy, setBusy] = useState<'connect' | 'disconnect' | null>(null)
+  const [leaving, setLeaving] = useState(false)
+
+  const connect = async () => {
+    setBusy('connect')
+    try {
+      if (await connectHardcover()) {
+        haptic.confirm()
+        showSnackbar('Hardcover conectado.')
+      }
+    } catch (error) {
+      if (__DEV__) console.warn('Hardcover sign-in failed:', error)
+      showSnackbar('No se pudo conectar con Hardcover. Inténtalo de nuevo.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const disconnect = async () => {
+    setBusy('disconnect')
+    try {
+      await disconnectHardcover()
+      showSnackbar('Hardcover desconectado.')
+    } catch (error) {
+      // The session is forgotten here even when Hardcover could not be told to end it.
+      if (__DEV__) console.warn('Hardcover sign-out failed:', error)
+      showSnackbar('Desconectado en este teléfono, pero no se pudo avisar a Hardcover.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <>
+      <Row
+        icon="star"
+        label="Hardcover"
+        detail={
+          busy === 'connect'
+            ? 'Conectando…'
+            : busy === 'disconnect'
+              ? 'Desconectando…'
+              : 'Notas de su comunidad y libros que te faltan de cada serie'
+        }
+        checked={connected}
+        onPress={() => {
+          if (busy || connected === null) return
+          if (connected) setLeaving(true)
+          else void connect()
+        }}
+      />
+      {leaving ? (
+        <ConfirmDialog
+          title="¿Desconectar Hardcover?"
+          supporting="Dejarás de ver sus valoraciones. Para volver a activarlo tendrás que iniciar sesión otra vez."
+          confirmLabel="Desconectar"
+          onConfirm={() => {
+            setLeaving(false)
+            void disconnect()
+          }}
+          onDismiss={() => setLeaving(false)}
+        />
       ) : null}
     </>
   )
@@ -396,14 +465,15 @@ function Row({
   onPress: () => void
   /** What the detail says is on and working, or asks for attention. */
   tone?: 'active' | 'warning'
-  checked?: boolean
+  /** Null while it is still being read: the switch waits, rather than flipping on screen. */
+  checked?: boolean | null
   last?: boolean
 }) {
   const theme = useTheme()
   return (
     <PressableScale
       accessibilityRole={checked === undefined ? 'button' : 'switch'}
-      accessibilityState={checked === undefined ? undefined : { checked }}
+      accessibilityState={checked === undefined ? undefined : { checked: checked ?? false, busy: checked === null }}
       accessibilityLabel={`${label}, ${detail}`}
       onPress={onPress}
       pressedScale={1}
@@ -421,7 +491,7 @@ function Row({
           {detail}
         </Text>
       </View>
-      {checked === undefined ? <Icon name="chevron_right" /> : <Switch value={checked} />}
+      {checked === undefined ? <Icon name="chevron_right" /> : checked === null ? <View style={styles.switchSpace} /> : <Switch value={checked} />}
     </PressableScale>
   )
 }
@@ -437,6 +507,7 @@ const styles = StyleSheet.create({
   goalFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   goalAction: { paddingHorizontal: spacing.gutter },
   sectionTitle: { paddingBottom: spacing.md },
+  switchSpace: { width: 52, height: 32 },
   group: { borderRadius: radius.card, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
