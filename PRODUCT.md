@@ -37,8 +37,8 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - The volumes still missing from a series, on its page, from Hardcover when it is connected, else from Open Library.
 - Masterpieces: a mark for the few books above their five stars, with a gold crown on the cover and a page of their own in Perfil. The scale stays at five, so averages and other readers' ratings still compare.
 - Daily goals, both optional and off until set: a streak of days and pages a day. They show on Hábitos (from Perfil) and, once set, on Inicio; meeting the streak is celebrated. No challenges, points, levels or badges: they were tried and were too much to follow.
-- Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks. A dialog celebrates those from 7 on, a longest streak, a day of twice the usual pages and a record of pages: once a day at most, only for what is read today, and off from Perfil.
-- Optional daily reminder, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
+- Reading days and streak: a day is marked by hand, by noting a page further on or by finishing a book. A short line on 3, 7, 14, 30, 50, 100... days; never a reproach when it breaks. A dialog celebrates those from 7 on, a longest streak, a day of twice the usual pages and a record of pages: once a day at most, only for what is read today, and off from Hábitos.
+- Optional daily reminder, set from Hábitos, local to the phone, only on days not marked yet. It stops after two weeks without opening Readium.
 - "¿Qué leo ahora?": one waiting book at a time, by lot, by topic, length or format; only those at home, and never skipping a volume. It opens from Por leer, and from Inicio while no book is being read.
 - Reading sessions timed by hand, on a full-screen clock with a pause, with the app closed too, where a silent notification leads back to it: the pages an hour of a book and the time left. Past three hours the clock was most likely forgotten, and the minutes are asked. Each book lists its sessions, to correct or delete them, and the statistics add them up.
 - Quotes of each book, with their page, apart from the private review; each can be shared as a picture or as text.
@@ -52,7 +52,7 @@ One-handed phone use, often right after finishing or starting a book. Short sess
 - Summary of a year, from Inicio and the history, with every day of it shaded by how much was read; it can be shared as a picture.
 - Collections: named groups of books that cut across shelves; a book can be in several.
 - Optional profile: a name and a photo, kept on the phone and in the user's own backups.
-- Tabs: Inicio, Buscar (new books, online), Biblioteca, Grupos (series and collections). Perfil (all-time reading, yearly goal, reading history, habits, and every setting) opens from the reader's picture on Inicio. The "+" on Biblioteca opens Buscar ready to type.
+- Tabs: Inicio, Buscar (new books, online), Biblioteca, Grupos (series and collections). Perfil (all-time reading, history, statistics, habits, the reader's lists and every setting but the reading reminders, which are on Hábitos) opens from the reader's picture on Inicio. The "+" on Biblioteca opens Buscar ready to type.
 - Theme: follows the system, or fixed to light or dark in Perfil.
 - Local-only storage; no account or sync. Optional automatic backup to the user's own Google Drive app data folder: a copy for each of the last five days with changes, to choose from (restore merges, never deletes). Optional Hardcover connection, only for catalogue data (community ratings, and the volumes missing from a series, before Open Library): Readium does not read the user's Hardcover library or progress. Two-way sync is out of scope until there is a real multi-device need.
 

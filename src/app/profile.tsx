@@ -1,36 +1,31 @@
 import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { useMemo, useState, useSyncExternalStore } from 'react'
+import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { Avatar } from '@/library/Avatar'
-import { formatDateTime, homeSummary, librarySince, readerStats, type Book } from '@/library/book'
+import { formatDateTime, librarySince, readerStats, type Book } from '@/library/book'
 import { isLongLoan, lentBooks } from '@/library/loans'
 import { wishList } from '@/library/wish-list'
 import { WishListShareSheet } from '@/library/WishListShare'
-import { GoalDialog } from '@/library/GoalDialog'
 import { bookCount } from '@/library/group'
 import { masterpieces } from '@/library/masterpieces'
 import { readingWeek } from '@/library/month'
-import { useAppearance, useBooks, useGoal, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
+import { useAppearance, useBooks, useProfile, useSearchRatings, useSettings } from '@/library/LibraryProvider'
 import { connectHardcover, disconnectHardcover, useHardcoverConnected } from '@/search/hardcover-auth'
-import { pickReminderTime, requestReminderPermission } from '@/library/reading-notifications'
-import { formatReminderTime, parseReminderTime, REMINDER_KEY } from '@/library/reminder'
 import { driveStatus } from '@/transfer/drive-backup'
-import { Button } from '@/ui/Button'
 import { ChoiceDialog } from '@/ui/ChoiceDialog'
-import { ConfirmDialog, Dialog, dialogActions } from '@/ui/Dialog'
+import { ConfirmDialog } from '@/ui/Dialog'
 import { Figure } from '@/ui/Figure'
 import { haptic } from '@/ui/haptics'
-import { Icon, type IconName } from '@/ui/Icon'
+import { Icon } from '@/ui/Icon'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { PressableScale } from '@/ui/PressableScale'
-import { ProgressBar } from '@/ui/ProgressBar'
+import { SettingRow, SettingsGroup } from '@/ui/SettingRow'
 import { useSnackbar } from '@/ui/Snackbar'
-import { Switch } from '@/ui/Switch'
 import { Text } from '@/ui/Text'
-import { radius, spacing, tabular, useTheme } from '@/ui/theme'
+import { radius, spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
 import { useNow } from '@/ui/useNow'
 
@@ -80,22 +75,30 @@ export default function ProfileScreen() {
       >
         <Reader books={books} />
         <Figures books={books} />
-        <GoalCard books={books} />
 
-        <Section title="Mi lectura">
-          <Row
+        <SettingsGroup title="Cómo leo">
+          <SettingRow
             icon="history"
             label="Historial de lectura"
             detail="Los libros que has terminado"
             onPress={() => router.push('/history')}
           />
-          <Row icon="bar_chart" label="Estadísticas" detail="Cómo lees, año a año" onPress={() => router.push('/stats')} />
-          <Row icon="local_fire_department" label="Hábitos" detail={streak > 0 ? `Racha de ${streak === 1 ? '1 día' : `${streak} días`}` : 'Tu racha y tus metas de cada día'} onPress={() => router.push('/habits')} />
+          <SettingRow icon="bar_chart" label="Estadísticas" detail="Cómo lees, año a año" onPress={() => router.push('/stats')} />
+          <SettingRow
+            icon="local_fire_department"
+            label="Hábitos"
+            detail={streak > 0 ? `Racha de ${streak === 1 ? '1 día' : `${streak} días`}, metas y avisos` : 'Tu racha, tus metas y tus avisos'}
+            onPress={() => router.push('/habits')}
+            last
+          />
+        </SettingsGroup>
+
+        <SettingsGroup title="Mis libros">
           {best > 0 ? (
-            <Row icon="crown" label="Obras maestras" detail={best === 1 ? '1 libro por encima de sus 5 estrellas' : `${best} libros por encima de sus 5 estrellas`} onPress={() => router.push('/masterpieces')} />
+            <SettingRow icon="crown" label="Obras maestras" detail={best === 1 ? '1 libro por encima de sus 5 estrellas' : `${best} libros por encima de sus 5 estrellas`} onPress={() => router.push('/masterpieces')} />
           ) : null}
           {lent > 0 ? (
-            <Row
+            <SettingRow
               icon="book_2"
               label="Prestados"
               detail={`${lent === 1 ? '1 libro fuera de casa' : `${lent} libros fuera de casa`}${
@@ -105,7 +108,7 @@ export default function ProfileScreen() {
             />
           ) : null}
           {wished > 0 ? (
-            <Row
+            <SettingRow
               icon="redeem"
               label="Compartir lista de deseos"
               detail={wished === 1 ? '1 libro, para quien te pregunte qué regalarte' : `${wished} libros, para quien te pregunte qué regalarte`}
@@ -113,36 +116,28 @@ export default function ProfileScreen() {
             />
           ) : null}
           {sharingWishes ? <WishListShareSheet books={books} onClose={() => setSharingWishes(false)} /> : null}
-          <Row
+          <SettingRow
             icon="edit_note"
             label="Citas"
             detail={quotes === 0 ? 'Los pasajes que quieras recordar' : quotes === 1 ? '1 cita guardada' : `${quotes} citas guardadas`}
             onPress={() => router.push('/quotes')}
             last
           />
-        </Section>
+        </SettingsGroup>
 
-        <Section title="Ajustes">
-          <Row
+        <SettingsGroup title="Apariencia">
+          <SettingRow
             icon="contrast"
             label="Tema"
             detail={APPEARANCES.find(({ value }) => value === appearance)?.label ?? ''}
             onPress={() => setChoosingTheme(true)}
           />
-          <Row
+          <SettingRow
             icon="palette"
             label="Widget con los colores del libro"
             detail="El fondo sale de la portada"
             checked={settings.widgetTint()}
             onPress={() => settings.setWidgetTint(!settings.widgetTint())}
-          />
-          <ReminderRow />
-          <Row
-            icon="local_fire_department"
-            label="Celebraciones"
-            detail="Tus rachas y tus días de muchas páginas"
-            checked={settings.cheers()}
-            onPress={() => settings.setCheers(!settings.cheers())}
             last
           />
           {choosingTheme ? (
@@ -154,11 +149,11 @@ export default function ProfileScreen() {
               onDismiss={() => setChoosingTheme(false)}
             />
           ) : null}
-        </Section>
+        </SettingsGroup>
 
-        <Section title="Valoraciones">
+        <SettingsGroup title="Valoraciones">
           <HardcoverRow />
-          <Row
+          <SettingRow
             icon="search"
             label="Valoraciones al buscar"
             detail="La nota de otros lectores en cada resultado"
@@ -166,10 +161,10 @@ export default function ProfileScreen() {
             onPress={() => setSearchRatings(!searchRatings)}
             last
           />
-        </Section>
+        </SettingsGroup>
 
-        <Section title="Datos y privacidad">
-          <Row
+        <SettingsGroup title="Datos y privacidad">
+          <SettingRow
             icon={drive.account && !drive.lastError && drive.foundAt === null ? 'cloud_upload' : 'cloud_off'}
             label="Copias de seguridad"
             detail={
@@ -186,92 +181,24 @@ export default function ProfileScreen() {
             tone={!drive.account || drive.lastError !== null || drive.foundAt !== null ? 'warning' : undefined}
             onPress={() => router.push('/backup')}
           />
-          <Row
+          <SettingRow
             icon="import_export"
             label="Importar de Goodreads"
             detail="Estantes, puntuaciones y fechas"
             onPress={() => router.push('/goodreads-import')}
           />
-          <Row icon="shield" label="Privacidad" detail="Qué guarda Readium y dónde" onPress={() => openPage(PRIVACY_POLICY)} />
-          <Row
+          <SettingRow icon="shield" label="Privacidad" detail="Qué guarda Readium y dónde" onPress={() => openPage(PRIVACY_POLICY)} />
+          <SettingRow
             icon="info"
             label="Acerca de Readium"
             detail={`Versión ${Constants.expoConfig?.version ?? '—'}`}
             onPress={() => openPage(REPOSITORY)}
             last
           />
-        </Section>
+        </SettingsGroup>
       </Animated.ScrollView>
       <PageNavigationBar active="index" />
     </View>
-  )
-}
-
-/** The daily reminder: off until the reader picks an hour. */
-function ReminderRow() {
-  const settings = useSettings()
-  useSyncExternalStore(settings.subscribe, settings.getVersion)
-  const showSnackbar = useSnackbar()
-  const [asking, setAsking] = useState(false)
-  const time = parseReminderTime(settings.text(REMINDER_KEY))
-
-  const choose = async () => {
-    const picked = await pickReminderTime(time)
-    if (!picked) return
-    if (!(await requestReminderPermission())) {
-      showSnackbar('Readium no tiene permiso para avisarte.', {
-        label: 'Abrir ajustes',
-        onPress: () => {
-          Linking.openSettings().catch(() => {})
-        },
-      })
-      return
-    }
-    settings.setText(REMINDER_KEY, formatReminderTime(picked))
-  }
-
-  return (
-    <>
-      <Row
-        icon="notifications"
-        label="Recordatorio"
-        detail={time ? `Sobre las ${formatReminderTime(time)}, si ese día no has leído` : 'Un aviso al día para leer un rato'}
-        tone={time ? 'active' : undefined}
-        onPress={() => (time ? setAsking(true) : void choose())}
-      />
-      {asking ? (
-        <Dialog
-          title="Recordatorio"
-          supporting="Solo avisa los días que aún no has marcado como leídos."
-          onDismiss={() => setAsking(false)}
-        >
-          {(leave) => (
-            <View style={dialogActions}>
-              <Button
-                label="Quitar"
-                variant="text"
-                onPress={() =>
-                  leave(() => {
-                    setAsking(false)
-                    settings.clear(REMINDER_KEY)
-                  })
-                }
-              />
-              <Button
-                label="Cambiar la hora"
-                variant="text"
-                onPress={() =>
-                  leave(() => {
-                    setAsking(false)
-                    void choose()
-                  })
-                }
-              />
-            </View>
-          )}
-        </Dialog>
-      ) : null}
-    </>
   )
 }
 
@@ -313,7 +240,7 @@ function HardcoverRow() {
 
   return (
     <>
-      <Row
+      <SettingRow
         icon="star"
         label="Hardcover"
         detail={
@@ -398,123 +325,10 @@ function Figures({ books }: { books: Book[] }) {
   )
 }
 
-/** This year's goal. */
-function GoalCard({ books }: { books: Book[] }) {
-  const theme = useTheme()
-  const now = useNow()
-  const year = new Date(now).getFullYear()
-  const read = useMemo(() => homeSummary(books, now).readThisYear, [books, now])
-  const [goal] = useGoal(year)
-  const [editing, setEditing] = useState(false)
-  return (
-    <View style={[styles.goal, { backgroundColor: theme.primaryContainer }]}>
-      <View style={styles.goalHeader}>
-        <Text variant="titleLarge" color={theme.onPrimaryContainer} accessibilityRole="header" style={styles.flex}>
-          Objetivo {year}
-        </Text>
-        {goal !== null ? (
-          <Text variant="titleLarge" color={theme.onPrimaryContainer} style={tabular}>
-            {`${Math.round((read / goal) * 100)} %`}
-          </Text>
-        ) : null}
-      </View>
-      {goal !== null ? (
-        <ProgressBar
-          value={read / goal}
-          label={`Meta de ${year}: ${read} de ${goal}`}
-          trackColor={theme.inset}
-          growIn
-        />
-      ) : null}
-      <View style={styles.goalFooter}>
-        <Text variant="bodyMedium" color={theme.onPrimaryContainer} style={styles.flex}>
-          {goal !== null ? `${read} de ${goal} ${goal === 1 ? 'libro' : 'libros'}` : '¿Cuántos libros quieres leer este año?'}
-        </Text>
-        <Button label={goal !== null ? 'Cambiar meta' : 'Ponerme una meta'} variant="text" onPress={() => setEditing(true)} style={[styles.goalAction, { backgroundColor: theme.inset }]} />
-      </View>
-      {editing ? <GoalDialog year={year} onClose={() => setEditing(false)} /> : null}
-    </View>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const theme = useTheme()
-  return (
-    <View>
-      <Text variant="titleLarge" accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
-      <View style={[styles.group, { backgroundColor: theme.surfaceContainerLow }]}>{children}</View>
-    </View>
-  )
-}
-
-/** A line of a group that opens something, or switches it when it has `checked`, parted from the next by a hairline. */
-function Row({
-  icon,
-  label,
-  detail,
-  onPress,
-  tone,
-  checked,
-  last = false,
-}: {
-  icon: IconName
-  label: string
-  detail: string
-  onPress: () => void
-  /** What the detail says is on and working, or asks for attention. */
-  tone?: 'active' | 'warning'
-  /** Null while it is still being read: the switch waits, rather than flipping on screen. */
-  checked?: boolean | null
-  last?: boolean
-}) {
-  const theme = useTheme()
-  return (
-    <PressableScale
-      accessibilityRole={checked === undefined ? 'button' : 'switch'}
-      accessibilityState={checked === undefined ? undefined : { checked: checked ?? false, busy: checked === null }}
-      accessibilityLabel={`${label}, ${detail}`}
-      onPress={onPress}
-      pressedScale={1}
-      rippleColor={theme.ripple}
-      style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.outlineVariant }]}
-    >
-      <Icon name={icon} color={theme.primary} />
-      <View style={styles.flex}>
-        <Text variant="titleMedium">{label}</Text>
-        <Text
-          variant="bodyMedium"
-          emphasized={tone === 'active'}
-          color={tone === 'warning' ? theme.error : tone === 'active' ? theme.primary : theme.onSurfaceVariant}
-        >
-          {detail}
-        </Text>
-      </View>
-      {checked === undefined ? <Icon name="chevron_right" /> : checked === null ? <View style={styles.switchSpace} /> : <Switch value={checked} />}
-    </PressableScale>
-  )
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: spacing.gutter, paddingTop: spacing.md, paddingBottom: spacing.xxl, gap: spacing.xl },
   reader: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   figures: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderRadius: radius.card },
   divider: { width: StyleSheet.hairlineWidth },
-  goal: { borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
-  goalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  goalFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  goalAction: { paddingHorizontal: spacing.gutter },
-  sectionTitle: { paddingBottom: spacing.md },
-  switchSpace: { width: 52, height: 32 },
-  group: { borderRadius: radius.card, overflow: 'hidden' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    minHeight: 72,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
 })

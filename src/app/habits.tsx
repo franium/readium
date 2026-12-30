@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { HabitGoals } from '@/library/HabitGoals'
-import { useBooks, useReadDays } from '@/library/LibraryProvider'
+import { useBooks, useReadDays, useSettings } from '@/library/LibraryProvider'
 import { dayKey, readingWeek } from '@/library/month'
 import { ReadingCalendar } from '@/library/ReadingCalendar'
+import { ReminderRow } from '@/library/ReminderRow'
 import { WeekStrip } from '@/library/WeekStrip'
 import { longestRun } from '@/library/year'
 import { yearDays } from '@/library/year-days'
@@ -13,6 +14,7 @@ import { YearDaysSection } from '@/library/YearDaysGrid'
 import { Figure } from '@/ui/Figure'
 import { PageNavigationBar } from '@/ui/NavigationBar'
 import { Section } from '@/ui/Section'
+import { SettingRow } from '@/ui/SettingRow'
 import { spacing, useTheme } from '@/ui/theme'
 import { TopBar } from '@/ui/TopBar'
 import { useNow } from '@/ui/useNow'
@@ -26,6 +28,8 @@ export default function HabitsScreen() {
     scrollY.set(event.contentOffset.y)
   })
   const books = useBooks()
+  const settings = useSettings()
+  useSyncExternalStore(settings.subscribe, settings.getVersion)
   const now = useNow()
   const year = new Date(now).getFullYear()
   const [readDays, setDayRead] = useReadDays()
@@ -57,6 +61,19 @@ export default function HabitsScreen() {
 
         <YearDaysSection days={days} title={`Tu ${year}, día a día`} />
 
+        <Section title="Tus avisos">
+          <View style={styles.rows}>
+            <ReminderRow />
+            <SettingRow
+              icon="local_fire_department"
+              label="Celebraciones"
+              detail="Tus rachas y tus días de muchas páginas"
+              checked={settings.cheers()}
+              onPress={() => settings.setCheers(!settings.cheers())}
+              last
+            />
+          </View>
+        </Section>
       </Animated.ScrollView>
       <PageNavigationBar active="index" />
       {calendar ? <ReadingCalendar readDays={readDays} now={now} onToggle={toggleDay} onDismiss={() => setCalendar(false)} /> : null}
@@ -68,5 +85,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: spacing.lg, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, paddingBottom: spacing.xxl },
   streak: { gap: spacing.lg },
+  // The rows bring their own padding, so they reach the card's edges.
+  rows: { marginHorizontal: -spacing.lg },
   figures: { flexDirection: 'row', gap: spacing.sm },
 })

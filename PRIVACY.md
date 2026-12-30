@@ -24,7 +24,7 @@ Readium es una app para llevar tu registro de lecturas. Está hecha para que tus
 
 ## Notificaciones
 
-Si activas el recordatorio en *Perfil → Recordatorio*, el aviso se programa en tu teléfono, sin pasar por ningún servidor. Puedes quitarlo cuando quieras. Si sales de la app con una sesión de lectura en marcha, un aviso con el título del libro te lo recuerda hasta que vuelvas; tampoco sale del teléfono.
+Si activas el recordatorio en *Perfil → Hábitos → Recordatorio*, el aviso se programa en tu teléfono, sin pasar por ningún servidor. Puedes quitarlo cuando quieras. Si sales de la app con una sesión de lectura en marcha, un aviso con el título del libro te lo recuerda hasta que vuelvas; tampoco sale del teléfono.
 
 ## Widget
 
