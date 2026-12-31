@@ -498,6 +498,12 @@ describe('filterBooks and sortBooks', () => {
   it('by rating, keeps a series in order among its books with the same stars', () => {
     assert.deepEqual(sortBooks(saga, 'rating', 'read').map((b) => b.id), ['x', 's2', 's1', 's3', 's?', 'y'])
   })
+
+  it('sorts by pages, shortest first and unknown last, without keeping series together', () => {
+    const pages: Record<string, number | null> = { s3: 200, x: 350, s1: 900, 's?': null, y: 0, s2: 350 }
+    const sized = saga.map((b) => ({ ...b, pageCount: pages[b.id] ?? null }))
+    assert.deepEqual(sortBooks(sized, 'pages', 'read').map((b) => b.id), ['s3', 's2', 'x', 's1', 's?', 'y'])
+  })
 })
 
 describe('yearly goal', () => {

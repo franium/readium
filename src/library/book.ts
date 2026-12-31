@@ -686,13 +686,14 @@ export function newQuotes(book: Book, passages: readonly string[], now: number):
     .map((text, index) => ({ id: `q${from + index}`, text, page: null }))
 }
 
-export type BookSort = 'date' | 'title' | 'author' | 'rating'
+export type BookSort = 'date' | 'title' | 'author' | 'rating' | 'pages'
 
 export const BOOK_SORT_LABEL: Record<BookSort, string> = {
   date: 'Fecha',
   title: 'Título',
   author: 'Autor',
   rating: 'Puntuación',
+  pages: 'Páginas',
 }
 
 const fold = (text: string) =>
@@ -757,6 +758,7 @@ export function compareVolumes(a: Book, b: Book): number {
 /**
  * The books of a shelf in the order chosen. A series stays together and in reading order, where the
  * first of its books falls; by rating, only those with the same stars, so the best still go first.
+ * By pages, shortest first and unknown last, every book goes by its own length.
  */
 export function sortBooks(books: readonly Book[], sort: BookSort, shelf: Shelf): Book[] {
   const byDate = (a: Book, b: Book) => shelfDate(b, shelf) - shelfDate(a, shelf) || b.updatedAt - a.updatedAt
@@ -765,7 +767,10 @@ export function sortBooks(books: readonly Book[], sort: BookSort, shelf: Shelf):
     title: (a, b) => collator.compare(a.title, b.title),
     author: (a, b) => collator.compare(a.authors[0] ?? '', b.authors[0] ?? '') || collator.compare(a.title, b.title),
     rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) || byDate(a, b),
+    // 0 is as unknown as null.
+    pages: (a, b) => Number(!a.pageCount) - Number(!b.pageCount) || (a.pageCount ?? 0) - (b.pageCount ?? 0) || collator.compare(a.title, b.title),
   }
+  if (sort === 'pages') return [...books].sort(compare.pages)
   const blocks = new Map<string, Book[]>()
   for (const book of [...books].sort(compare[sort])) {
     const key = book.series ? `series:${normalizeKey(book.series.name)}:${sort === 'rating' ? book.rating : ''}` : `book:${book.id}`
